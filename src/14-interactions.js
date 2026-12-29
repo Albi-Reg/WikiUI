@@ -13,6 +13,7 @@
       animOpen(a, el);
       if (SWAP.includes(a)) { const lay = root.querySelector(".lay"), n = lay && lay.querySelector(":scope>.sheet"); if (n && n !== old) { n.classList.add("hey"); if (old) { old.classList.remove("hey"); old.classList.add("bye"); lay.appendChild(old); setTimeout(() => old.remove(), 200); } } }
     } catch (_) {}
+    if (VEND) try { vendScan(); } catch (_) { vendOff(); }
     return r;
   }
   function act0(a, el) {
@@ -132,7 +133,8 @@
       case "qadd": { const n0 = QUEUE.length; for (const id of SEL) if (!QUEUE.includes(id)) QUEUE.push(id); saveQ(); toast(`₩ ${nCart(QUEUE.length - n0)} ajoutée(s) à la file de prix`); actSheet = null; SEL = null; break; }
       case "csfin": { const e = DB[ficheId], id = e.card.id, o = CS[id] || {}, v = el.dataset.v, au = finAuto(e); if (v === au) delete o.fin; else o.fin = v || "-"; if (Object.keys(o).length) CS[id] = o; else delete CS[id]; saveCS(); break; } // « Par défaut » sur une carte à finition d'office = la refuser
       case "info": { GSEM = null; UI.info = !UI.info; saveUI(); const e = UI.info && carteVue(); if (e) ventesLire(e.card.id, rarOf(e)); break; }
-      case "gsem": { const e = carteVue(), k = e && e.card.id + "|" + rarOf(e), t = +el.dataset.t; GSEM = GSEM && GSEM.k === k && GSEM.t === t ? null : { k, t }; break; } // retoucher la même semaine = revenir au prix moyen
+      case "vinfo": if (!VEND) return; GSEM = null; VEND.dep = !VEND.dep; if (VEND.dep && DB[VEND.id]) ventesLire(DB[VEND.id].card.id, rarOf(DB[VEND.id])); return; // dernières ventes : une demande, comme dans la fiche
+      case "gsem": { const e = VEND && DB[VEND.id] || carteVue(), k = e && e.card.id + "|" + rarOf(e), t = +el.dataset.t; GSEM = GSEM && GSEM.k === k && GSEM.t === t ? null : { k, t }; break; } // retoucher la même semaine = revenir au prix moyen
       case "ventes": ventesLire(el.dataset.id, el.dataset.r, true); return;
       case "recycle1": {
         const e = DB[ficheId]; if (!e || e.starred || busy) return;

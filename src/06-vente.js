@@ -83,11 +83,11 @@
     return { id: e ? e.id : null, px, dur };
   }
   function sellWatch() {
-    const n = !root || UI.off || UI.open || document.hidden ? null : sellRead(); if (JSON.stringify(n) === JSON.stringify(SELLW)) return;
+    try { vendScan(); } catch (e) { vendOff(); } const n = !root || UI.off || UI.open || document.hidden ? null : sellRead(); if (JSON.stringify(n) === JSON.stringify(SELLW)) return;
     SELLW = n; fabX();
   }
   const sellSame = () => { const x = SELLW && PREP[SELLW.id]; return !!x && x.px === SELLW.px && x.dur === SELLW.dur; };
-  const sellBtn = () => SELLW ? `<button class="fab sel${sellSame() ? " ok" : ""}" data-a="prepadd" aria-label="Noter cette vente dans la liste À lancer">${sellSame() ? "Notée" : "＋ À lancer"}</button>` : "";
+  const sellBtn = () => SELLW && !VEND ? `<button class="fab sel${sellSame() ? " ok" : ""}" data-a="prepadd" aria-label="Noter cette vente dans la liste À lancer">${sellSame() ? "Notée" : "＋ À lancer"}</button>` : "";
   /* cadenas d'avant la 0.38 : les récents vont dans la réserve, les autres sont triés à la première synchro */
   function saleMigrate() {
     const old = load("locked", null); if (!old) return false;

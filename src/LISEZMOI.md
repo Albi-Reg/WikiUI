@@ -28,6 +28,7 @@ Les morceaux sont recollés tels quels, dans l'ordre de leur numéro, dans une s
 | 13-profil.js | page Profil |
 | 13-amis.js | thèmes d'après les étiquettes d'un ami (retenues au passage dans un échange) |
 | 13-site.js | habillage des pages de WikiMasters : Collection, Échanges, Marché, fenêtres d'échange |
+| 13-vendre.js | fenêtre « Mettre aux enchères » du site à notre style (0.63) |
 | 13-vues.js | vues de WikiUI servies dans la Collection du site (0.50) |
 | 13-barre.js | la Navbar des pages du site : pages, recherche, sélection, filtres (0.49, réunie en 0.57) |
 | 13-entete.js | en-tête collé en haut du Marché, de la Collection Globale et des Échanges, choix des cartes, action de page flottante (0.52) |

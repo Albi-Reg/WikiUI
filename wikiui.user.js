@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.62.0
+// @version      0.63.0
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -969,7 +969,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       { const ms = url.match(/\/api\/marketplace\/cards\/([0-9a-f-]{36})\/sales(?:\?.*rarity=([A-Z]+))?/); if (ms) p.then(r => r.clone().json()).then(j => { absorbSales(ms[1], ms[2], j); apresLu(); }).catch(() => {}); }
       if (/\/api\/marketplace(\?|$)/.test(url) && String((init && init.method) || (input && input.method) || "GET").toUpperCase() === "POST") { // mise aux enchères faite sur le site : exemplaire verrouillé tout de suite
         let cid = null, dur = 0, px = 0; try { const b = JSON.parse(init && init.body || "{}"); cid = b.card_id; dur = +b.duration_minutes || 0; px = +b.base_amount || 0; } catch (e) {}
-        p.then(r => { if (r.ok && cid) { const ok = saleStart(cid, dur ? Date.now() + dur * 6e4 : null, px, dur); if (ACC && ACC.auc) { ACC.auc.n++; store("acct", ACC); } if (ok) toast("🔒 " + mB("En vente") + (dur ? "\n" + saleTime(ASIDE[cid]) : "")); if (UI.open) render(); } }).catch(() => {});
+        p.then(r => { if (r.ok && cid) { const ok = saleStart(cid, dur ? Date.now() + dur * 6e4 : null, px, dur); if (ACC && ACC.auc) { ACC.auc.n++; store("acct", ACC); } if (ok) toast("🔒 " + mB("En vente") + (dur ? "\n" + saleTime(ASIDE[cid]) : "")); if (ok) vendRetour(cid); if (UI.open) render(); } }).catch(() => {});
       }
       if (/\/api\/packs\/open(\?|$)/.test(url)) {
         p.then(r => r.clone().json()).then(absorbPack).catch(() => {});
@@ -1074,11 +1074,11 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     return { id: e ? e.id : null, px, dur };
   }
   function sellWatch() {
-    const n = !root || UI.off || UI.open || document.hidden ? null : sellRead(); if (JSON.stringify(n) === JSON.stringify(SELLW)) return;
+    try { vendScan(); } catch (e) { vendOff(); } const n = !root || UI.off || UI.open || document.hidden ? null : sellRead(); if (JSON.stringify(n) === JSON.stringify(SELLW)) return;
     SELLW = n; fabX();
   }
   const sellSame = () => { const x = SELLW && PREP[SELLW.id]; return !!x && x.px === SELLW.px && x.dur === SELLW.dur; };
-  const sellBtn = () => SELLW ? `<button class="fab sel${sellSame() ? " ok" : ""}" data-a="prepadd" aria-label="Noter cette vente dans la liste À lancer">${sellSame() ? "Notée" : "＋ À lancer"}</button>` : "";
+  const sellBtn = () => SELLW && !VEND ? `<button class="fab sel${sellSame() ? " ok" : ""}" data-a="prepadd" aria-label="Noter cette vente dans la liste À lancer">${sellSame() ? "Notée" : "＋ À lancer"}</button>` : "";
   /* cadenas d'avant la 0.38 : les récents vont dans la réserve, les autres sont triés à la première synchro */
   function saleMigrate() {
     const old = load("locked", null); if (!old) return false;
@@ -1646,7 +1646,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.62.0";
+  const APPV = "0.63.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -1925,7 +1925,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (!cid || busy) return; const S = SALES[cid]; if (!force && S && S[r] && S[r].length && Date.now() - salesAt(cid, r) < 6e5) return;
     if (Date.now() < pricePauseUntil) { if (force) toast(`⏸ WikiMasters demande de ralentir : réessaie dans ${Math.ceil((pricePauseUntil - Date.now()) / 1000)} s.`); return; }
     const w = 1500 - (Date.now() - lastPriceAt); lastPriceAt = Date.now() + Math.max(0, w); VLIT = cid + "|" + r;
-    setTimeout(() => nativeFetch(`/api/marketplace/cards/${cid}/sales?rarity=${r}`, { credentials: "same-origin" }).then(async x => { if (x.status === 429) { const a = +(x.headers.get("retry-after") || 0); pricePauseUntil = Date.now() + (a > 0 && a < 3600 ? a : 60) * 1000; } if (!x.ok) throw new Error("Dernières ventes indisponibles (code " + x.status + ")"); const j = await x.json(); if (!absorbSales(cid, r, j)) throw new Error("Dernières ventes : réponse de WikiMasters non reconnue (" + (j && typeof j === "object" ? Object.keys(Array.isArray(j) ? j[0] || {} : j).slice(0, 6).join(", ") : typeof j) + ")"); }).catch(e => toast("✕ " + e.message, 6000)).finally(() => { VLIT = null; render(); if (PKP && PKP.fi) ficheBarre(); }), Math.max(0, w));
+    setTimeout(() => nativeFetch(`/api/marketplace/cards/${cid}/sales?rarity=${r}`, { credentials: "same-origin" }).then(async x => { if (x.status === 429) { const a = +(x.headers.get("retry-after") || 0); pricePauseUntil = Date.now() + (a > 0 && a < 3600 ? a : 60) * 1000; } if (!x.ok) throw new Error("Dernières ventes indisponibles (code " + x.status + ")"); const j = await x.json(); if (!absorbSales(cid, r, j)) throw new Error("Dernières ventes : réponse de WikiMasters non reconnue (" + (j && typeof j === "object" ? Object.keys(Array.isArray(j) ? j[0] || {} : j).slice(0, 6).join(", ") : typeof j) + ")"); }).catch(e => toast("✕ " + e.message, 6000)).finally(() => { VLIT = null; render(); if (PKP && PKP.fi) ficheBarre(); if (VEND) vendScan(); }), Math.max(0, w));
   }
   let VLIT = null; // lecture en cours
   const quand = t => { if (!t) return "—"; const d = new Date(t), h = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), j = x => new Date(x).toDateString(); return (j(t) === j(Date.now()) ? "aujourd'hui" : j(t) === j(Date.now() - 864e5) ? "hier" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })) + ", " + h; };
@@ -3410,6 +3410,60 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const siteBtn = () => WCS && WCS.k !== "paquet" && !DOCK && innerWidth < 500 && WCS.z.querySelector("[data-wcs-card]") ? `<button class="mt" data-a="sitecols" aria-label="Cartes de large dans ${SITEP[WCS.k]} : ${siteCols(WCS.k)}, toucher pour ${siteCols(WCS.k) === 2 ? 4 : 2}">${IC.dens(siteCols(WCS.k))}</button>${amiBtn()}` : amiBtn();
   let WCSdirty = false; const siteDirty = () => { WCSdirty = true; WVC = null; }; // collection, prix, réglages ou design changés
   setInterval(() => { if (!root || !dbReady || document.hidden) return; if (edOn) edSync(); siteGold(); if (UI.open && !(WBACK && sheet)) { WCSdirty = true; return; } siteWatch(); if (!WCS && !WCSP && !WCSF && !sitePath()) return; const f = WCSdirty; WCSdirty = false; siteScan(f); }, 500);
+  /* ---------- fenêtre « Mettre aux enchères » du site (0.63) ----------
+     Structure relevée le 29/12 sur le téléphone de Gabriel. Rien n'est déplacé : rôles data-wcs-v sur les éléments du site, placés par une grille CSS ; − mise +, Annuler, Lancer et les durées restent les VRAIS boutons.
+     Notre bloc (.wcx-ve, sans boîte propre) ajoute la carte, le commerce, l'info et « À lancer ». Un élément inconnu, une carte absente de WikiUI ou un ordinateur : fenêtre laissée telle quelle.
+     VEND = { P : panneau, R : éléments reconnus, id : exemplaire, dep : commerce déplié } */
+  let VEND = null;
+  function vendLit() {
+    const inp = [...document.querySelectorAll('input[aria-label="Mise de départ"]')].find(x => !root.contains(x)), P = inp && inp.closest(".sheet-panel"); if (!P) return null;
+    const K = [...P.children].filter(x => !x.classList.contains("wcx-in")), B = (x, re) => [...x.querySelectorAll("button")].filter(b => re.test(b.textContent.trim()));
+    const R = { inp, x: K.find(k => k.matches('button[aria-label="Fermer"]')), h: K.find(k => k.querySelector("h2") && /^Mettre aux ench/i.test(k.querySelector("h2").textContent.trim())), c: K.find(k => k.querySelector('[class*="glow-"]')), f: K.find(k => k.contains(inp)), a: K.find(k => B(k, /^Lancer l.ench/i).length === 1), g: K.find(k => !k.textContent.trim() && !k.querySelector("button,input") && k.tagName === "DIV") };
+    if (!R.x || !R.h || !R.c || !R.f || !R.a || R.f.children.length !== 2 || R.a.children.length !== 2) return null;
+    R.fr = inp.parentNode; const S = [...R.fr.children], bt = S.filter(k => k.tagName === "BUTTON"); [R.mo, R.pl] = bt; R.w = S.find(k => k !== inp && k.tagName !== "BUTTON"); R.mg = R.fr.parentNode; R.du = [...R.f.children].find(k => k !== R.mg);
+    if (bt.length !== 2 || S.length > 4 || R.mg.parentNode !== R.f || !R.du) return null;
+    R.dz = [...R.du.children].find(k => k.querySelector("button")); if (!R.dz || B(R.dz, /^\d+\s*(min|h)$/i).length !== R.dz.children.length) return null;
+    R.la = B(R.a, /^Lancer l.ench/i)[0]; R.an = [...R.a.children].find(k => k !== R.la); if (!R.la || R.an.tagName !== "BUTTON" || !/^Annuler/i.test(R.an.textContent.trim())) return null;
+    if (K.some(k => k.tagName !== "P" && ![R.x, R.h, R.c, R.f, R.a, R.g].includes(k))) return null; return { P, R, dep: false };
+  }
+  const vendOK = V => V && ["inp", "mo", "pl", "la", "an", "dz"].every(k => V.R[k].isConnected);
+  function vendOff() {
+    if (!VEND) return; const h = SITEH.find(x => x._c === "wcx-ve"); if (h) { h.remove(); h._h = null; }
+    for (const x of document.querySelectorAll("[data-wcs-v]")) x.removeAttribute("data-wcs-v"); document.documentElement.removeAttribute("data-wcs-ve"); VEND = null; fabX();
+  }
+  function vendScan() {
+    if (!root || !dbReady) return; if (UI.off || UI.open || innerWidth >= 500) return vendOff();
+    if (!vendOK(VEND)) { const v = vendLit(), s = v && sellRead(), id = s && s.id; if (VEND && !(v && id)) return vendOff(); if (!v || !id) return; if (VEND && VEND.id === id) v.dep = VEND.dep; VEND = Object.assign(v, { id }); SELLW = s; }
+    if (!document.getElementById("wcx-site")) siteStyle(); const { P, R, id, dep } = VEND, e = DB[id] || (ASIDE[id] || {}).e; if (!e) return vendOff();
+    const set = (el, v) => { if (el && el.getAttribute("data-wcs-v") !== v) el.setAttribute("data-wcs-v", v); }, de = document.documentElement; de.toggleAttribute("data-wcs-ve", true); de.toggleAttribute("data-wcs-g", lefty());
+    set(P, dep ? "panel dep" : "panel"); set(P.parentNode, "ov"); set(R.g, "poignee"); for (const k of ["x", "h", "c", "w"]) set(R[k], "nul"); for (const k of ["f", "mg", "fr", "du", "a"]) set(R[k], "cont");
+    for (const z of [R.mg, R.du]) for (const l of z.children) if (l.tagName === "LABEL") set(l, "nul");
+    set(R.dz, "dz"); for (const b of R.dz.children) set(b, /bg-\[var\(--color-accent\)\]/.test(b.className) ? "du on" : "du"); set(R.mo, "mo"); set(R.pl, "pl"); set(R.inp, "inp"); set(R.an, "an"); set(R.la, "la");
+    /* enchères en cours et limite : une seule info ; tout autre message du site reste affiché à sa place */
+    const m = R.h.textContent.match(/(\d+)\s*\/\s*(\d+)/), M = [...P.children].filter(k => k.tagName === "P"), li = M.filter(k => /limite atteinte/i.test(k.textContent)), lim = !!li.length || !!m && +m[1] >= +m[2]; let msg = false;
+    for (const k of M) { const n = li.includes(k) && m; set(k, n ? "nul" : "msg"); if (!n) msg = true; }
+    const T = ficheMkt(e, { pm: true }), D = T.b.pdate.s, A = T.b.avg.s, G = T.b.got.s, ok = sellSame(), box = p => ico('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="' + p + '"/>', 22);
+    const com = dep ? comHTML(e, T, { mkt: [] }).replace('data-a="info"', 'data-a="vinfo"') : `<button class="finfo n3" data-a="vinfo" aria-expanded="false"><span class="fl"><small>${D[0]}</small>${D[1]}</span><span class="fc av">${A[1]}<small>${A[0]} ▾</small></span><span class="fr"><small>${G[0]}</small>${G[1]}</span></button>`;
+    const html = `<div class="vz"><div class="vcd">${card(e, false)}</div>${dep ? `<b class="vt">${esc(e.card.wikipedia_title)}</b>` : ""}</div><div class="vc">${com}</div>${m && !msg ? `<p class="vn${lim ? " lim" : ""}"><b>${m[1]} / ${m[2]}</b> enchère${+m[1] > 1 ? "s" : ""}${lim ? ", limite atteinte" : " en cours"}</p>` : ""}<i class="vi vw">W</i><i class="vi va">${IC.undo}</i><i class="vi vg${R.la.disabled ? " no" : ""}">${IC.gavel}</i><button class="vp${ok ? " ok" : ""}" data-a="prepadd" aria-pressed="${ok}" aria-label="${ok ? "Notée dans la liste À lancer, retirer" : "Noter dans la liste À lancer"}">${box(ok ? "M8.5 12l2.5 2.5 4.5-5" : "M12 8.5v7M8.5 12h7")}</button>`;
+    const H = siteHost("wcx-ve"); if (H.className !== "wcx-in wcx-ve") H.className = "wcx-in wcx-ve"; if (H._h !== html) { H._h = html; const t = document.createElement("div"); t.innerHTML = html; morph(H, t); }
+    if (H.parentNode !== P) { P.appendChild(H); fabX(); }
+  }
+  /* Enchère acceptée par WikiMasters : retour direct à la Collection, sans le panneau « Enchère lancée » (Gabriel, 29/12). Le site ignore les gestes simulés : la page est donc RECHARGÉE, puis remise à la même hauteur.
+     Seulement depuis notre écran, sur /collection et en page 1 : pendant l'ouverture d'un paquet, recharger ferait perdre les cartes suivantes, le panneau du site y reste. */
+  const VRET = "wcx:vendu", vendDefil = () => { const g = document.querySelector("main [data-wcs-card]"); return g && (topScroll(g.parentNode) || document.scrollingElement); };
+  const vendPage = () => { const m = ((document.querySelector("main") || document.body).textContent.match(/Page\s+(\d+)\s*\/\s*\d+/) || [])[1]; return +m || 1; };
+  function vendRetour(id) {
+    if (!VEND || UI.off || UI.open || innerWidth >= 500 || !/^\/collection(\/|$)/.test(location.pathname)) return; const x = ASIDE[id], S = vendDefil(); if (!x || vendPage() !== 1) return; // page 2 ou plus : le site rouvrirait la 1re, son bouton Fermer rend la bonne
+    try { sessionStorage.setItem(VRET, JSON.stringify({ at: Date.now(), y: S ? S.scrollTop : 0, t: x.e.card.wikipedia_title, px: x.px || 0, fin: x.dur ? saleTime(x) : "" })); } catch (_) { return; }
+    document.documentElement.setAttribute("data-wcs-vl", ""); const go = () => location.reload(); Promise.race([SAVEP ? idbSet("cards", DB) : Promise.resolve(), new Promise(r => setTimeout(r, 900))]).then(go, go);
+  }
+  (() => {
+    let v = null; try { v = JSON.parse(sessionStorage.getItem(VRET) || "null"); sessionStorage.removeItem(VRET); } catch (_) {} if (!v || Date.now() - v.at > 30e3) return;
+    let stop = false; const fin = () => { stop = true; }; for (const n of ["touchstart", "wheel", "keydown"]) document.addEventListener(n, fin, { once: true, passive: true, capture: true });
+    let n = 0, dit = false; const t = setInterval(() => { if (!dit && root) { dit = true; toast("🔒 " + mB("En vente") + "\n" + mB(v.t) + (v.px ? " · " + mW(v.px) : "") + (v.fin ? "\n" + v.fin : "")); } if (stop || ++n > 80) return clearInterval(t); if (!v.y) { if (dit) clearInterval(t); return; }
+      const S = vendDefil(); if (S && S.scrollHeight - S.clientHeight >= v.y - 2) { S.scrollTop = v.y; clearInterval(t); } }, 100); // le doigt a priorité
+  })();
+  document.addEventListener("click", () => { for (const t of [40, 160, 400]) setTimeout(() => { try { vendScan(); } catch (e) { vendOff(); } }, t); }, true); // la fenêtre s'ouvre toujours sur un toucher : pas d'attente visible
   /* ---------- vues de WikiUI dans la Collection de WikiMasters (0.50) ----------
      UI.wv = { id : vue choisie, d : réglages pas encore enregistrés (ou null), g : groupe ouvert (ou null) } ; absent = Collection normale du site (pilule « Toutes »).
      Vue directe : quand la page /collection demande ses cartes (/api/my-collection et /stats), WikiUI répond avec celles de la vue, prises dans la copie synchronisée (DB), 50 par page. Le site les dessine lui-même :
@@ -3593,6 +3647,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       animOpen(a, el);
       if (SWAP.includes(a)) { const lay = root.querySelector(".lay"), n = lay && lay.querySelector(":scope>.sheet"); if (n && n !== old) { n.classList.add("hey"); if (old) { old.classList.remove("hey"); old.classList.add("bye"); lay.appendChild(old); setTimeout(() => old.remove(), 200); } } }
     } catch (_) {}
+    if (VEND) try { vendScan(); } catch (_) { vendOff(); }
     return r;
   }
   function act0(a, el) {
@@ -3712,7 +3767,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       case "qadd": { const n0 = QUEUE.length; for (const id of SEL) if (!QUEUE.includes(id)) QUEUE.push(id); saveQ(); toast(`₩ ${nCart(QUEUE.length - n0)} ajoutée(s) à la file de prix`); actSheet = null; SEL = null; break; }
       case "csfin": { const e = DB[ficheId], id = e.card.id, o = CS[id] || {}, v = el.dataset.v, au = finAuto(e); if (v === au) delete o.fin; else o.fin = v || "-"; if (Object.keys(o).length) CS[id] = o; else delete CS[id]; saveCS(); break; } // « Par défaut » sur une carte à finition d'office = la refuser
       case "info": { GSEM = null; UI.info = !UI.info; saveUI(); const e = UI.info && carteVue(); if (e) ventesLire(e.card.id, rarOf(e)); break; }
-      case "gsem": { const e = carteVue(), k = e && e.card.id + "|" + rarOf(e), t = +el.dataset.t; GSEM = GSEM && GSEM.k === k && GSEM.t === t ? null : { k, t }; break; } // retoucher la même semaine = revenir au prix moyen
+      case "vinfo": if (!VEND) return; GSEM = null; VEND.dep = !VEND.dep; if (VEND.dep && DB[VEND.id]) ventesLire(DB[VEND.id].card.id, rarOf(DB[VEND.id])); return; // dernières ventes : une demande, comme dans la fiche
+      case "gsem": { const e = VEND && DB[VEND.id] || carteVue(), k = e && e.card.id + "|" + rarOf(e), t = +el.dataset.t; GSEM = GSEM && GSEM.k === k && GSEM.t === t ? null : { k, t }; break; } // retoucher la même semaine = revenir au prix moyen
       case "ventes": ventesLire(el.dataset.id, el.dataset.r, true); return;
       case "recycle1": {
         const e = DB[ficheId]; if (!e || e.starred || busy) return;
@@ -5586,6 +5642,50 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
     #wcx.wcx-nv.wcx-in,#wcx:is(.wcx-vw,.wcx-tt,.wcx-al,.wcx-xv).wcx-in,#wcx .app.solo .sheet.pflo,html[data-wcs]:not([data-wcs-sb]) [data-wcs-el=selbar],html[data-wcs-dk] [data-wcs-ls],html[data-wcs-dk][data-wcs] [data-wcs-d=dock]::after,html[data-wcs-dk][data-wcs][data-wcs-bo] [data-wcs-d=dock]::before,html[data-wcs-sb] [data-wcs-s=bar]::after,html[data-wcs-sa][data-wcs-sb] [data-wcs-s=bar]::before,html[data-wcs-tt=e] [data-wcs-el=panel]>[data-wcs-el=head]::before{background:var(--w-verre);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
   }
+  /* ---------- 0.63 : fenêtre « Mettre aux enchères » du site ---------- */
+  html[data-wcs-vl] .sheet-overlay{opacity:0;pointer-events:none;transition:opacity .15s} /* enchère partie : la page se recharge */
+  html[data-wcs-ve] [data-wcs-v=ov][data-wcs-v]{align-items:flex-end;padding:0}
+  html[data-wcs-ve] [data-wcs-v~=panel][data-wcs-v]{--va:44px minmax(0,1fr) 44px 44px 44px 64px;box-sizing:border-box;display:grid;grid-template:18px minmax(0,1fr) auto auto auto 48px/var(--va);gap:10px 6px;width:100%;max-width:none;height:calc(100dvh - 56px);max-height:none;margin:0;padding:0 12px max(14px,env(safe-area-inset-bottom));border:1px solid var(--w-trait);border-width:1px 0 0;border-radius:24px 24px 0 0;background:var(--w-fond);overflow:hidden auto}
+  html[data-wcs-ve][data-wcs-g] [data-wcs-v~=panel][data-wcs-v]{--va:64px 44px 44px 44px minmax(0,1fr) 44px}
+  html[data-wcs-ve] [data-wcs-v~=dep][data-wcs-v]{grid-template-rows:18px minmax(78px,1fr) auto auto auto 48px}
+  html[data-wcs-ve] [data-wcs-v=nul][data-wcs-v]{display:none}
+  html[data-wcs-ve] [data-wcs-v=cont][data-wcs-v]{display:contents}
+  html[data-wcs-ve] [data-wcs-v=poignee][data-wcs-v]{grid-area:1/1/2/-1}
+  html[data-wcs-ve] [data-wcs-v=dz][data-wcs-v]{grid-area:4/1/5/-1;display:flex;flex-wrap:nowrap;gap:6px;margin:0}
+  html[data-wcs-ve] [data-wcs-v~=du][data-wcs-v]{flex:1 1 auto;min-width:0;height:var(--cible-toucher);margin:0;padding:0;border:1px solid var(--w-trait);border-radius:var(--w-r-pil);background:var(--w-panneau);color:var(--w-texte);font:600 var(--w-t) Inter,sans-serif;white-space:nowrap}
+  html[data-wcs-ve] [data-wcs-v~=du][data-wcs-v~=on]{border-color:var(--w-or);background:var(--w-panneau);color:var(--w-or)}
+  html[data-wcs-ve] [data-wcs-v=msg][data-wcs-v]{grid-column:1/-1;grid-row:5;margin:0;text-align:center;font:500 12px/1.35 Inter,sans-serif;color:var(--w-or)}
+  html[data-wcs-ve] :is([data-wcs-v=mo],[data-wcs-v=pl],[data-wcs-v=an],[data-wcs-v=la])[data-wcs-v]{grid-row:6;display:grid;place-items:center;box-sizing:border-box;min-width:0;height:48px;margin:0;padding:0;border:0;border-radius:var(--w-r-btn);background:var(--w-bouton);color:var(--w-texte);font-size:0}
+  html[data-wcs-ve] [data-wcs-v=la][data-wcs-v]{background:var(--w-or)}
+  html[data-wcs-ve] [data-wcs-v=la][data-wcs-v]:disabled{opacity:.38}
+  html[data-wcs-ve] [data-wcs-v=inp][data-wcs-v]{grid-row:6;box-sizing:border-box;width:100%;min-width:0;height:48px;margin:0;padding:0 20px 0 6px;border:1px solid var(--w-trait);border-radius:var(--w-r-btn);background:var(--w-panneau);color:var(--w-texte);font:700 18px var(--w-f-num);text-align:center}
+  html[data-wcs-ve] [data-wcs-v=inp][data-wcs-v]:focus{border-color:var(--w-or);outline:none}
+  html[data-wcs-ve] [data-wcs-v=mo]{grid-column:1} html[data-wcs-ve] [data-wcs-v=inp]{grid-column:2} html[data-wcs-ve] [data-wcs-v=pl]{grid-column:3} html[data-wcs-ve] [data-wcs-v=an]{grid-column:4} html[data-wcs-ve] [data-wcs-v=la]{grid-column:6}
+  html[data-wcs-ve][data-wcs-g] [data-wcs-v=mo]{grid-column:4} html[data-wcs-ve][data-wcs-g] [data-wcs-v=inp]{grid-column:5} html[data-wcs-ve][data-wcs-g] [data-wcs-v=pl]{grid-column:6} html[data-wcs-ve][data-wcs-g] [data-wcs-v=an]{grid-column:3} html[data-wcs-ve][data-wcs-g] [data-wcs-v=la]{grid-column:1}
+  html[data-wcs-ve] #wcx.wcx-ve.wcx-in.wcx-in{position:static;display:contents}
+  #wcx.wcx-ve .vz{grid-area:2/1/3/-1;min-height:0;container-type:size;display:grid;place-items:center}
+  #wcx.wcx-ve .vcd{width:min(100cqw,calc(100cqh*5/7));container-type:inline-size}
+  #wcx.wcx-ve .vt{min-width:0;font:700 17px/1.25 var(--w-f-titre);color:var(--w-texte);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  html [data-wcs-v~=dep] #wcx.wcx-ve .vz{grid-template-columns:auto 1fr;justify-items:start;gap:12px}
+  html [data-wcs-v~=dep] #wcx.wcx-ve .vcd{width:min(150px,calc(100cqh*5/7))}
+  #wcx.wcx-ve :is(.vc,.vc *,.vp,.vp *){pointer-events:auto}
+  #wcx.wcx-ve .vc{grid-area:3/1/4/-1;min-width:0}
+  #wcx.wcx-ve :is(.finfo,.fcom){margin:0}
+  #wcx.wcx-ve .fcom{padding-bottom:4px}
+  #wcx.wcx-ve .fcv{padding-top:4px}
+  #wcx.wcx-ve .fcv li{min-height:28px}
+  #wcx.wcx-ve .vn{grid-area:5/1/6/-1;margin:0;text-align:center;font:500 12px/1.35 Inter,sans-serif;color:var(--w-doux)}
+  #wcx.wcx-ve .vn b{color:var(--w-texte)}
+  #wcx.wcx-ve .vn.lim,#wcx.wcx-ve .vn.lim b{color:var(--w-or)}
+  #wcx.wcx-ve .vi{grid-row:6;z-index:1;display:grid;place-items:center;pointer-events:none;font-style:normal;color:var(--w-texte)}
+  #wcx.wcx-ve .vi svg{width:22px;height:22px}
+  #wcx.wcx-ve .vw{grid-column:2;justify-self:end;padding-right:9px;font:600 12px Inter,sans-serif;color:var(--w-doux)}
+  #wcx.wcx-ve .va{grid-column:4}
+  #wcx.wcx-ve .vg{grid-column:6;color:var(--w-fond)}
+  #wcx.wcx-ve .vg.no{opacity:.6}
+  #wcx.wcx-ve .vp{grid-area:6/5;display:grid;place-items:center;height:48px;padding:0;border:0;border-radius:var(--w-r-btn);background:var(--w-bouton);color:var(--w-texte)}
+  #wcx.wcx-ve .vp.ok{color:var(--w-vert)}
+  html[data-wcs-g] #wcx.wcx-ve .vw{grid-column:5} html[data-wcs-g] #wcx.wcx-ve .va{grid-column:3} html[data-wcs-g] #wcx.wcx-ve .vg{grid-column:1} html[data-wcs-g] #wcx.wcx-ve .vp{grid-column:2}
   /* --- END 0.26 --- */
   `;
 

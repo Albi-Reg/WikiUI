@@ -1,0 +1,54 @@
+  /* ---------- fenêtre « Mettre aux enchères » du site (0.63) ----------
+     Structure relevée le 29/12 sur le téléphone de Gabriel. Rien n'est déplacé : rôles data-wcs-v sur les éléments du site, placés par une grille CSS ; − mise +, Annuler, Lancer et les durées restent les VRAIS boutons.
+     Notre bloc (.wcx-ve, sans boîte propre) ajoute la carte, le commerce, l'info et « À lancer ». Un élément inconnu, une carte absente de WikiUI ou un ordinateur : fenêtre laissée telle quelle.
+     VEND = { P : panneau, R : éléments reconnus, id : exemplaire, dep : commerce déplié } */
+  let VEND = null;
+  function vendLit() {
+    const inp = [...document.querySelectorAll('input[aria-label="Mise de départ"]')].find(x => !root.contains(x)), P = inp && inp.closest(".sheet-panel"); if (!P) return null;
+    const K = [...P.children].filter(x => !x.classList.contains("wcx-in")), B = (x, re) => [...x.querySelectorAll("button")].filter(b => re.test(b.textContent.trim()));
+    const R = { inp, x: K.find(k => k.matches('button[aria-label="Fermer"]')), h: K.find(k => k.querySelector("h2") && /^Mettre aux ench/i.test(k.querySelector("h2").textContent.trim())), c: K.find(k => k.querySelector('[class*="glow-"]')), f: K.find(k => k.contains(inp)), a: K.find(k => B(k, /^Lancer l.ench/i).length === 1), g: K.find(k => !k.textContent.trim() && !k.querySelector("button,input") && k.tagName === "DIV") };
+    if (!R.x || !R.h || !R.c || !R.f || !R.a || R.f.children.length !== 2 || R.a.children.length !== 2) return null;
+    R.fr = inp.parentNode; const S = [...R.fr.children], bt = S.filter(k => k.tagName === "BUTTON"); [R.mo, R.pl] = bt; R.w = S.find(k => k !== inp && k.tagName !== "BUTTON"); R.mg = R.fr.parentNode; R.du = [...R.f.children].find(k => k !== R.mg);
+    if (bt.length !== 2 || S.length > 4 || R.mg.parentNode !== R.f || !R.du) return null;
+    R.dz = [...R.du.children].find(k => k.querySelector("button")); if (!R.dz || B(R.dz, /^\d+\s*(min|h)$/i).length !== R.dz.children.length) return null;
+    R.la = B(R.a, /^Lancer l.ench/i)[0]; R.an = [...R.a.children].find(k => k !== R.la); if (!R.la || R.an.tagName !== "BUTTON" || !/^Annuler/i.test(R.an.textContent.trim())) return null;
+    if (K.some(k => k.tagName !== "P" && ![R.x, R.h, R.c, R.f, R.a, R.g].includes(k))) return null; return { P, R, dep: false };
+  }
+  const vendOK = V => V && ["inp", "mo", "pl", "la", "an", "dz"].every(k => V.R[k].isConnected);
+  function vendOff() {
+    if (!VEND) return; const h = SITEH.find(x => x._c === "wcx-ve"); if (h) { h.remove(); h._h = null; }
+    for (const x of document.querySelectorAll("[data-wcs-v]")) x.removeAttribute("data-wcs-v"); document.documentElement.removeAttribute("data-wcs-ve"); VEND = null; fabX();
+  }
+  function vendScan() {
+    if (!root || !dbReady) return; if (UI.off || UI.open || innerWidth >= 500) return vendOff();
+    if (!vendOK(VEND)) { const v = vendLit(), s = v && sellRead(), id = s && s.id; if (VEND && !(v && id)) return vendOff(); if (!v || !id) return; if (VEND && VEND.id === id) v.dep = VEND.dep; VEND = Object.assign(v, { id }); SELLW = s; }
+    if (!document.getElementById("wcx-site")) siteStyle(); const { P, R, id, dep } = VEND, e = DB[id] || (ASIDE[id] || {}).e; if (!e) return vendOff();
+    const set = (el, v) => { if (el && el.getAttribute("data-wcs-v") !== v) el.setAttribute("data-wcs-v", v); }, de = document.documentElement; de.toggleAttribute("data-wcs-ve", true); de.toggleAttribute("data-wcs-g", lefty());
+    set(P, dep ? "panel dep" : "panel"); set(P.parentNode, "ov"); set(R.g, "poignee"); for (const k of ["x", "h", "c", "w"]) set(R[k], "nul"); for (const k of ["f", "mg", "fr", "du", "a"]) set(R[k], "cont");
+    for (const z of [R.mg, R.du]) for (const l of z.children) if (l.tagName === "LABEL") set(l, "nul");
+    set(R.dz, "dz"); for (const b of R.dz.children) set(b, /bg-\[var\(--color-accent\)\]/.test(b.className) ? "du on" : "du"); set(R.mo, "mo"); set(R.pl, "pl"); set(R.inp, "inp"); set(R.an, "an"); set(R.la, "la");
+    /* enchères en cours et limite : une seule info ; tout autre message du site reste affiché à sa place */
+    const m = R.h.textContent.match(/(\d+)\s*\/\s*(\d+)/), M = [...P.children].filter(k => k.tagName === "P"), li = M.filter(k => /limite atteinte/i.test(k.textContent)), lim = !!li.length || !!m && +m[1] >= +m[2]; let msg = false;
+    for (const k of M) { const n = li.includes(k) && m; set(k, n ? "nul" : "msg"); if (!n) msg = true; }
+    const T = ficheMkt(e, { pm: true }), D = T.b.pdate.s, A = T.b.avg.s, G = T.b.got.s, ok = sellSame(), box = p => ico('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="' + p + '"/>', 22);
+    const com = dep ? comHTML(e, T, { mkt: [] }).replace('data-a="info"', 'data-a="vinfo"') : `<button class="finfo n3" data-a="vinfo" aria-expanded="false"><span class="fl"><small>${D[0]}</small>${D[1]}</span><span class="fc av">${A[1]}<small>${A[0]} ▾</small></span><span class="fr"><small>${G[0]}</small>${G[1]}</span></button>`;
+    const html = `<div class="vz"><div class="vcd">${card(e, false)}</div>${dep ? `<b class="vt">${esc(e.card.wikipedia_title)}</b>` : ""}</div><div class="vc">${com}</div>${m && !msg ? `<p class="vn${lim ? " lim" : ""}"><b>${m[1]} / ${m[2]}</b> enchère${+m[1] > 1 ? "s" : ""}${lim ? ", limite atteinte" : " en cours"}</p>` : ""}<i class="vi vw">W</i><i class="vi va">${IC.undo}</i><i class="vi vg${R.la.disabled ? " no" : ""}">${IC.gavel}</i><button class="vp${ok ? " ok" : ""}" data-a="prepadd" aria-pressed="${ok}" aria-label="${ok ? "Notée dans la liste À lancer, retirer" : "Noter dans la liste À lancer"}">${box(ok ? "M8.5 12l2.5 2.5 4.5-5" : "M12 8.5v7M8.5 12h7")}</button>`;
+    const H = siteHost("wcx-ve"); if (H.className !== "wcx-in wcx-ve") H.className = "wcx-in wcx-ve"; if (H._h !== html) { H._h = html; const t = document.createElement("div"); t.innerHTML = html; morph(H, t); }
+    if (H.parentNode !== P) { P.appendChild(H); fabX(); }
+  }
+  /* Enchère acceptée par WikiMasters : retour direct à la Collection, sans le panneau « Enchère lancée » (Gabriel, 29/12). Le site ignore les gestes simulés : la page est donc RECHARGÉE, puis remise à la même hauteur.
+     Seulement depuis notre écran, sur /collection et en page 1 : pendant l'ouverture d'un paquet, recharger ferait perdre les cartes suivantes, le panneau du site y reste. */
+  const VRET = "wcx:vendu", vendDefil = () => { const g = document.querySelector("main [data-wcs-card]"); return g && (topScroll(g.parentNode) || document.scrollingElement); };
+  const vendPage = () => { const m = ((document.querySelector("main") || document.body).textContent.match(/Page\s+(\d+)\s*\/\s*\d+/) || [])[1]; return +m || 1; };
+  function vendRetour(id) {
+    if (!VEND || UI.off || UI.open || innerWidth >= 500 || !/^\/collection(\/|$)/.test(location.pathname)) return; const x = ASIDE[id], S = vendDefil(); if (!x || vendPage() !== 1) return; // page 2 ou plus : le site rouvrirait la 1re, son bouton Fermer rend la bonne
+    try { sessionStorage.setItem(VRET, JSON.stringify({ at: Date.now(), y: S ? S.scrollTop : 0, t: x.e.card.wikipedia_title, px: x.px || 0, fin: x.dur ? saleTime(x) : "" })); } catch (_) { return; }
+    document.documentElement.setAttribute("data-wcs-vl", ""); const go = () => location.reload(); Promise.race([SAVEP ? idbSet("cards", DB) : Promise.resolve(), new Promise(r => setTimeout(r, 900))]).then(go, go);
+  }
+  (() => {
+    let v = null; try { v = JSON.parse(sessionStorage.getItem(VRET) || "null"); sessionStorage.removeItem(VRET); } catch (_) {} if (!v || Date.now() - v.at > 30e3) return;
+    let stop = false; const fin = () => { stop = true; }; for (const n of ["touchstart", "wheel", "keydown"]) document.addEventListener(n, fin, { once: true, passive: true, capture: true });
+    let n = 0, dit = false; const t = setInterval(() => { if (!dit && root) { dit = true; toast("🔒 " + mB("En vente") + "\n" + mB(v.t) + (v.px ? " · " + mW(v.px) : "") + (v.fin ? "\n" + v.fin : "")); } if (stop || ++n > 80) return clearInterval(t); if (!v.y) { if (dit) clearInterval(t); return; }
+      const S = vendDefil(); if (S && S.scrollHeight - S.clientHeight >= v.y - 2) { S.scrollTop = v.y; clearInterval(t); } }, 100); // le doigt a priorité
+  })();
+  document.addEventListener("click", () => { for (const t of [40, 160, 400]) setTimeout(() => { try { vendScan(); } catch (e) { vendOff(); } }, t); }, true); // la fenêtre s'ouvre toujours sur un toucher : pas d'attente visible
