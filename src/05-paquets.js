@@ -121,7 +121,8 @@
     if (b === "tags") return `<button class="pkb pktg" ${at} data-a="pkall" aria-label="Choisir une étiquette">${IC.tag}</button>`;
     if (b === "themes") return `<button class="pkb pktg" ${at} data-a="pkth" aria-label="Ranger la carte dans un thème">${IC.book}</button>`;
     if (b === "price") { const p = priceOf(e); return `<button class="pkb pw" ${at} data-a="pkprice" aria-label="Prix moyen">₩${p ? `<small>${nf(p.avg)}</small>` : ""}</button>`; }
-    const { L, x } = pkProp(e), t = L[0]; if (!t && !PKED) return PKP.fi ? "" : `<span class="pkb pkv pk0" ${at} aria-hidden="true"></span>`; // rien à proposer : la place reste marquée, les voisins ne bougent pas
+    const { L, x } = pkProp(e), t = L[0]; if (!t && !PKED && !PKP.fi) { const T = themesOf(e.card), h = T[0]; if (h) { const n = (h.name || "").trim(), em = (h.emo || "").trim(); return `<button class="pkb pka pkt" ${at} style="${tcol(h.color)}" data-a="pktheme" data-id="${h.id}" aria-label="Thème ${esc(n)}, ouvrir" title="${esc(n)}"><span>${esc(em || (n.match(/[\p{L}\p{N}]/u) || ["◆"])[0].toUpperCase())}</span>${T.length > 1 ? `<small>+${T.length - 1}</small>` : ""}</button>`; } } // pas d'étiquette : le thème de la carte, en carré (0.60)
+    if (!t && !PKED) return PKP.fi ? "" : `<span class="pkb pkv pk0" ${at} aria-hidden="true"></span>`; // rien à proposer : la place reste marquée, les voisins ne bougent pas
     const ic = t ? tagFace(t.name)[0] : "", lb = !t ? "Étiquette automatique" : (x ? "Remettre " : pkSend() ? "Ne pas poser " : "Poser ") + L.map(y => y.name).join(", ");
     return `<button class="pkb pka${x ? " ex" : ""}" ${at} style="--c:${esc(t && t.color || "#888")}" data-a="${pkSend() || x ? "pkexcl" : "pkautook"}" aria-pressed="${!!t && !x}" aria-label="${esc(lb)}" title="${esc(lb)}">${!t || ic === "#" ? IC.tag : `<span>${esc(ic)}</span>`}${L.length > 1 ? `<small>+${L.length - 1}</small>` : ""}${x ? "" : `<i>✓</i>`}</button>`;
   }

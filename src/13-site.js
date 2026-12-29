@@ -4,7 +4,7 @@
      Page ou carte non reconnue = laissée telle quelle. ✕ (UI.off) remet la page d'origine.
      Repères posés par markSite() : data-wcs sur <html> (page) et data-wcs-… sur les éléments ; les styles sont à la fin de styles.css. */
   const SITEP = { collection: "la collection", echange: "le choix des cartes", detail: "le détail de l'échange", marche: "le marché", paquet: "le paquet", globale: "toutes les cartes" };
-  const siteCols = k => k === "paquet" ? 1 : k === "collection" && wvOn() && wvOn().id !== "tous" ? Math.max(1, Math.min(4, wvOn().cols || 4)) : ["collection", "marche", "globale", "echange"].includes(k) && UI.site && [1, 2, 3].includes(UI.site[k]) ? UI.site[k] : 4; // cartes de large sur téléphone, un choix par page
+  const siteCols = k => k === "paquet" ? 1 : k === "collection" && wvOn() && wvOn().id !== "tous" ? Math.max(1, Math.min(4, wvOn().cols || 4)) : ["collection", "marche", "globale", "echange", "profil"].includes(k) && UI.site && [1, 2, 3].includes(UI.site[k]) ? UI.site[k] : 4; // cartes de large sur téléphone, un choix par page
   let WCS = null, WCSobs = null, WCSraf = 0, WCSix = null;
   /* fenêtre « Échanger avec X » : reconnue à son champ de recherche et à son bouton « Envoyer… » */
   function sitePanel() {

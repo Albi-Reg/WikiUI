@@ -22,7 +22,7 @@
     poly: { paper: "#FBFAF7", alpha: 0.55, ink: "#1B1A17", tex: "none", texO: 0.4, texS: 1, shine: "reflet", shO: 0.5, blend: "soft-light", anim: true, img: false, imgI: 0.5 },
     verre: { paper: "#FFFFFF", alpha: 0.08, ink: "#FFFFFF", tex: "none", texO: 0.4, texS: 1, shine: "reflet", shO: 1, blend: "screen", anim: true, img: true, imgI: 0.6, blur: 0.3, glass: true },
     letterpress: { paper: "#F2EDE2", alpha: 1, ink: "#1D2B4A", tex: "toile", texO: 0.5, texS: 1, shine: "none", shO: 0.8, blend: "multiply", anim: false, img: true, imgI: 0.5 },
-    nuit: { paper: "#14121C", alpha: 1, ink: "#F3EBD2", tex: "none", texO: 0.4, texS: 1, shine: "paillettes", shO: 1, blend: "screen", anim: true, img: false, imgI: 0.5 },
+    nuit: { paper: "#1E1B2B", alpha: 1, ink: "#F3EBD2", tex: "none", texO: 0.4, texS: 1, shine: "paillettes", shO: 1, blend: "screen", anim: true, img: false, imgI: 0.5 },
     rarete: { paper: "#FBFAF7", alpha: 1, ink: "#1B1A17", tex: "rarete", texO: 0.5, texS: 1, shine: "none", shO: 0.8, blend: "overlay", anim: true, img: false, imgI: 0.5 }, // « Rareté » : préréglage de fond seulement, pas une finition
     shiny: { paper: "#14121C", alpha: 1, ink: "#F6F2FF", tex: "courbes", texC: "#E9C46A", texO: 0.85, texS: 1, shine: "holo", shO: 0.55, blend: "soft-light", anim: true, img: false, imgI: 0.5 }
   };
@@ -229,6 +229,12 @@ ${n === "fvf" ? "" : pli ? `#wcx .cd.mini.${n}:not(.fvf){--frame:${frameGrad(r)}
     let ch = false; const L = [...Object.values(D.look), ...Object.values(DR), ...Object.values(FDR), ...D.fins.map(f => f.look)];
     for (const l of L) for (const k of ["big", "mini"]) { const z = l && l[k]; if (z && z.fit === "cover" && (z.anc || "center") === "center") { z.fit = "auto"; ch = true; } }
     if (ch) { saveDesign(); saveDR(); saveFDR(); } store("cad58", true);
+  }
+  /* 0.60 : une seule fois, le papier de Nuit étoilée resté d'origine prend la nouvelle couleur (Gabriel, 29/12) ; un papier choisi par le joueur n'est pas touché */
+  if (!load("nuit60", false)) {
+    let ch = false; const vu = f => { if (f && f.shine === "paillettes" && /^#14121c$/i.test(f.paper || "")) { f.paper = FOND_PRE.nuit.paper; ch = true; } };
+    for (const l of [...Object.values(D.look), ...Object.values(DR), ...Object.values(FDR), ...D.fins.map(f => f.look)]) vu(l && l.fond); vu(D.pre.nuit);
+    if (ch) { saveDesign(); saveDR(); saveFDR(); } store("nuit60", true);
   }
   const rarLine = r => { const x = LK(r).cadre; return lum(x.mid) < 0.3 ? x.light : x.mid; };
   const rarInk = r => { const x = LK(r).cadre; return x.style === "meandres" ||  (lum(x.dark) + lum(x.mid) + lum(x.light)) / 3 > 0.45 ? "#111316" : "#FFFFFF"; };

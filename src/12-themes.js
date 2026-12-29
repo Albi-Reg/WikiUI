@@ -41,7 +41,8 @@
       ${(UI.themes || []).length ? `<div class="tnew"><select class="nthsel" aria-label="Créer une étiquette à partir d'un thème"><option value="">À partir d'un thème…</option>${themeOpts()}</select><button class="btn ghost" data-a="th2tag">Créer</button></div>` : ""}${rsvHTML()}`;
   }
   /* fond de la vue (habillage + couleurs) */
-  const VBG = { "": ["Aucun", []], uni: ["Uni", ["#1D2B4A"]], rayures: ["Rayures", ["#F5B544", "#E8743B"]], nuit: ["Nuit étoilée", ["#14121C", "#FFFFFF"]], degrade: ["Dégradé", ["#1D2B4A", "#5B2A4A"]], pois: ["Pois", ["#14121C", "#F5B544"]] };
+  const VBG = { "": ["Aucun", []], uni: ["Uni", ["#1D2B4A"]], rayures: ["Rayures", ["#F5B544", "#E8743B"]], nuit: ["Nuit étoilée", ["#1E1B2B", "#FFFFFF"]], degrade: ["Dégradé", ["#1D2B4A", "#5B2A4A"]], pois: ["Pois", ["#14121C", "#F5B544"]] };
+  if (!load("nuit60v", false)) { let ch = false; for (const v of VIEWS) if (v.bg && v.bg.k === "nuit" && v.bg.c && /^#14121c$/i.test(v.bg.c[0] || "")) { v.bg.c[0] = VBG.nuit[1][0]; ch = true; } if (ch) store("views", VIEWS); store("nuit60v", true); } // 0.60 : même changement pour les vues déjà réglées
   function vbgStyle(bg) {
     if (!bg || !VBG[bg.k]) return "";
     const c = VBG[bg.k][1].map((d, i) => (bg.c && /^#[0-9a-f]{6}$/i.test(bg.c[i] || "") ? bg.c[i] : d)), [a, b] = c;

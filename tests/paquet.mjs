@@ -37,6 +37,11 @@ const propre = (R, t) => { const L = [...R.b, ...R.c]; ok(t + " : aucun bouton d
   await carte(p, 1); await carte(p, 2); ok("carte revue : pas de second envoi", p.S.envois.filter(x => x === n1).length === 1);
   await carte(p, 0); ok("paquet quitté avant la fin : dernière vue non étiquetée", p.S.envois.length === 2, p.S.envois.join()); await fin(p, "auto");
 }
+{ // pas d'étiquette à proposer : le thème de la carte, en carré (0.60)
+  const NU = [{ id: "thp", name: "Paquets", emo: "📦", color: "#a3e635", kw: ["paquet"] }], NU2 = [...NU, { id: "thq", name: "Autre", emo: "", color: "#1D2B4A", kw: ["paquet"] }], g = p => p.evaluate(() => { const b = document.querySelector("#wcx .pkt"), c = b && getComputedStyle(b); return b && [b.offsetWidth, b.offsetHeight, c.borderRadius, c.backgroundColor, b.textContent.trim()].join("|"); });
+  const p = await ouvrir("/pulls", { themes: NU }); const x = await g(p); ok("un thème : carré plein de 44 px, sans ✓", x === "44|44|12px|rgb(163, 230, 53)|📦", x); propre(await rects(p), "thème en carré"); await p.screenshot({ path: OUT + "/14-theme.png" }); await carte(p, 2); ok("rien d'envoyé en passant", !p.S.envois.length); await clic(p, ".pkt"); ok("toucher ouvre l'éditeur du thème", await nb(p, ".pks") === 1); await p.screenshot({ path: OUT + "/15-theme-ouvert.png" }); await fin(p, "thème en carré");
+  const q = await ouvrir("/pulls", { themes: NU2 }); ok("deux thèmes : +1", /\+1$/.test(await g(q)), await g(q)); await fin(q, "deux thèmes"); const r = await ouvrir("/pulls", { themes: TH }); ok("étiquette proposée : elle reste prioritaire", !(await nb(r, ".pkt")) && await nb(r, ".pka") === 1); await fin(r, "priorité");
+}
 { // étiquette réservée avant d'avoir la carte (0.56)
   const p = await ouvrir("/pulls", { autoapply: false }, { rsv: [{ t: "Paquet 1", tags: [T2], at: 1, has: {} }, { t: "Paquet 2", tags: [T3], at: 2, has: {} }] }), rs = () => p.evaluate(() => JSON.parse(localStorage.getItem("wcx:rsv")).map(x => x.t).join());
   ok("réservée : montrée, rien d'envoyé à la révélation", await nb(p, ".pkcol .res") === 1 && !p.S.envois.length); await p.screenshot({ path: OUT + "/13-reservee.png" }); await carte(p, 2); ok("réservée : posée en passant, même en « Suggérer », puis oubliée", p.S.envois.length === 1 && await rs() === "Paquet 2", p.S.envois.join() + " " + await rs());

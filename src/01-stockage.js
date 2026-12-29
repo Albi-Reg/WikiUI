@@ -5,22 +5,7 @@
 
   /* la collection (plusieurs milliers de cartes) dépasse la place de localStorage : elle va dans IndexedDB */
   let DB = {}, dbReady = false;
-  const idbOuvre = () => new Promise((res, rej) => { const q = indexedDB.open("wikiui", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
-  /* PROVISOIRE (0.59, à retirer à la version suivante) : reprise, une seule fois, de la base d'avant la séparation des projets. L'ancienne base n'est ni modifiée ni créée.
-     En cas d'échec, rien n'est écrit dans la nouvelle (sinon une collection vide cacherait l'ancienne) : nouvel essai à l'accès suivant. */
-  const idbLit = (d, f) => new Promise((res, rej) => { const t = d.transaction("kv"), q = f(t.objectStore("kv")); t.oncomplete = () => res(q.result); t.onerror = t.onabort = () => rej(t.error); });
-  const idbAncienne = () => new Promise((res, rej) => { const q = indexedDB.open("wikicollector"); let neuve = false; q.onupgradeneeded = () => { neuve = true; q.transaction.abort(); }; q.onsuccess = () => res(q.result); q.onerror = () => neuve ? res(null) : rej(q.error); });
-  async function idbReprise() {
-    const n = await idbOuvre();
-    try {
-      if (await idbLit(n, s => s.get("reprise"))) return;
-      const a = await idbAncienne(), l = [];
-      if (a) try { if (a.objectStoreNames.contains("kv")) for (const k of await idbLit(a, s => s.getAllKeys())) l.push([k, await idbLit(a, s => s.get(k))]); } finally { a.close(); }
-      await new Promise((res, rej) => { const t = n.transaction("kv", "readwrite"), s = t.objectStore("kv"); l.forEach(([k, v]) => s.put(v, k)); s.put(1, "reprise"); t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error); });
-    } finally { n.close(); }
-  }
-  let idbP = null;
-  const idb = () => (idbP || (idbP = idbReprise().catch(e => { idbP = null; throw e; }))).then(idbOuvre);
+  const idb = () => new Promise((res, rej) => { const q = indexedDB.open("wikiui", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
   async function idbGet(k) { const d = await idb(); return new Promise(res => { const t = d.transaction("kv").objectStore("kv").get(k); t.onsuccess = () => res(t.result); t.onerror = () => res(undefined); }); }
   async function idbSet(k, v) { const d = await idb(); return new Promise(res => { const t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = () => res(true); t.onerror = () => res(false); }); }
   const slim = e => ({ id: e.id, user_id: e.user_id, count: e.count, starred: e.starred, is_shiny: e.is_shiny, obtained_at: e.obtained_at, snapshot_rarity: e.snapshot_rarity, tags: (e.tags || []).map(t => ({ id: t.id, name: t.name, color: t.color })), card: { id: e.card.id, atk: e.card.atk, def: e.card.def, rarity: e.card.rarity, q_score: e.card.q_score, category: e.card.category, image_url: e.card.image_url, hide_image: e.card.hide_image, sens: sensRaw(e.card), pageviews: e.card.pageviews, wikipedia_url: e.card.wikipedia_url, wikipedia_title: e.card.wikipedia_title } });
