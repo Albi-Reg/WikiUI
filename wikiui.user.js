@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.60.1
+// @version      0.61.0
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -535,7 +535,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* exemplaire que le serveur refuse de modifier (403) : en vente aux enchères, d'après Gabriel (13/12) → mis dans la réserve (06-vente.js) */
   function lockGuard(ids, err) {
     if (err && err.status === 403) {
-      if (ids.length === 1 && !onSale(ids[0]) && saleStart(ids[0], null)) return new Error("🔒 Refusé par WikiMasters : sans doute en vente. " + (DB[ids[0]] ? "Elle est notée dans la liste En vente." : "Elle est rangée dans la liste En vente."));
+      if (ids.length === 1 && !onSale(ids[0]) && saleStart(ids[0], null)) return new Error("🔒 Refusé par WikiMasters : sans doute en vente." + (DB[ids[0]] ? "" : " Elle reviendra après la vente si elle est encore à toi."));
       return new Error("🔒 WikiMasters a refusé : au moins un des exemplaires choisis est verrouillé (en vente aux enchères ?).");
     }
     return err;
@@ -954,7 +954,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       { const ms = url.match(/\/api\/marketplace\/cards\/([0-9a-f-]{36})\/sales(?:\?.*rarity=([A-Z]+))?/); if (ms) p.then(r => r.clone().json()).then(j => { absorbSales(ms[1], ms[2], j); if (UI.open) render(); }).catch(() => {}); }
       if (/\/api\/marketplace(\?|$)/.test(url) && String((init && init.method) || (input && input.method) || "GET").toUpperCase() === "POST") { // mise aux enchères faite sur le site : exemplaire verrouillé tout de suite
         let cid = null, dur = 0, px = 0; try { const b = JSON.parse(init && init.body || "{}"); cid = b.card_id; dur = +b.duration_minutes || 0; px = +b.base_amount || 0; } catch (e) {}
-        p.then(r => { if (r.ok && cid) { const ok = saleStart(cid, dur ? Date.now() + dur * 6e4 : null, px, dur); if (ACC && ACC.auc) { ACC.auc.n++; store("acct", ACC); } if (ok) toast("🔒 Rangée dans la liste " + mB("En vente") + (dur ? "\n" + saleTime(ASIDE[cid]) : "")); if (UI.open) render(); } }).catch(() => {});
+        p.then(r => { if (r.ok && cid) { const ok = saleStart(cid, dur ? Date.now() + dur * 6e4 : null, px, dur); if (ACC && ACC.auc) { ACC.auc.n++; store("acct", ACC); } if (ok) toast("🔒 " + mB("En vente") + (dur ? "\n" + saleTime(ASIDE[cid]) : "")); if (UI.open) render(); } }).catch(() => {});
       }
       if (/\/api\/packs\/open(\?|$)/.test(url)) {
         p.then(r => r.clone().json()).then(absorbPack).catch(() => {});
@@ -979,7 +979,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
      ASIDE[id] = { e, at, k, fin, part } : k « sale » (en vente, fin = heure de fin ou null si inconnue, px = mise de départ, dur = durée en minutes) ou « gone » (partie, gardée 30 jours au cas où elle reviendrait).
      part = un exemplaire parmi plusieurs : la carte reste aussi dans la collection.
      La liste de WikiMasters fait foi : settle() range chaque carte après une synchro. Aucune requête en plus. */
-  let ASIDE = load("aside", {}), saleSheet = false;
+  let ASIDE = load("aside", {});
   const SALEPAD = 10 * 60e3; // le site met un moment à conclure une enchère
   const saleEnd = x => (x.fin || x.at + 432e5) + SALEPAD; // fin inconnue : 12 h, la durée la plus longue du site
   const onSale = id => { const x = ASIDE[id]; return !!x && x.k === "sale" && !x.part && Date.now() < saleEnd(x); };
@@ -1035,22 +1035,15 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     return t < Date.now() ? "Se termine" : "Fin " + (d.toDateString() === new Date().toDateString() ? "" : `le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} `) + "à " + h;
   };
   const durTxt = m => m ? (m < 60 ? m + " min" : m / 60 + " h") : "durée non lue";
-  const salePill = () => { const S = sales(), n = S.filter(([, x]) => saleOn(x)).length, z = S.length - n, m = preps().length, T = [n && `🔒 En vente · ${n}`, z && `À vérifier · ${z}`, m && `À lancer · ${m}`].filter(Boolean); return T.length ? `<button class="chip qchip" data-a="sales">${T.join(" · ")}</button>` : ""; };
-  function saleSheetHTML() {
-    const L = sales(), P = preps(), S = [["En vente", L.filter(([, x]) => saleOn(x))], ["Terminées, à vérifier", L.filter(([, x]) => !saleOn(x))]];
-    const row = (e, l2, l3, btn) => `<div class="slr"><div class="tile">${card(e, true)}</div><div class="slt"><b>${esc(e.card.wikipedia_title)}</b><span>${l2}</span><small>${l3}</small></div>${btn}</div>`;
-    const avg = e => { const p = priceOf(e); return p ? `prix moyen ${nf(p.avg)} W` : "prix moyen inconnu"; }, sep = " · ";
-    return `<div class="scrim" data-a="salesx"></div><div class="sheet float sls"><div class="grab"></div>
-      <div class="slb">${S.map(([t, M]) => (M.length ? `<h4>${t} · ${M.length}</h4>` : "") + M.map(([id, x]) => row(x.e, saleTime(x), [x.px ? `mise ${nf(x.px)} W` : "", x.dur ? durTxt(x.dur) : "", avg(x.e), x.part ? "un exemplaire sur " + x.e.count : ""].filter(Boolean).join(sep), `<button class="btn ghost" data-a="saleback" data-id="${id}">${x.part ? "Retirer" : "Remettre"}</button>`)).join("")).join("")}
-      ${P.length ? `<h4>À lancer · ${P.length}</h4>${P.map(([id, x]) => row(DB[id], `${x.px ? nf(x.px) + " W" : "mise non lue"}${sep}${durTxt(x.dur)}`, avg(DB[id]), `<button class="ic" data-a="prepx" data-id="${id}" aria-label="Retirer de la liste" title="Retirer de la liste">${IC.x}</button>`)).join("")}` : ""}</div>
-      ${L.length ? `<p class="sm">Vendue, une carte disparaît à la synchro. Invendue, elle revient dans ta collection avec ses étiquettes. <b>${L.every(([, x]) => x.part) ? "Retirer" : "Remettre"}</b> sert si WikiUI s'est trompée.</p>` : ""}${P.length ? `<p class="sm"><b>À lancer</b> est un pense-bête : les cartes restent dans ta collection, tu lances la vente sur WikiMasters.</p>` : ""}
-      <div class="row end">${L.length ? `<button class="btn" data-a="sync">Vérifier maintenant</button>` : ""}<button class="ic" data-a="salesx" aria-label="Fermer">${IC.x}</button></div></div>`;
-  }
+  /* « À lancer » (0.61) : une vue de la Collection du site, réservée (PREPV), avec les seules ventes préparées. Toucher une carte ouvre sa vraie fiche, d'où l'on lance l'enchère.
+     L'ancienne fenêtre (En vente, Terminées) est retirée : l'onglet Ventes et l'Historique du Marché la valent, et la synchro range toute seule les ventes finies. */
+  const PREPV = "_prep", prepTxt = x => `<b>${x.px ? nf(x.px) + " W" : "mise ?"}</b><span>${x.dur ? durTxt(x.dur) : "durée ?"}</span>`; // mise et durée notées, sur deux lignes : tient à 4 cartes par ligne
+  const prepPill = on => { const m = preps().length; return m || on ? `<button class="chip${on ? " on" : ""}" data-a="prepgo">À lancer · ${m}</button>` : ""; };
   /* ---------- ventes préparées (0.39) : PREP[id] = { px : mise de départ, dur : minutes, at } ----------
      La fenêtre « Mettre aux enchères » du site est LUE (titre, rareté, mise, durée) quand elle est ouverte ; un petit bouton à côté de
      ◈ WikiUI garde ces valeurs. WikiUI ne remplit rien et ne lance rien. La structure du site n'est pas connue : tout se repère au texte. */
   let PREP = load("prep", {}), SELLW = null; // SELLW : fenêtre du site lue, null si fermée
-  const savePrep = () => store("prep", PREP), preps = () => Object.entries(PREP).filter(([id]) => DB[id] && !onSale(id)).sort((a, b) => a[1].at - b[1].at);
+  const savePrep = () => { store("prep", PREP); siteDirty(); }, preps = () => Object.entries(PREP).filter(([id]) => DB[id] && !onSale(id)).sort((a, b) => a[1].at - b[1].at);
   function sellRead() {
     let w = null; for (const b of document.querySelectorAll("button")) if (!root.contains(b) && /^Lancer l.ench/i.test(b.textContent.trim())) { w = b; break; }
     while (w && w !== document.documentElement && !(w.querySelector("input") && /Mettre aux ench/i.test(w.textContent))) w = w.parentElement;
@@ -1115,7 +1108,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   async function sync(full) {
     if (syncing || !dbReady) return;
     full = full || !Object.keys(DB).length;
-    syncing = { page: 0, n: 0, full }; saleSheet = false; render();
+    syncing = { page: 0, n: 0, full }; render();
     const fresh = full ? {} : null, seen = new Set(); let calm = 0, changed = 0;
     try {
       for (let page = 0; page < 300; page++) {
@@ -1638,7 +1631,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.60.1";
+  const APPV = "0.61.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -1693,7 +1686,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     return "";
   }
   let lastFiche = null;
-  const layHTML = () => `${ficheId ? ficheHTML() : ""}${tagSheet ? tagSheetHTML() : ""}${thSheet ? thSheetHTML() : ""}${actSheet ? actSheetHTML() : ""}${saleSheet ? saleSheetHTML() : ""}${ficheId && FED && FED.add ? feAddHTML() : ""}`;
+  const layHTML = () => `${ficheId ? ficheHTML() : ""}${tagSheet ? tagSheetHTML() : ""}${thSheet ? thSheetHTML() : ""}${actSheet ? actSheetHTML() : ""}${ficheId && FED && FED.add ? feAddHTML() : ""}`;
   /* même écran, contenu mis à jour sur place : les listes défilantes internes (étiquettes, thèmes) gardent leur position */
   function designPut(old, nw) {
     const ys = [...old.querySelectorAll(".tmg")].map(x => [x.classList.contains("thl") ? "thl" : "tags", x.scrollTop]);
@@ -1705,10 +1698,9 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* la page WikiMasters dessous ne défile plus tant que la surcouche est ouverte (elle volait les gestes) */
   function render() {
     if (!root) return;
-    if (WBACK && UI.open && !sheet && !ficheId && !saleSheet && !designOpen && !actSheet && !tagSheet) return wvEnd(); // retour à la Collection du site
+    if (WBACK && UI.open && !sheet && !ficheId && !designOpen && !actSheet && !tagSheet) return wvEnd(); // retour à la Collection du site
     qClean(); if (qMode && !QUEUE.length) qMode = false;
     if (dbReady && UI.open && ficheId && !DB[ficheId]) { ficheId = (qMode && QUEUE[0]) || null; tagSheet = thSheet = null; } // carte partie pendant que sa fiche était ouverte
-    if (saleSheet && !sales().length && !preps().length) saleSheet = false;
     if (!ficheId) FED = null; // l'édition de la fiche s'arrête quand on la quitte
     edSync();
     const SNAP = UI.open ? snapScroll() : [];
@@ -1743,7 +1735,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
         <div class="tt"><b>Ma collection</b><small>${n ? `${L.length} / ${n} cartes` : "pas encore synchronisée"}${META.syncedAt ? " · synchro " + ago(META.syncedAt) : ""}</small></div>
         <button class="ic xr" data-a="close" aria-label="Revenir à WikiMasters">${IC.x}</button></header>
       ${syncing ? `<div class="bar sbar">${syncing.full ? "Synchro complète" : "Synchro rapide"}… page ${syncing.page} · ${syncing.n} cartes lues</div>` : !dbReady ? `<div class="bar">Chargement de ta collection…</div>` : ""}
-      <div class="views"><button class="chip bst" data-a="gopulls" aria-label="Ouvrir des paquets sur WikiMasters" title="Paquets">${IC.booster}</button>${QUEUE.length ? `<button class="chip qchip" data-a="qopen">₩ File de prix · ${QUEUE.length}</button><button class="chip" data-a="qclear" aria-label="Vider la file de prix">✕</button>` : ""}${salePill()}${VIEWS.map(x => viewChip(x, x.id === v.id, x.id === v.id && dirty()) + (x.id === v.id && dirty() ? revBtn("vrevert", "Revenir", "Revenir aux réglages enregistrés") : "")).join("")}</div></div>
+      <div class="views"><button class="chip bst" data-a="gopulls" aria-label="Ouvrir des paquets sur WikiMasters" title="Paquets">${IC.booster}</button>${QUEUE.length ? `<button class="chip qchip" data-a="qopen">₩ File de prix · ${QUEUE.length}</button><button class="chip" data-a="qclear" aria-label="Vider la file de prix">✕</button>` : ""}${prepPill()}${VIEWS.map(x => viewChip(x, x.id === v.id, x.id === v.id && dirty()) + (x.id === v.id && dirty() ? revBtn("vrevert", "Revenir", "Revenir aux réglages enregistrés") : "")).join("")}</div></div>
       <div class="body">${!n ? `<div class="empty"><p>Ta collection n'est pas encore chargée ici.</p><button class="btn" data-a="sync">Synchroniser maintenant</button><p class="sm">La synchro lit tes pages de collection une par une, comme si tu les faisais défiler.</p></div>` :
         !L.length ? `<div class="empty"><p>Aucune carte ne correspond.</p><p class="sm">Change la recherche ou les filtres de cette vue.</p></div>` :
         G.map(([t, arr, k, shown, gp, gps], gi) => { const f = t && !(v.open || []).includes(k); return `${t ? `<button class="gh${f ? " f" : ""}" data-a="fold" data-k="${esc(k)}"><span>▾</span>${esc(t)} <small>${arr.length}</small></button>` : ""}${f ? "" : `${virt ? vGrid(gi, v) : `<div class="grid c${v.cols}">${shown.map(e => tileHTML(e, v)).join("")}</div>`}${gps > 1 ? `<nav class="pager gp"><button class="ic" data-a="gpg" data-k="${esc(k)}" data-d="-1" ${gp ? "" : "disabled"} aria-label="Cartes précédentes du groupe">‹</button><span>${nf(gp * PI.per + 1)}–${nf(Math.min(arr.length, gp * PI.per + PI.per))} sur ${nf(arr.length)}</span><button class="ic" data-a="gpg" data-k="${esc(k)}" data-d="1" ${gp < gps - 1 ? "" : "disabled"} aria-label="Cartes suivantes du groupe">›</button></nav>` : ""}`}`; }).join("")}
@@ -2689,7 +2681,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     for (const e of bar.querySelectorAll("*")) if (!M.has(e) && !e.closest(".wcx-in") && M.has(e.parentNode) && !B.includes(e.parentNode)) M.set(e, "txt");
     for (const x of document.querySelectorAll("[data-wcs-s]")) if (!M.has(x)) x.removeAttribute("data-wcs-s"); for (const [x, v] of M) if (x.getAttribute("data-wcs-s") !== v) x.setAttribute("data-wcs-s", v);
     if (!de.hasAttribute("data-wcs-sb")) { de.setAttribute("data-wcs-sb", ""); dockOpen(false); alSet(false); de.removeAttribute("data-wcs-q"); DOCK.bar = null; dockCale(); }
-    const hid = [...document.querySelectorAll("[data-wcs-gf]")].filter(x => x.querySelector(':scope>[class*="ring-4"]')).length, h = siteHost("wcx-sa"), n = +N[1].replace(/\D/g, ""), o = de.hasAttribute("data-wcs-sa"), t = `<i class="br"></i><span class="sn"><b>${nf(n)}</b> ${hid ? `dont ${nf(hid)} repliée${hid > 1 ? "s" : ""}` : `choisie${n > 1 ? "s" : ""}`}</span><button class="btn" data-a="siteacts" aria-label="Actions" title="Actions" aria-expanded="${o}">${IC.acts}</button>${wvReste(n)}${n && WCS && WCS.k === "collection" ? `<button class="btn ghost vt fp" data-a="wvq">₩ Ajouter à la file de prix</button>` : ""}`; h.className = "wcx-in wcx-sa"; if (h._h !== t) { h._h = t; h.innerHTML = t; } if (h.parentNode !== bar) bar.appendChild(h);
+    const hid = [...document.querySelectorAll("[data-wcs-gf]")].filter(x => x.querySelector(':scope>[class*="ring-4"]')).length, h = siteHost("wcx-sa"), n = +N[1].replace(/\D/g, ""), o = de.hasAttribute("data-wcs-sa"), t = `<i class="br"></i><span class="sn"><b>${nf(n)}</b> ${hid ? `dont ${nf(hid)} repliée${hid > 1 ? "s" : ""}` : `choisie${n > 1 ? "s" : ""}`}</span><button class="btn" data-a="siteacts" aria-label="Actions" title="Actions" aria-expanded="${o}">${IC.acts}</button>${wvReste(n)}${n && WCS && WCS.k === "collection" ? `<button class="btn ghost vt fp" data-a="wvq">₩ Ajouter à la file de prix</button>` : ""}${n && WCS && WCS.k === "collection" && wvSel().some(id => PREP[id]) ? `<button class="btn ghost vt pl" data-a="prepout">Retirer de À lancer</button>` : ""}`; h.className = "wcx-in wcx-sa"; if (h._h !== t) { h._h = t; h.innerHTML = t; } if (h.parentNode !== bar) bar.appendChild(h);
     const y = DOCK.D.getBoundingClientRect().bottom, v = parseFloat(de.style.getPropertyValue("--wcs-sb")) || 0, d = Math.round(bar.getBoundingClientRect().bottom - y); if (Math.abs(d) > 1) de.style.setProperty("--wcs-sb", v + d + "px"); // même place que notre barre
   }
   function selOff(on) { const de = document.documentElement; if (!on) for (const a of ["sm", "su"]) de.removeAttribute("data-wcs-" + a); if (!de.hasAttribute("data-wcs-sb")) return; for (const a of ["sb", "sa"]) de.removeAttribute("data-wcs-" + a); siteHost("wcx-sa").remove(); for (const x of document.querySelectorAll("[data-wcs-s]")) x.removeAttribute("data-wcs-s"); }
@@ -3172,7 +3164,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     const big = ctx ? ctx.big : WCS && (WCS.k === "paquet" || innerWidth < 500 && siteCols(WCS.k) === 1), mk = ctx ? ctx.other : WCS && (WCS.k === "marche" || WCS.k === "globale" || !!WCS.ami), own = s.own || !!(!ctx && WCS && (WCS.ami || WCS.k === "globale") && WCSix && WCSix.ti.has(s.t)), k = JSON.stringify([vid || "", big, mk, own, s.t, s.r, s.sh, s.a, s.d, s.star, s.lb, s.own, s.am, s.tags, !!s.src, fl, big ? s.cat : ""]);
     if (ours && o.k === k && !full) return;
     let E = vd && !mk && vd.card.wikipedia_title === s.t && rarOf(vd) === s.r ? (s.star == null || !!vd.starred === s.star ? vd : Object.assign({}, vd, { starred: s.star })) : siteEntry(s, mk); if (big && s.cat.length > (E.card.category || "").length) E = Object.assign({}, E, { card: Object.assign({}, E.card, { _tx: s.cat }) }); // grande carte : le même texte que le site (extrait de l'article)
-    const KD = vk && vk.dup && vk.v.dup && vd && vk.dup.members.has(vid) ? `<div class="wkp${vk.dup.keep.has(vid) ? " k" : ""}">${vk.dup.keep.has(vid) ? "Gardé" : "En trop"} · ${esc(dshort(vd.obtained_at))}</div>` : ""; let h = KD + `<div class="tile">${card(E, !big)}${mk ? "" : wishPill(E, ctx || !WCS || WCS.k !== "echange" ? "" : amiName(WCS.z))}</div>${s.lb && !/favori/i.test(s.lb) ? `<div class="wlb">${esc(s.lb)}</div>` : ""}${mk && own ? `<div class="wown">${OWNI}<span>Possédée</span></div>` : ""}${ctx && !mk && s.star === false ? '<div class="wst0"><svg viewBox="0 0 24 24" width="22" height="22" fill="rgba(0,0,0,.25)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/></svg></div>' : ""}${s.am ? `<div class="wam">${AMII}<span>${esc(s.am.l)}</span></div>` : ""}`;
+    const KD = vk && vk.dup && vk.v.dup && vd && vk.dup.members.has(vid) ? `<div class="wkp${vk.dup.keep.has(vid) ? " k" : ""}">${vk.dup.keep.has(vid) ? "Gardé" : "En trop"} · ${esc(dshort(vd.obtained_at))}</div>` : ""; const PN = vk && vk.v.id === PREPV && vid && PREP[vid] ? `<div class="wkp p">${prepTxt(PREP[vid])}</div>` : ""; let h = KD + PN + `<div class="tile">${card(E, !big)}${mk ? "" : wishPill(E, ctx || !WCS || WCS.k !== "echange" ? "" : amiName(WCS.z))}</div>${s.lb && !/favori/i.test(s.lb) ? `<div class="wlb">${esc(s.lb)}</div>` : ""}${mk && own ? `<div class="wown">${OWNI}<span>Possédée</span></div>` : ""}${ctx && !mk && s.star === false ? '<div class="wst0"><svg viewBox="0 0 24 24" width="22" height="22" fill="rgba(0,0,0,.25)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/></svg></div>' : ""}${s.am ? `<div class="wam">${AMII}<span>${esc(s.am.l)}</span></div>` : ""}`;
     if (s.src) h = h.replace(/(<img loading="lazy" decoding="async" alt="" src=")[^"]*"/, (m, a) => a + esc(s.src) + '"' + (s.im.crossOrigin != null ? ` crossorigin="${esc(s.im.crossOrigin)}"` : "")); // l'image que le site a déjà chargée
     if (fl && !/<div class="cd bl /.test(h)) h = h.replace('<div class="cd ', '<div class="cd bl ');
     o.k = k; if (ours && o.h === h) return; o.h = h;
@@ -3403,17 +3395,17 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
      ce sont ses vraies cartes et ses vrais boutons. Seulement les cartes du joueur, seulement sur /collection, seulement avec une vue ; ✕ (UI.off) rend la page normale. Aucune requête n'est envoyée à la place.
      UI.wv.f = groupes repliés : cartes cachées tout de suite, et plus servies au chargement suivant (WVF = repliés au moment du chargement, pour que les pages ne bougent pas en cours de route).
      Choisir une vue recharge la page : le site redemande alors ses cartes tout seul. Recherche, rareté et étiquette du site s'appliquent par-dessus la vue ; le tri est celui de la vue.
-     WVS = pages servies depuis le chargement ; WVE = exemplaire exact de chaque carte affichée ; WBACK = écran de WikiUI ouvert depuis cette page (panneau Affichage, file de prix, ventes), on y revient en le fermant. */
+     WVS = pages servies depuis le chargement ; WVE = exemplaire exact de chaque carte affichée ; WBACK = écran de WikiUI ouvert depuis cette page (panneau Affichage, file de prix), on y revient en le fermant. */
   let WVF = null;
   const wvPer = () => UI.wvper === 50 ? 50 : 100; let WVS = [], WVE = null, WVL = [], WVP = load("wvpend", []), WVT = 0;
   const wvLarge = () => innerWidth >= 500, wvPage = () => !UI.off && /^\/collection\/?$/.test(location.pathname);
   /* la vue à montrer, ou null (Collection normale) */
-  function wvView(w) { w = w || UI.wv; if (!w) return null; const s = VIEWS.find(x => x.id === w.id); return !s || (s.id === "tous" && !w.d) ? null : w.d ? Object.assign({}, w.d, { id: s.id, name: s.name, icon: s.icon, disp: s.disp }) : s; }
+  function wvView(w) { w = w || UI.wv; if (!w) return null; if (w.id === PREPV) return Object.keys(PREP).length || WVS.length ? { id: PREPV, name: "À lancer", group: "none", cols: (UI.site || {}).collection || 4 } : null; /* vidée pendant la visite : gardée jusqu'au rechargement */ const s = VIEWS.find(x => x.id === w.id); return !s || (s.id === "tous" && !w.d) ? null : w.d ? Object.assign({}, w.d, { id: s.id, name: s.name, icon: s.icon, disp: s.disp }) : s; }
   const wvOn = () => wvPage() ? wvView() : null;
   /* cartes de la vue, dans l'ordre ; groupes à la suite, une carte présente dans plusieurs groupes n'y est qu'une fois (le site n'accepte pas deux fois la même) */
   function wvCalc() {
     const v = wvOn(); if (!v) return null; if (!WVF) WVF = (UI.wv.f || []).slice(); const key = JSON.stringify([UI.wv.id, UI.wv.g, v, WVF]); if (WVC && WVC.key === key) return WVC;
-    const L = listFor(Object.assign({}, v, { q: "" })), D2 = LASTDUP, G = v.group && v.group !== "none" ? groupsFor(v, L) : null, g = G && UI.wv.g != null ? G.find(x => x[2] === UI.wv.g) : null, lab = new Map(), out = [], ST = [];
+    const L = v.id === PREPV ? preps().map(([id]) => DB[id]) : listFor(Object.assign({}, v, { q: "" })), D2 = LASTDUP, G = v.group && v.group !== "none" ? groupsFor(v, L) : null, g = G && UI.wv.g != null ? G.find(x => x[2] === UI.wv.g) : null, lab = new Map(), out = [], ST = [];
     const pl = G && !g && G.some(x => !WVF.includes(x[2])) ? WVF : []; // tout replié : on sert tout, caché dans la page
     if (g) { out.push(...g[1]); ST.push([g, 0]); for (const e of g[1]) lab.set(e.id, g[2]); } else if (G) { for (const x of G) { ST.push([x, out.length]); if (!pl.includes(x[2])) for (const e of x[1]) if (!lab.has(e.id)) { lab.set(e.id, x[2]); out.push(e); } } } else out.push(...L);
     return WVC = { key, v, L: out, n: L.length, G, g: g ? g[2] : null, lab, ST, pl, dup: D2 };
@@ -3470,8 +3462,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* écrans de WikiUI ouverts par-dessus la page */
   function wvOpen(f) { WBACK = { sig: wvSig(UI.wv), w: clone(UI.wv || null), cols: UI.site && UI.site.collection }; PFL = null; UI.view = UI.wv && VIEWS.some(x => x.id === UI.wv.id) ? UI.wv.id : "tous"; DRAFT = UI.wv && UI.wv.d ? { id: UI.view, v: clone(UI.wv.d) } : null; designOpen = false; ficheId = null; sheet = null; f(); UI.open = true; render(); }
   function wvEnd() {
-    const b = WBACK, w = { id: UI.view, d: dirty() ? clone(DRAFT.v) : null, g: null }; if (UI.wv && UI.wv.id === w.id && UI.wv.g != null && (wvView(w) || {}).group === JSON.parse(b.gr || '""')) w.g = UI.wv.g; if (UI.wv && UI.wv.id === w.id && UI.wv.f && (wvView(w) || {}).group === JSON.parse(b.gr || '""')) w.f = UI.wv.f;
-    WBACK = null; sheet = null; saleSheet = false; actSheet = null; tagSheet = thSheet = null; qMode = false; ficheId = null; DRAFT = null; SEL = null; SELALL = false; UI.open = false; saveUI(); render(); dockBtn(); wvGo(w, b.re ? "\u0000" : b.sig);
+    const b = WBACK, w = b.w && b.w.id === PREPV && UI.view === "tous" && !dirty() ? b.w : { id: UI.view, d: dirty() ? clone(DRAFT.v) : null, g: null }; if (UI.wv && UI.wv.id === w.id && UI.wv.g != null && (wvView(w) || {}).group === JSON.parse(b.gr || '""')) w.g = UI.wv.g; if (UI.wv && UI.wv.id === w.id && UI.wv.f && (wvView(w) || {}).group === JSON.parse(b.gr || '""')) w.f = UI.wv.f;
+    WBACK = null; sheet = null; actSheet = null; tagSheet = thSheet = null; qMode = false; ficheId = null; DRAFT = null; SEL = null; SELALL = false; UI.open = false; saveUI(); render(); dockBtn(); wvGo(w, b.re ? "\u0000" : b.sig);
   }
   /* ✕ du panneau : rien n'est appliqué (ce qui a été enregistré avec 💾 ou ＋ reste) */
   function wvx() { const w = WBACK.w; if (UI.view === (w ? w.id : "tous") && dirty()) DRAFT = w && w.d ? { id: UI.view, v: clone(w.d) } : null; if ((UI.site || {}).collection !== WBACK.cols) { UI.site = Object.assign({}, UI.site, { collection: WBACK.cols }); siteScan(true); } sheet = null; render(); }
@@ -3500,7 +3492,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       wvPut(GB, B.map(([x, o]) => { const f = F.includes(x[2]); return `<button class="bgrp${f ? " f" : ""}" style="order:${2 * o}" data-a="wvf" data-k="${esc(x[2])}" aria-expanded="${!f}">${esc(x[0])} <small>${nf(x[1].length)}</small>${IC.group}</button>`; }).join("")); if (GB.parentNode !== gridEl) gridEl.appendChild(GB);
     }
     const id = v ? v.id : "tous", mod = UI.wv && UI.wv.d, sel = de.hasAttribute("data-wcs-sb") ? [] : wvSel(), stale = pg && pg.tot !== C.L.length;
-    const chips = `${sel.length ? `<button class="chip qchip" data-a="wvq">₩ Ajouter à la file de prix · ${sel.length}</button>` : ""}${stale ? revBtn("wvre", "Actualiser", "La liste a changé : actualiser la page") : ""}${QUEUE.length ? `<button class="chip qchip" data-a="wvqo">₩ File de prix · ${QUEUE.length}</button>` : ""}${salePill().replace('data-a="sales"', 'data-a="wvsale"')}${VIEWS.map(x => viewChip(x, x.id === id, x.id === id && mod).replace('data-a="view"', 'data-a="wvset"').replace("</button>", (x.id === id && C ? `<small>${nf(C.n)}</small>` : "") + "</button>") + (x.id === id && mod ? revBtn("wvrev", "Revenir", "Revenir aux réglages enregistrés") : "")).join("")}`;
+    const chips = `${sel.length ? `<button class="chip qchip" data-a="wvq">₩ Ajouter à la file de prix · ${sel.length}</button>` : ""}${sel.some(x => PREP[x]) ? `<button class="chip qchip" data-a="prepout">Retirer de À lancer</button>` : ""}${stale ? revBtn("wvre", "Actualiser", "La liste a changé : actualiser la page") : ""}${QUEUE.length ? `<button class="chip qchip" data-a="wvqo">₩ File de prix · ${QUEUE.length}</button><button class="chip" data-a="qclear" aria-label="Vider la file de prix" title="Vider la file de prix">✕</button>` : ""}${prepPill(id === PREPV)}${VIEWS.map(x => viewChip(x, x.id === id, x.id === id && mod).replace('data-a="view"', 'data-a="wvset"').replace("</button>", (x.id === id && C ? `<small>${nf(C.n)}</small>` : "") + "</button>") + (x.id === id && mod ? revBtn("wvrev", "Revenir", "Revenir aux réglages enregistrés") : "")).join("")}`;
     const V = wvHost("wcx-vw"), tot = all().length; wvPut(V, `<div class="hd"><div class="tt"><b>Collection</b>${tot ? "" : "<small>pas encore synchronisée</small>"}</div></div>${lg ? `<div class="vrow"><div class="views">${chips}</div><button class="btn ghost" data-a="wvpan">${IC.menu}Filtres</button></div>` : `<div class="views">${chips}</div>`}`); if (V.parentNode !== P) P.appendChild(V);
     if (lg) lgCale(V, P); else topCale(V, P, DOCK.S);
     const A = wvHost("wcx-al"); if (!GR || lg) A.remove(); else { wvPut(A, `<div class="hrow"><h4>Aller à</h4><button class="ic" data-a="wval" aria-label="Fermer">${IC.x}</button></div><div class="row"><button class="chip${C.g == null ? " on" : ""}" data-a="wvg">Tous les groupes</button>${C.G.slice(0, 200).map(([t, a, x]) => `<button class="chip${C.g === x ? " on" : ""}" data-a="wvg" data-k="${esc(x)}">${esc(t)}<small>${nf(a.length)}</small></button>`).join("")}</div><p class="sm">Pour une page précise : <b>Page…</b>, dans la barre.</p>`); if (A.parentNode !== DOCK.D) DOCK.D.appendChild(A); }
@@ -3562,7 +3554,6 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (a === "wvf") { const k = el.dataset.k, C = wvCalc(); if (!C) return; if (C.g != null) return wvGo(Object.assign({}, UI.wv, { g: null })); const F = new Set(UI.wv.f || []); F.has(k) ? F.delete(k) : F.add(k); UI.wv.f = [...F]; saveUI(); if (WVF && WVF.includes(k) && !F.has(k) && (C.pl.includes(k) || !wvSel().length)) wvRe(); else siteScan(); } // groupe replié au chargement : la page redemande ses cartes, celles des groupes ouverts seulement
     if (a === "wvpan") { if (wvLarge() && el) { const r = el.getBoundingClientRect(); topVar(document.documentElement, "--wcs-px", Math.max(12, Math.round(innerWidth - r.right)) + "px"); topVar(document.documentElement, "--wcs-py", Math.round(r.bottom + 8) + "px"); } dockOpen(false); wvOpen(() => { sheet = true; WBACK.gr = JSON.stringify((wvView() || {}).group || ""); }); dockBtn(); }
     if (a === "wvqo") { qClean(); if (QUEUE.length) wvOpen(() => { qMode = true; ficheId = QUEUE[0]; WBACK.gr = JSON.stringify((wvView() || {}).group || ""); }); }
-    if (a === "wvsale") wvOpen(() => { saleSheet = true; WBACK.gr = JSON.stringify((wvView() || {}).group || ""); });
     if (a === "wvall") { const ids = wvVue().map(e => e.id); wvOpen(() => { SEL = new Set(ids); SELALL = true; actSheet = { mode: "" }; WBACK.re = true; WBACK.gr = JSON.stringify((wvView() || {}).group || ""); }); }
     if (a === "wvq") { const n0 = QUEUE.length; for (const id of wvSel()) if (!QUEUE.includes(id)) QUEUE.push(id); saveQ(); toast(`₩ ${nCart(QUEUE.length - n0)} de plus dans la file de prix\nOuvre-la dans la rangée des vues`); siteScan(true); }
   }
@@ -3574,7 +3565,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     else { const d = el && el.dataset || {}; let q = `[data-a="${a}"]`; if (d.v) q += `[data-v="${CSS.escape(d.v)}"]`; if (d.k) q += `[data-k="${CSS.escape(d.k)}"]`; const b = $R(q); if (b && b.getAttribute("aria-expanded") !== "false" && !b.classList.contains("f")) t = b.nextElementSibling; }
     if (t && !t.matches(".sec,.gh,.finfo")) { t.classList.remove("wan"); void t.offsetWidth; t.classList.add("wan"); }
   }
-  const SWAP = ["selacts", "tagsheet", "thsheet", "actmode", "actback", "feadd", "sales"]; // actions qui ouvrent une fenêtre, parfois à la place d'une autre
+  const SWAP = ["selacts", "tagsheet", "thsheet", "actmode", "actback", "feadd"]; // actions qui ouvrent une fenêtre, parfois à la place d'une autre
   function act(a, el) {
     const old = SWAP.includes(a) && root ? root.querySelector(".lay>.sheet") : null, r = act0(a, el);
     try {
@@ -3587,12 +3578,11 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     let v = cur();
     switch (a) {
       case "open": UI.open = true; try { sessionStorage.setItem("wcx:coll", "1"); } catch (_) {} saveUI(); if (dbReady && !all().length) setTimeout(() => sync(true), 300); else if (dbReady && (saleDue() || Date.now() - (META.syncedAt || 0) > 15 * 60e3)) setTimeout(() => sync(false), 600); break;
-      case "close": UI.open = false; try { sessionStorage.removeItem("wcx:coll"); } catch (_) {} ficheId = null; sheet = null; actSheet = null; saleSheet = false; designOpen = false; saveUI(); break;
+      case "close": UI.open = false; try { sessionStorage.removeItem("wcx:coll"); } catch (_) {} ficheId = null; sheet = null; actSheet = null; designOpen = false; saveUI(); break;
       case "sync": hintOnce("sync"); sync(false); return;
       case "fullsync": sheet = null; sync(true); return;
-      case "sales": saleSheet = true; break;
-      case "salesx": saleSheet = false; break;
-      case "prepx": delete PREP[el.dataset.id]; savePrep(); break;
+      case "prepgo": UI.open = false; try { sessionStorage.removeItem("wcx:coll"); } catch (_) {} if (wvPage()) { wvGo({ id: PREPV, d: null, g: null }); return; } UI.wv = { id: PREPV, d: null, g: null }; saveUI(); location.assign("/collection"); return;
+      case "prepout": { const L = wvSel().filter(id => PREP[id]); if (!L.length) return; for (const id of L) delete PREP[id]; savePrep(); toast(`${nCart(L.length)} retirée${L.length > 1 ? "s" : ""} de la liste À lancer`); if (wvOn() && wvOn().id === PREPV) setTimeout(wvRe, 900); else siteScan(); return; }
       case "prepadd": {
         SELLW = sellRead(); if (!SELLW) { fabX(); return; }
         const x = DB[SELLW.id]; if (!x) { toast("Carte introuvable dans WikiUI : lance une synchro de ta collection, puis recommence."); return; }
@@ -3600,7 +3590,6 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
         else { PREP[x.id] = { px: SELLW.px, dur: SELLW.dur, at: Date.now() }; toast(`Notée dans la liste À lancer\n${mCard(x)} · ${SELLW.px ? mW(SELLW.px) : "mise non lue"} · ${durTxt(SELLW.dur)}`); }
         savePrep(); fabX(); return;
       }
-      case "saleback": saleBack(el.dataset.id); saveCards(); saveAside(); break;
       case "sheet": hintOnce("sheet"); sheet = true; break;
       case "sheetx": sheet = null; break;
       case "wvx": if (WBACK) wvx(); return;
@@ -3698,7 +3687,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       case "qquit": qMode = false; ficheId = null; break;
       case "qopen": qClean(); if (!QUEUE.length) break; qMode = true; ficheId = QUEUE[0]; break;
       case "qdel": { const n0 = QUEUE.length; QUEUE = QUEUE.filter(id => !SEL.has(id)); saveQ(); toast(`${nCart(n0 - QUEUE.length)} retirée(s) de la file de prix`); actSheet = null; SEL = null; break; }
-      case "qclear": if (!confirm("Vider la file de prix ?")) return; QUEUE = []; saveQ(); break;
+      case "qclear": if (!confirm("Vider la file de prix ?")) return; QUEUE = []; saveQ(); siteScan(true); break;
       case "qadd": { const n0 = QUEUE.length; for (const id of SEL) if (!QUEUE.includes(id)) QUEUE.push(id); saveQ(); toast(`₩ ${nCart(QUEUE.length - n0)} ajoutée(s) à la file de prix`); actSheet = null; SEL = null; break; }
       case "csfin": { const e = DB[ficheId], id = e.card.id, o = CS[id] || {}, v = el.dataset.v, au = finAuto(e); if (v === au) delete o.fin; else o.fin = v || "-"; if (Object.keys(o).length) CS[id] = o; else delete CS[id]; saveCS(); break; } // « Par défaut » sur une carte à finition d'office = la refuser
       case "info": { UI.info = !UI.info; saveUI(); const e = UI.info && carteVue(); if (e) ventesLire(e.card.id, rarOf(e)); break; }
@@ -3835,7 +3824,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       case "amisel": case "amitag": case "amikw": case "amidel": case "amimk": amiAct(a, el.dataset.v); break;
       case "amiopen": amiAct(a, el.dataset.v); /* puis le Profil, ✕ revient à l'échange */
       case "openprof": SMP = {}; UI.open = true; saveUI(); designOpen = "profile"; PROFX = true; ficheId = null; sheet = null; if (dbReady && !all().length) setTimeout(() => sync(true), 300); break;
-      case "wvset": case "wvrev": case "wvg": case "wvre": case "wvpan": case "wvqo": case "wvsale": case "wvq": case "wvf": case "wval": wvAct(a, el); return;
+      case "wvset": case "wvrev": case "wvg": case "wvre": case "wvpan": case "wvqo": case "wvq": case "wvf": case "wval": wvAct(a, el); return;
       case "wvall": wvAct(a, el); return;
       case "xvset": xvSet(el.dataset.id); return;
       case "wvper": UI.wvper = +el.dataset.v; saveUI(); WBACK && (WBACK.re = true); renderSheet(); return;
@@ -4772,22 +4761,11 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* titres : jambages (g, y, q) jamais rognés ; titre réduit sur 2 lignes : interligne au pixel, sinon une 3e ligne dépasse */
   #wcx .cd .nm{padding:.18em 0 .14em;margin:-.18em 0 -.14em} /* sans rogner les jambages (g, y) ni les accents des majuscules (À, É) */
   #wcx .cd .nm.ns{line-height:1.2;line-height:round(up,1.12em,1px);padding-bottom:0;margin-bottom:0}
-  /* fenêtre « En vente » */
-  #wcx .sheet.sls{display:flex;flex-direction:column;overflow:hidden}
-  #wcx .slb{overflow-y:auto;display:flex;flex-direction:column;gap:var(--w-ec);padding:2px}
-  #wcx .slr{display:flex;align-items:center;gap:12px;flex:none}
-  #wcx .slr .tile{flex:none;width:64px}
-  #wcx .slt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font:var(--w-t)/1.35 Inter,sans-serif;color:var(--w-texte)}
-  #wcx .slt b{color:var(--w-texte);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #wcx .slt span{color:var(--w-or)}
-  #wcx .slt small{color:var(--w-doux);font-size:var(--w-t)}
-  #wcx .slr .btn{flex:none}
   /* 0.39 : panneau Affichage, inclure / exclure la sélection d'un bloc ; exclue = barrée et cerclée de rouge */
   #wcx .incx{flex:none;min-width:84px;height:32px;padding:0 12px;border:1px solid var(--w-trait);border-radius:var(--w-r-btn);background:var(--w-bouton);color:var(--w-texte);font:600 var(--w-t) Inter,sans-serif}
   #wcx .incx.ex{border-color:var(--w-rouge);color:var(--w-rouge)}
   #wcx .chip.sans{font-size:var(--w-t);padding:4px 9px;border-style:dashed;border-color:var(--w-doux)}
   #wcx .row.ex .chip.on{background:transparent;color:var(--w-texte);border-color:var(--w-rouge);border-style:solid;text-decoration:line-through;text-decoration-color:var(--w-rouge);text-decoration-thickness:1.5px}
-  #wcx .slb>h4{margin:4px 0 0}
   /* 0.40 : panneau Affichage, section Tri en tête ; repliée, elle rappelle le choix en cours */
   #wcx .sbody>.sec:first-child{margin-top:0;border-top:0}
   #wcx .sec>span>small{margin-left:10px;font:500 var(--w-t) Inter,sans-serif;color:var(--w-doux)}
@@ -5147,6 +5125,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx .app.solo{background:none}
   .wkp{position:absolute;z-index:2;left:0;right:0;top:30%;margin:0 auto;width:max-content;max-width:100%;padding:2px 7px;border-radius:var(--w-r-pil);background:color-mix(in srgb,var(--w-fond) 86%,transparent);color:var(--w-rouge);font:700 var(--w-t)/16px Inter,sans-serif;white-space:nowrap;overflow:hidden}
   .wkp.k{color:var(--w-vert)}
+  .wkp.p{display:grid;justify-items:center;padding:3px 9px;border-radius:var(--w-r-bande);color:var(--w-texte);font-weight:500}
+  .wkp.p b{font-weight:700;color:var(--w-or)} /* vue À lancer : mise et durée notées */
   html[data-wcs-dk] #wcx.wcx-dk{order:10;flex:none;width:var(--cible-toucher);margin:0;justify-content:flex-end}
   html[data-wcs-dk] #wcx.wcx-dk[data-sel]{width:96px}
   html[data-wcs-dk] #wcx.wcx-dk{transition:width .24s ease}

@@ -23,7 +23,7 @@ const coll = async p => { await p.locator('nav a[href="/collection"]').evaluate(
 const clic = async (p, s, t = 300) => { await p.locator("#wcx " + s).first().evaluate(e => e.click()); await p.waitForTimeout(t); };
 const synchro = async (p, full) => { await p.evaluate(f => { const b = document.createElement("button"); b.dataset.a = f ? "fullsync" : "sync"; document.querySelector("#wcx .toast").after(b); b.click(); b.remove(); }, full); await p.waitForTimeout(1600); return p.locator("#wcx .toast").innerText(); };
 const la = (p, id) => p.locator(`#wcx .body .tile[data-id="${id}"]`).count(), total = async p => +(await p.locator("#wcx .tt small").textContent()).split("/")[1].replace(/\D.*$/, "").trim() || +(/\/ (\d+)/.exec(await p.locator("#wcx .tt small").textContent())[1]);
-const pastille = async p => (await p.locator('#wcx [data-a="sales"]').count()) ? (await p.locator('#wcx [data-a="sales"]').textContent()).trim() : "";
+const pastille = p => p.evaluate(() => { const n = Object.values(JSON.parse(localStorage.getItem("wcx:aside") || "{}")).filter(x => x.k === "sale").length; return n ? String(n) : ""; }); // cartes rangées à part (plus de pastille ni de fenêtre depuis la 0.61)
 const vendre = async (p, id, min) => { await p.evaluate(([id, m]) => fetch("/api/marketplace", { method: "POST", body: JSON.stringify({ card_id: id, base_amount: 5, duration_minutes: m }) }), [id, min]); await p.waitForTimeout(300); };
 const heure = (p, min) => p.clock.setFixedTime(NOW + min * 6e4);
 const [A, B, C] = [1, 2, 3].map(i => COLLECTION[i].id), DBL = COLLECTION[0].id;
@@ -31,7 +31,7 @@ const [A, B, C] = [1, 2, 3].map(i => COLLECTION[i].id), DBL = COLLECTION[0].id;
   const p = await ouvrir(); ok("départ : pas de pastille", !(await pastille(p)) && (await total(p)) === 40);
   await vendre(p, A, 180); await vendre(p, B, 720); p.S.hid.add(A); p.S.hid.add(B);
   ok("mise en vente : hors de la collection, pastille", !(await la(p, A)) && (await total(p)) === 38 && (await pastille(p)).includes("2"), await pastille(p));
-  await clic(p, '[data-a="sales"]', 500); ok("fenêtre : heure de fin", (await p.locator("#wcx .slt span").allTextContents()).join() === "Fin à 16:00,Fin le 22 déc. à 01:00", (await p.locator("#wcx .slt span").allTextContents()).join()); await p.screenshot({ path: OUT + "/1-fenetre.png" }); await clic(p, '[data-a="salesx"]');
+  ok("ni pastille ni fenêtre « En vente » : le Marché du site suffit", !(await p.locator('#wcx [data-a="sales"],#wcx [data-a="prepgo"]').count()));
   await synchro(p); ok("synchro pendant l'enchère : toujours à part (même si user_cards la liste)", !(await la(p, A)) && (await pastille(p)).includes("2"));
   await synchro(p, true); ok("synchro complète pendant l'enchère : idem", !(await la(p, A)) && (await pastille(p)).includes("2"));
   p.S.ids.delete(A); await heure(p, 200); let t = await synchro(p); ok("vendue : disparaît à la synchro rapide", !(await la(p, A)) && (await pastille(p)).endsWith("1") && t.includes("1 vendue"), t.replace("\n", " / "));
@@ -39,8 +39,7 @@ const [A, B, C] = [1, 2, 3].map(i => COLLECTION[i].id), DBL = COLLECTION[0].id;
   p.S.ids.delete(C); t = await synchro(p); ok("vente faite ailleurs : partie à la synchro rapide", !(await la(p, C)) && t.includes("1 partie"), t.replace("\n", " / "));
   p.S.ids.add(C); p.S.hid.add(C); t = await synchro(p); ok("revenue plus tard : de retour", (await la(p, C)) && t.includes("1 de retour")); p.S.hid.delete(C);
   await vendre(p, DBL, 180); ok("un exemplaire sur deux : la carte reste, pastille", (await la(p, DBL)) && (await pastille(p)).endsWith("1")); await clic(p, `.tile[data-id="${DBL}"]`); ok("fiche : l'indique", (await p.locator("#wcx .lkb").textContent()).includes("exemplaires est en vente")); await clic(p, '[data-a="fichex"]');
-  await clic(p, '[data-a="sales"]'); await clic(p, '[data-a="saleback"]'); ok("Retirer : plus de pastille, fenêtre fermée", !(await pastille(p)) && !(await p.locator("#wcx .sls").count()));
-  p.S.refus.add(B); await clic(p, `.tile[data-id="${B}"]`); await clic(p, '[data-a="star"]', 500); ok("refus 403 : rangée à part, fiche fermée proprement", !(await p.locator("#wcx .fiche").count()) && !(await la(p, B)) && (await pastille(p)).endsWith("1")); await clic(p, '[data-a="sales"]'); await clic(p, '[data-a="saleback"]'); ok("Remettre", await la(p, B));
+  p.S.refus.add(B); await clic(p, `.tile[data-id="${B}"]`); await clic(p, '[data-a="star"]', 500); ok("refus 403 : rangée à part, fiche fermée proprement", !(await p.locator("#wcx .fiche").count()) && !(await la(p, B)) && (await pastille(p)).endsWith("2")); await heure(p, 1500); p.S.refus.delete(B); await synchro(p); ok("rangée à tort : revient toute seule à la synchro suivante", (await la(p, B)) && !(await pastille(p)), await pastille(p));
   p.S.casse = true; p.S.ids.delete(A); t = await synchro(p); ok("vérification impossible : message clair", t.includes("pas vérifiées"), t.replace("\n", " / ")); ok("rien n'est retiré", await la(p, B)); await p.screenshot({ path: OUT + "/2-message.png" });
   ok("aucune erreur", !p.err.length, p.err.join()); await p.context().close();
 }

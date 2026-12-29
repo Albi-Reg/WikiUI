@@ -32,7 +32,7 @@
   async function sync(full) {
     if (syncing || !dbReady) return;
     full = full || !Object.keys(DB).length;
-    syncing = { page: 0, n: 0, full }; saleSheet = false; render();
+    syncing = { page: 0, n: 0, full }; render();
     const fresh = full ? {} : null, seen = new Set(); let calm = 0, changed = 0;
     try {
       for (let page = 0; page < 300; page++) {

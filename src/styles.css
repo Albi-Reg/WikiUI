@@ -872,22 +872,11 @@
   /* titres : jambages (g, y, q) jamais rognés ; titre réduit sur 2 lignes : interligne au pixel, sinon une 3e ligne dépasse */
   #wcx .cd .nm{padding:.18em 0 .14em;margin:-.18em 0 -.14em} /* sans rogner les jambages (g, y) ni les accents des majuscules (À, É) */
   #wcx .cd .nm.ns{line-height:1.2;line-height:round(up,1.12em,1px);padding-bottom:0;margin-bottom:0}
-  /* fenêtre « En vente » */
-  #wcx .sheet.sls{display:flex;flex-direction:column;overflow:hidden}
-  #wcx .slb{overflow-y:auto;display:flex;flex-direction:column;gap:var(--w-ec);padding:2px}
-  #wcx .slr{display:flex;align-items:center;gap:12px;flex:none}
-  #wcx .slr .tile{flex:none;width:64px}
-  #wcx .slt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font:var(--w-t)/1.35 Inter,sans-serif;color:var(--w-texte)}
-  #wcx .slt b{color:var(--w-texte);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #wcx .slt span{color:var(--w-or)}
-  #wcx .slt small{color:var(--w-doux);font-size:var(--w-t)}
-  #wcx .slr .btn{flex:none}
   /* 0.39 : panneau Affichage, inclure / exclure la sélection d'un bloc ; exclue = barrée et cerclée de rouge */
   #wcx .incx{flex:none;min-width:84px;height:32px;padding:0 12px;border:1px solid var(--w-trait);border-radius:var(--w-r-btn);background:var(--w-bouton);color:var(--w-texte);font:600 var(--w-t) Inter,sans-serif}
   #wcx .incx.ex{border-color:var(--w-rouge);color:var(--w-rouge)}
   #wcx .chip.sans{font-size:var(--w-t);padding:4px 9px;border-style:dashed;border-color:var(--w-doux)}
   #wcx .row.ex .chip.on{background:transparent;color:var(--w-texte);border-color:var(--w-rouge);border-style:solid;text-decoration:line-through;text-decoration-color:var(--w-rouge);text-decoration-thickness:1.5px}
-  #wcx .slb>h4{margin:4px 0 0}
   /* 0.40 : panneau Affichage, section Tri en tête ; repliée, elle rappelle le choix en cours */
   #wcx .sbody>.sec:first-child{margin-top:0;border-top:0}
   #wcx .sec>span>small{margin-left:10px;font:500 var(--w-t) Inter,sans-serif;color:var(--w-doux)}
@@ -1247,6 +1236,8 @@
   #wcx .app.solo{background:none}
   .wkp{position:absolute;z-index:2;left:0;right:0;top:30%;margin:0 auto;width:max-content;max-width:100%;padding:2px 7px;border-radius:var(--w-r-pil);background:color-mix(in srgb,var(--w-fond) 86%,transparent);color:var(--w-rouge);font:700 var(--w-t)/16px Inter,sans-serif;white-space:nowrap;overflow:hidden}
   .wkp.k{color:var(--w-vert)}
+  .wkp.p{display:grid;justify-items:center;padding:3px 9px;border-radius:var(--w-r-bande);color:var(--w-texte);font-weight:500}
+  .wkp.p b{font-weight:700;color:var(--w-or)} /* vue À lancer : mise et durée notées */
   html[data-wcs-dk] #wcx.wcx-dk{order:10;flex:none;width:var(--cible-toucher);margin:0;justify-content:flex-end}
   html[data-wcs-dk] #wcx.wcx-dk[data-sel]{width:96px}
   html[data-wcs-dk] #wcx.wcx-dk{transition:width .24s ease}

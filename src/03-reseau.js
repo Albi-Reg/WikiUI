@@ -80,7 +80,7 @@
   /* exemplaire que le serveur refuse de modifier (403) : en vente aux enchères, d'après Gabriel (13/12) → mis dans la réserve (06-vente.js) */
   function lockGuard(ids, err) {
     if (err && err.status === 403) {
-      if (ids.length === 1 && !onSale(ids[0]) && saleStart(ids[0], null)) return new Error("🔒 Refusé par WikiMasters : sans doute en vente. " + (DB[ids[0]] ? "Elle est notée dans la liste En vente." : "Elle est rangée dans la liste En vente."));
+      if (ids.length === 1 && !onSale(ids[0]) && saleStart(ids[0], null)) return new Error("🔒 Refusé par WikiMasters : sans doute en vente." + (DB[ids[0]] ? "" : " Elle reviendra après la vente si elle est encore à toi."));
       return new Error("🔒 WikiMasters a refusé : au moins un des exemplaires choisis est verrouillé (en vente aux enchères ?).");
     }
     return err;
