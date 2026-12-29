@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.60.0
+// @version      0.60.1
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -1638,7 +1638,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.60.0";
+  const APPV = "0.60.1";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -2988,12 +2988,14 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     /* bloc du texte (0.60) : photo, pseudo et titre, nombre de cartes, étiquettes, à la suite. Autre forme, ou mode Personnaliser : laissé tel quel */
     const nom = [...B.querySelectorAll("h1")].find(x => x !== h1); if (pe && ph && nom && B.contains(pe) && B.contains(ph)) {
       let I = ph.parentNode; while (I !== B && !I.contains(nom)) I = I.parentNode; const K = [...I.children], nb = K.find(x => x.contains(nom));
-      if (I !== B && I.parentNode !== B && K[0].contains(ph) && K[1] === nb && K[2] && K[2].tagName === "P") { set(I.parentNode, "bloc"); set(I, "txt"); if (K[0] !== ph) set(K[0], "tph"); set(nb, "tnom"); set(K[2], "tnb"); }
+      if (I !== B && I.parentNode !== B && K[0].contains(ph) && K[1] === nb && K[2] && K[2].tagName === "P") { set(I.parentNode, "bloc"); set(I, "txt");
+        const f = [...I.parentNode.parentNode.children].find(x => { const i = x.children.length === 1 && x.firstElementChild; return i && i.tagName === "IMG" && i.style.position === "absolute" && i.style.top; }); if (f) set(f, "cadre"); // cadre de l'image (0.60.1) : ramené en CSS à la bande choisie dans « Ajuster le cadrage » ; le site y recale lui-même son image
+        if (K[0] !== ph) set(K[0], "tph"); set(nb, "tnom"); set(K[2], "tnb"); }
     }
     const G = [...B.querySelectorAll("span,a,div")].filter(x => /×\s*\d+$/.test(tx(x)) && x.style.borderColor); if (G.length > 1 && G.every(x => x.parentNode === G[0].parentNode)) set(G[0].parentNode, "etqs");
     for (const x of P.children) if (!x.classList.contains("wcx-in") && x !== B && x !== T) {
       const L = [...x.querySelectorAll("a")], q = a => /\/collection/.test(a.getAttribute("href") || "") ? "lcol" : /\/(friends|amis)/.test(a.getAttribute("href") || "") ? "lami" : ""; if (x.querySelector("h3") || !L.some(q)) { set(x, "vit");
-        for (const c of new Set([...x.querySelectorAll('[class*="glow-"]')].filter(c => !c.closest(".wcx-in")).map(c => c.parentNode))) if (c.classList.contains("flex-wrap") && [...c.children].every(y => /(^|\s)glow-/.test(y.className))) set(c, "vcs"); // rangées de cartes ; une autre disposition (cercle) n'est pas reconnue, donc intacte
+        for (const c of new Set([...x.querySelectorAll('[class*="glow-"]')].filter(c => !c.closest(".wcx-in")).map(c => c.closest(".flex-wrap")))) if (c && x.contains(c) && [...c.children].every(y => { const g = y.querySelectorAll('[class*="glow-"]'); return /(^|\s)glow-/.test(y.className) || y.children.length === 1 && g.length === 1 && g[0].parentNode === y; })) set(c, "vcs"); // rangées de cartes, chacune dans un bloc vide du site (vraie page, 29/12) ; une autre disposition (cercle) n'est pas reconnue, donc intacte
         for (const t of x.querySelectorAll("h2")) if (/^Vitrines?$/.test(tx(t))) set(t.parentNode.children.length === 1 ? t.parentNode : t, "vti"); continue; }
       set(x, "liens"); if (L.length === 2 && L.every(q) && L.every(a => a.parentNode === x)) L.forEach(a => set(a, q(a)));
     }
@@ -3005,7 +3007,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (V) { const w = (V.clientWidth - 7 * (nv - 1)) / nv; for (const [k, v] of [["--wcs-pn", String(nv)], ["--wcs-ph", Math.floor(w * 1.4) + "px"]]) if (de.style.getPropertyValue(k) !== v) de.style.setProperty(k, v); } // hauteur écrite : Safari donne 0 à une case sans contenu dans le flux
     const h = siteHost("wcx-ps"), S = profSlots(), t = `<div class="pq">${S.map((k, i) => { const d = PRSD[k] || PRSD.v; return `<button data-a="psopen" data-i="${i}" class="${PRSO === i ? "on" : ""}" aria-expanded="${PRSO === i}" title="${esc(d.n)}"><b${d.big.length > 7 ? ' class="lg"' : ""}>${d.big}</b><span>${PSL[k] || esc(d.lbl)}</span></button>`; }).join("")}</div>${PRSO != null ? `<div class="pqc"><small>Afficher dans ce bloc</small><div class="row">${Object.keys(PRSD).filter(k => k !== "w" && k !== "c").map(k => `<button class="chip${S[PRSO] === k ? " on" : ""}" data-a="psset" data-v="${k}">${esc(PRSD[k].n)}</button>`).join("")}</div></div>` : ""}<a class="plien" href="/settings">${ico('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>')}<b>Réglages de WikiUI</b><i>›</i></a>${V ? `<div class="pvt"><b>Vitrines</b><div class="dens">${[1, 2, 3, 4].map(c => `<button class="${nv === c ? "on" : ""}" data-a="sitecols" data-k="profil" data-v="${c}" aria-label="${c} par ligne" aria-pressed="${nv === c}">${IC.dens(c)}</button>`).join("")}</div></div>` : ""}`;
     if (h.className !== "wcx-in wcx-ps") h.className = "wcx-in wcx-ps"; if (h._h !== t) { h._h = t; h.innerHTML = t; } if (h.parentNode !== P) P.appendChild(h);
-    for (const x of P.querySelectorAll("h3")) { const el = !x.closest(".wcx-in") && x.closest('[class*="glow-"]'); if (el && P.contains(el)) try { siteDress(el, full, { big: tel && nv === 1 && el.parentNode.getAttribute("data-wcs-t") === "vcs", other: false, prof: true }); } catch (e) { const d = el.querySelector(":scope>.wcx-in"); if (d) d.remove(); el.removeAttribute("data-wcs-card"); } }
+    for (const x of P.querySelectorAll("h3")) { const el = !x.closest(".wcx-in") && x.closest('[class*="glow-"]'); if (el && P.contains(el)) try { siteDress(el, full, { big: tel && nv === 1 && !!el.closest('[data-wcs-t="vcs"]'), other: false, prof: true }); } catch (e) { const d = el.querySelector(":scope>.wcx-in"); if (d) d.remove(); el.removeAttribute("data-wcs-card"); } }
   }
   function profOff() { const h = SITEH.find(x => x._c === "wcx-ps"); if (!h || !h.isConnected) return; const P = h.parentNode; h.remove(); PRSO = PRSD = null; for (const x of P.querySelectorAll(".wcx-in:not(.wcx-tt)")) { delete x.parentNode._wcs; x.parentNode.removeAttribute("data-wcs-card"); x.remove(); } }
   /* ---------- mini page Profil ---------- */
@@ -5393,13 +5395,13 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     html[data-wcs-p=profile] #wcx.wcx-ps.wcx-in.wcx-in{display:contents}
     html[data-wcs-p=profile] #wcx.wcx-ps :is(.pq,.pqc){order:2;flex:none;margin-top:12px}
     html[data-wcs-p=profile] #wcx.wcx-ps .plien{order:4;flex:none}
-    html[data-wcs-p=profile] [data-wcs-t=per][data-wcs-t]{display:grid;place-items:center;width:36px;height:36px;min-width:0;padding:0;border:0;border-radius:var(--w-r-rond);background:color-mix(in srgb,var(--w-bouton) 88%,transparent);color:var(--w-texte);font-size:0;gap:0}
+    html[data-wcs-p=profile] [data-wcs-t=per][data-wcs-t]{display:grid;place-items:center;place-content:center;width:36px;height:36px;min-width:0;padding:0;border:0;border-radius:var(--w-r-rond);background:color-mix(in srgb,var(--w-bouton) 88%,transparent);color:var(--w-texte);font-size:0;line-height:0;gap:0}
     html[data-wcs-p=profile] [data-wcs-t=per] svg{width:18px;height:18px;margin:0}
     html[data-wcs-p=profile] [data-wcs-t=per]>:not(svg):not(:has(svg)){display:none}
     html[data-wcs-p=profile] [data-wcs-t=etqs][data-wcs-t]{gap:5px}
     html[data-wcs-p=profile] [data-wcs-t=etqs][data-wcs-t]>*{padding:2px 7px;font-size:var(--w-t);line-height:16px}
     html[data-wcs-p=profile] [data-wcs-t=liens]:has(>[data-wcs-t=lcol]){display:grid;grid-template-columns:1fr 1fr;gap:var(--w-ec-bar)}
-    html[data-wcs-p=profile] [data-wcs-t=liens]>:is([data-wcs-t=lcol],[data-wcs-t=lami])[data-wcs-t]{display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--cible-toucher);margin:0;padding:0;border:0;background:var(--w-bouton);color:var(--w-texte);font-size:0;text-decoration:none}
+    html[data-wcs-p=profile] [data-wcs-t=liens]>:is([data-wcs-t=lcol],[data-wcs-t=lami])[data-wcs-t]{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;min-height:var(--cible-toucher);margin:0;padding:0;border:0;background:var(--w-bouton);color:var(--w-texte);font-size:0;text-decoration:none}
     html[data-wcs-p=profile] [data-wcs-t=liens]>:is([data-wcs-t=lcol],[data-wcs-t=lami])>*{display:none}
     html[data-wcs-p=profile] [data-wcs-t=liens]>:is([data-wcs-t=lcol],[data-wcs-t=lami])::before{content:"";width:20px;height:20px;background:var(--w-or);-webkit-mask:var(--w-livre) center/contain no-repeat;mask:var(--w-livre) center/contain no-repeat}
     html[data-wcs-p=profile] [data-wcs-t=liens]>[data-wcs-t=lami]::before{-webkit-mask-image:var(--w-amis);mask-image:var(--w-amis)}
@@ -5410,13 +5412,15 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     html[data-wcs-p=profile] #wcx.wcx-ps .pvt{order:4;flex:none}
     html[data-wcs-p=profile]:has(.wcx-ps .pvt) [data-wcs-t=vti]{display:none} /* notre ligne « Vitrines » le remplace */
     html[data-wcs-p=profile] [data-wcs-t=vcs][data-wcs-t]{display:grid;grid-template-columns:repeat(var(--wcs-pn,4),minmax(0,1fr));gap:7px}
-    html[data-wcs-p=profile] [data-wcs-t=vcs][data-wcs-t]>*{width:100%;height:var(--wcs-ph,111px)}
+    html[data-wcs-p=profile] [data-wcs-t=vcs][data-wcs-t] :is([data-wcs-t=vcs]>*,[data-wcs-t=vcs]>*>[class*="glow-"]){width:100%;height:var(--wcs-ph,111px)}
   }
   /* bannière (0.60) : 260 px au moins, grandit avec les étiquettes ; le fondu suit le contenu */
   @media (max-width:639px){
-    html[data-wcs-p=profile] [data-wcs-t=bloc][data-wcs-t]{box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end;min-height:260px;padding:84px 12px 12px}
+    html[data-wcs-p=profile]{--wcs-bande:calc((100vw - 34px)/3.2)} /* 3,2 pour 1 : forme de la bande dans « Ajuster le cadrage » (capture du 29/12) */
+    html[data-wcs-p=profile] [data-wcs-t=bloc][data-wcs-t]{box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end;min-height:260px;padding:calc(var(--wcs-bande) + 6px) 12px 12px}
+    html[data-wcs-p=profile] [data-wcs-t=cadre][data-wcs-t]{bottom:auto;height:var(--wcs-bande);overflow:visible}
     html[data-wcs-p=profile] [data-wcs-t=txt][data-wcs-t]{position:relative;z-index:0;display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:12px;max-width:none}
-    html[data-wcs-p=profile] [data-wcs-t=txt]::before{content:"";position:absolute;z-index:-1;left:-12px;right:-12px;top:-44px;bottom:-12px;background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--w-panneau) 72%,transparent) 64px,color-mix(in srgb,var(--w-panneau) 90%,transparent) 130px)}
+    html[data-wcs-p=profile] [data-wcs-t=txt]::before{content:"";position:absolute;z-index:-1;left:-12px;right:-12px;top:-22px;bottom:-12px;background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--w-panneau) 78%,transparent) 26px,color-mix(in srgb,var(--w-panneau) 92%,transparent) 110px)}
     html[data-wcs-p=profile] [data-wcs-t=txt][data-wcs-t]>*{grid-column:1/-1;margin:10px 0 0;max-width:none}
     html[data-wcs-p=profile] [data-wcs-t=txt][data-wcs-t]>:is(:first-child,[data-wcs-t=tph]){grid-column:1;grid-row:1/3;align-self:center;margin:0}
     html[data-wcs-p=profile] [data-wcs-t=txt] [data-wcs-t=photo][data-wcs-t]{width:64px;height:64px}
