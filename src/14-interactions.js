@@ -196,7 +196,7 @@
       case "rsvdel": { const r = RSV.find(x => x.t === el.dataset.t); if (!r) return; r.tags = el.dataset.id ? r.tags.filter(x => x !== el.dataset.id) : []; RSV = RSV.filter(x => x.tags.length); saveRSV(); rsvSoon(); toast(`Réservation annulée : ${mB(r.t)}`); break; }
       case "tagsed": if (!tagSheet) return; TDR = null; tagSheet.ed = tagSheet.ed === el.dataset.id ? null : el.dataset.id; break;
       case "edvoir": { // appui long sur une étiquette ou un thème d'une colonne : son éditeur
-        const th = el.dataset.a === "pktheme", id = el.dataset.id; if (PKP) { PKP[th ? "th" : "tag"] = true; ficheId = PKP.ids[PKP.i]; } if (!ficheId) return; TDR = THDR = null; if (th) thSheet = { q: "", t: id }; else tagSheet = { q: "", ed: id }; if (PKP) pkRender(); else render(); return; }
+        const th = el.dataset.a === "pktheme", id = el.dataset.id; if (PKP) { PKP[th ? "th" : "tag"] = true; ficheId = PKP.ids[PKP.i]; } if (!ficheId) return; TDR = THDR = null; if (th) thSheet = { q: "", t: id }; else tagSheet = { q: "", ed: id }; if (PKP) pkRender(); else render(); curVu(); return; }
       case "tedit": TDR = null; if (tagSheet) { tagSheet.ed = null; break; } TEDIT = el.dataset.id && TEDIT !== el.dataset.id ? el.dataset.id : null; break;
       case "tsave": { const b = el.closest(".tedit"), t = tagById(el.dataset.id); if (!t || busy) return; busy = true;
         tagSave(t.id, tagNom(t.name, b.querySelector(".temo").value.trim(), b.querySelector(".tname").value), TDR && TDR.id === t.id && TDR.col || t.color).then(() => { TEDIT = null; TDR = null; if (tagSheet) tagSheet.ed = null; const x = tagById(t.id) || t; toast(`${mTag(x)} enregistrée\n${nCart(all().filter(e => (e.tags || []).some(g => g.id === t.id)).length)}`, 3200); }).catch(err => toast(err.message, 0, err)).finally(() => { busy = false; render(); }); return; }
@@ -305,7 +305,7 @@
       case "tagx": tagSheet = null; actSheet = null; break;
       case "thsheet": thSheet = { q: "", t: null }; break;
       case "thx": thSheet = null; if (PKP) PKP.th = false; break;
-      case "thsw": THDR = null; thSheet.t = thSheet.t === el.dataset.id ? null : el.dataset.id; thSheet.q = ""; break;
+      case "thsw": THDR = null; thSheet.t = thSheet.t === el.dataset.id ? null : el.dataset.id; thSheet.q = ""; curVu(); break;
       case "thsword": { const t = (UI.themes || []).find(x => x.id === el.dataset.id), w = el.dataset.w; if (!t || !w) return; const n0 = themeCount(t), has = (t.kw || []).some(k => normT(k) === w); t.kw = has ? (t.kw || []).filter(k => normT(k) !== w) : [...(t.kw || []), w]; saveUI(); THK = null; thToast(t, w, !has, n0); break; }
       case "thsnew": { const name = (thSheet.q || "").trim(); if (!name) return; const t = { id: "th" + Date.now().toString(36), name, emo: (name.match(EMO) || [""])[0], color: TCOLS[(UI.themes || []).length % TCOLS.length], kw: [] }; UI.themes = [...(UI.themes || []), t]; thSheet = { q: "", t: t.id }; saveUI(); THK = null; toast(`Thème créé : ${mTheme(t)}\nchoisis ses mots-clés`, 3200); break; }
       case "star": { const e = DB[ficheId]; if (!e || busy) return; busy = true; setStar(e.id, !e.starred).catch(err => toast(err.message, 0, err)).finally(() => { busy = false; render(); }); return; }

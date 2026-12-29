@@ -22,10 +22,17 @@
     met(V, "wcx-ev", `<span>Vendu par</span><b>${lien(v[1], a && a.getAttribute("href"))}</b>`); if (!H.L.length) { if (E.isConnected) E.remove(); return; }
     met(E, "wcx-eh", H.L.map((x, i) => `<div${i ? "" : ' class="on"'}><span class="n">${lien(x.nom, x.u)}</span><small>${esc(x.d)}</small><b>${nf(x.p)} W</b></div>`).join(""));
   }
+  /* « Se termine dans 2h 52m » → « 2h 52m » : le texte du site reste dans la page, la durée est recopiée à chaque changement */
+  let EFIN = null;
+  function enchFin(r) {
+    if (EFIN && EFIN.r === r && r) return; if (EFIN) { EFIN.o.disconnect(); for (const x of EFIN.r.querySelectorAll("[data-wcs-fn]")) x.removeAttribute("data-wcs-fn"); EFIN = null; } if (!r) return;
+    const lit = () => { const L = [...r.querySelectorAll("*")].filter(x => /^Se termine dans\s+\S/.test(x.textContent.trim())), el = L.pop(); for (const x of r.querySelectorAll("[data-wcs-fn]")) if (x !== el) x.removeAttribute("data-wcs-fn"); if (el) topAttr(el, "data-wcs-fn", el.textContent.replace(/\s+/g, " ").trim().slice(16)); };
+    const o = new MutationObserver(lit); o.observe(r, { childList: true, characterData: true, subtree: true }); EFIN = { r, o }; lit();
+  }
   let ENCH = null; // { P : conteneur commun, w : colonne de la carte, el : la carte, id }
   const enchId = () => (location.pathname.match(/^\/marketplace\/([^/]+)\/?$/) || [])[1] || "";
   function enchOff() {
-    const de = document.documentElement; if (!ENCH && !de.hasAttribute("data-wcs-ec")) return; de.removeAttribute("data-wcs-ec"); const el = ENCH && ENCH.el; ENCH = null; siteHost("wcx-eh").remove(); siteHost("wcx-ev").remove();
+    const de = document.documentElement; if (!ENCH && !de.hasAttribute("data-wcs-ec")) return; de.removeAttribute("data-wcs-ec"); const el = ENCH && ENCH.el; ENCH = null; for (const c of ["eh", "ev", "ep"]) siteHost("wcx-" + c).remove(); enchFin(null);
     for (const x of document.querySelectorAll('[data-wcs-ep="info"],[data-wcs-ep="mise"]')) x.style.removeProperty("--ecg");
     for (const a of ["ep", "ew"]) for (const x of document.querySelectorAll(`[data-wcs-${a}]`)) x.removeAttribute("data-wcs-" + a);
     if (!WCSF) { for (const x of document.querySelectorAll("[data-wcs-f]")) x.removeAttribute("data-wcs-f"); if (PKP && PKP.fi) pkFiche(null); ficheBarreOff(); }
@@ -49,7 +56,7 @@
     const v = Q("p,div,span").filter(x => /^(Mis en vente|Vendu) par /.test(tx(x)) && tx(x).length < 80).pop(); pose(v, "vend");
     for (const f of Q(".card-frame")) { if (f.parentElement.closest(".card-frame") || f.contains(el)) continue; const t = tx(f); if (f.querySelector('input[aria-label="Montant de la mise"]') || /Votre solde/.test(t)) pose(f, "mise"); else if (/Temps restant/.test(t)) pose(f, "info"); }
     const mk = Q("button,a").find(x => x.querySelector("svg.lucide-chart-line") || /Vue du marché/.test((x.getAttribute("aria-label") || "") + x.title + tx(x))), ws = wishSite(m), cr = credSite(m); pose(mk, "mk", F); pose(ws, "wish", F); if (cr) pose(cr.el, "vu", F); pose(el.parentNode, "carte", F);
-    const tp = Q("p,span,div").filter(x => tx(x) === "Temps restant").pop(); if (tp) siteMark(tp.parentNode, "fin"); // compte à rebours : ne relance pas l'habillage chaque seconde
+    const tp = Q("p,span,div").filter(x => tx(x) === "Temps restant").pop(); enchFin(tp && tp.closest(".card-frame")); if (tp) siteMark(tp.parentNode, "fin"); // compte à rebours : ne relance pas l'habillage chaque seconde
     { const el = k => ([...M].find(([, v]) => v === k) || [])[0], mi = el("mise"), b = mi && [...mi.querySelectorAll("button")].find(x => /^Miser/.test(tx(x))); enchBloc(m, el("info"), el("vend"), mi, M, pose, tp); if (b && b.parentNode !== mi && b.parentNode.querySelector("input")) pose(b.parentNode, "mrow"); }
     for (const [a, N] of [["ep", M], ["f", F]]) { for (const x of m.querySelectorAll(`[data-wcs-${a}]`)) if (!N.has(x)) x.removeAttribute("data-wcs-" + a); for (const [x, k] of N) topAttr(x, "data-wcs-" + a, k); }
     for (const x of m.querySelectorAll("[data-wcs-ew]")) if (x !== ENCH.w) x.removeAttribute("data-wcs-ew"); topAttr(ENCH.w, "data-wcs-ew", ""); topAttr(document.documentElement, "data-wcs-ec", lefty() ? "g" : "");

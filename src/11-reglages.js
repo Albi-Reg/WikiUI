@@ -15,6 +15,8 @@
       <div class="tmv">${[["top", "atop", "Tout au début", i > 0], ["-1", "aup", "Avant", i > 0], ["1", "adn", "Après", i < n - 1], ["bottom", "abot", "Tout à la fin", i < n - 1]].map(([d, ic, l, ok]) => `<button class="mv" data-a="edmv" data-k="${k}" data-id="${id}" data-d="${d}" ${ok ? "" : "disabled"} aria-label="${l}">${IC[ic]}</button>`).join("")}</div>`;
   /* un seul emoji : le dernier tapé remplace l'autre ; du texte sans emoji est refusé */
   const unEmo = (v, old) => { const L = v.match(new RegExp(EMO.source, "gu")) || []; return L.find(x => x !== old) || L[0] || ""; };
+  /* liste resserrée au-dessus d'un éditeur : l'élément choisi reste visible */
+  const curVu = () => setTimeout(() => { for (const c of document.querySelectorAll("#wcx .tsh .tsl .cur")) { const l = c.closest(".tsl"), a = c.getBoundingClientRect(), b = l.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) l.scrollTop += a.top - b.top - (b.height - a.height) / 2; } }, 60);
   /* d : top, bottom, -1, 1, ou « n° » (place voulue, à partir de 1) */
   function edBouge(k, id, d) {
     const L = k === "th" ? [...(UI.themes || [])] : tagOrder(allTagsUse(), null), i = L.findIndex(x => x.id === id); if (i < 0) return;

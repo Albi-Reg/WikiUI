@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.63.0
+// @version      0.64.0
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -1600,7 +1600,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     return `<div class="scrim" data-a="thx"></div><div class="sheet tsh ths"><div class="grab"></div>
       <h4>Thèmes de <b>${esc(c.wikipedia_title)}</b></h4>
       <div class="row tsl">${TH.map(t => `<button class="chip tagc thq${mine.has(t.id) ? " on" : ""}${sel && sel.id === t.id ? " cur" : ""}" style="${tcol(t.color)}" data-a="thsw" data-id="${t.id}">${esc(t.emo || "◆")} ${esc(t.name)}${mine.has(t.id) ? ` <small>· ${esc(hit(t).map(kwNom).join(", "))}</small>` : ""}</button>`).join("") || '<span class="sm">Aucun thème : crée le premier ci-dessous.</span>'}</div>
-      ${sel ? themeEditHTML(sel, `<p class="sm">Mots de cette carte :</p><div class="row">${W.map(w => { const has = (sel.kw || []).some(k => normT(k) === w); return `<button class="chip bw${has ? " on" : ""}" data-a="thsword" data-id="${sel.id}" data-w="${esc(w)}" aria-pressed="${has}">${esc(w)}</button>`; }).join("")}</div>`) : `<p class="sm">Touche un thème pour le modifier et lui ajouter un mot de cette carte.</p>`}
+      ${sel ? themeEditHTML(sel, `<div class="row thmc"><span class="sm">De cette carte</span>${W.map(w => { const has = (sel.kw || []).some(k => normT(k) === w); return `<button class="chip bw${has ? " on" : ""}" data-a="thsword" data-id="${sel.id}" data-w="${esc(w)}" aria-pressed="${has}">${esc(w)}</button>`; }).join("")}</div>`) : `<p class="sm">Touche un thème pour le modifier et lui ajouter un mot de cette carte.</p>`}
       <div class="tsb"><input class="q thq" placeholder="Nom d'un nouveau thème…" value="${esc(thSheet.q || "")}" data-c="thq"><button class="btn ghost" data-a="thsnew">Créer</button><button class="ic" data-a="thx" aria-label="Fermer">${IC.x}</button></div></div>`;
   }
   function pagerHTML(PI, total) {
@@ -1646,7 +1646,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.63.0";
+  const APPV = "0.64.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -2255,6 +2255,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       <div class="tmv">${[["top", "atop", "Tout au début", i > 0], ["-1", "aup", "Avant", i > 0], ["1", "adn", "Après", i < n - 1], ["bottom", "abot", "Tout à la fin", i < n - 1]].map(([d, ic, l, ok]) => `<button class="mv" data-a="edmv" data-k="${k}" data-id="${id}" data-d="${d}" ${ok ? "" : "disabled"} aria-label="${l}">${IC[ic]}</button>`).join("")}</div>`;
   /* un seul emoji : le dernier tapé remplace l'autre ; du texte sans emoji est refusé */
   const unEmo = (v, old) => { const L = v.match(new RegExp(EMO.source, "gu")) || []; return L.find(x => x !== old) || L[0] || ""; };
+  /* liste resserrée au-dessus d'un éditeur : l'élément choisi reste visible */
+  const curVu = () => setTimeout(() => { for (const c of document.querySelectorAll("#wcx .tsh .tsl .cur")) { const l = c.closest(".tsl"), a = c.getBoundingClientRect(), b = l.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) l.scrollTop += a.top - b.top - (b.height - a.height) / 2; } }, 60);
   /* d : top, bottom, -1, 1, ou « n° » (place voulue, à partir de 1) */
   function edBouge(k, id, d) {
     const L = k === "th" ? [...(UI.themes || [])] : tagOrder(allTagsUse(), null), i = L.findIndex(x => x.id === id); if (i < 0) return;
@@ -2330,18 +2332,19 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   let THDR = null; // emoji / nom en cours de saisie (gardés si autre chose redessine le panneau)
   /* cartes qui portent l'étiquette auto d'un thème sans en faire partie (ni d'un autre thème qui pose la même) */
   const thOut = t => { if (!t.auto) return []; const same = (UI.themes || []).filter(x => x.auto === t.auto); return all().filter(e => (e.tags || []).some(g => g.id === t.auto) && !themesOf(e.card).some(x => same.includes(x))); };
-  function themeEditHTML(t, mots) { // mots : ceux de la carte affichée, proposés sous la barre d'ajout
+  function themeEditHTML(t, mots) { // mots : ceux de la carte affichée, proposés en premier, juste sous l'étiquette automatique (Gabriel, 29/12)
     const d = THDR && THDR.id === t.id ? THDR : t, i = (UI.themes || []).indexOf(t);
     const tags = allTagsUse().sort((a, b) => a.name.localeCompare(b.name, "fr"));
     return `<div class="tedit thed" style="--c:${esc(t.color || "#888")}"><div class="tedb">
       ${edTete("th", t.id, i, (UI.themes || []).length, d.emo || "", d.name, t.color, "Nom du thème", 40)}
       <h5>Étiquette automatique</h5>
       <div class="row thar"><select class="fsel thauto" aria-label="Étiquette du thème"><option value="">Aucune étiquette auto</option>${tags.map(x => `<option value="${x.id}" ${t.auto === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select><button class="btn ghost" data-a="thauto" data-id="${t.id}">Appliquer auto</button>${t.auto ? `<button class="btn dz" data-a="thautox" data-id="${t.id}">Retirer</button>` : ""}</div>
-      ${t.auto && tagById(t.auto) ? (() => { const n = themeCards(t).filter(e => autoOk(e, t.auto)).length; return `<p class="sm"><b>${esc(tagById(t.auto).name)}</b> ${UI.autoapply !== false ? "est posée sur les nouvelles cartes du thème à l'ouverture d'un paquet, sauf si tu l'exclus" : "est proposée sur les nouvelles cartes du thème à l'ouverture d'un paquet"}.</p>${n ? `<div class="row"><button class="btn ghost" data-a="thapply" data-id="${t.id}">Appliquer aux ${n} carte${n > 1 ? "s" : ""} déjà en collection</button></div>` : ""}${(() => { const m = thOut(t).length; return m ? `<div class="row"><button class="btn dz" data-a="thclean" data-id="${t.id}">Retirer ${esc(tagById(t.auto).name)} des ${m} carte${m > 1 ? "s" : ""} hors thème</button></div>` : ""; })()}`; })() : ""}
       <h5>Mots-clés · <b class="thn">${themeCount(t)}</b> carte${themeCount(t) > 1 ? "s" : ""}</h5>
+      ${mots || ""}
       <div class="tnew"><input type="text" class="thkw" data-c="thkw" data-id="${t.id}" placeholder="Ajouter un mot-clé" maxlength="40"><button class="btn" data-a="thkwadd" data-id="${t.id}">Ajouter</button></div>
-      <div class="row">${(t.kw || []).map((w, k) => `<button class="chip bw" data-a="thkwdel" data-id="${t.id}" data-k="${k}">${esc(kwNom(w))} ✕</button>`).join("") || '<span class="sm">Ajoute des mots : footballeur, stade, Coupe du monde…</span>'}</div>${mots || ""}
-      <p class="sm kwh">ⓘ Mots entiers, pluriel compris : <b>acteur</b> trouve <b>acteurs</b>, pas <b>tracteur</b>. Ajoute <b>*</b> à la fin pour un début de mot : <b>act*</b> trouve acteur, actrice, activiste.</p></div>
+      <div class="row">${(t.kw || []).map((w, k) => `<button class="chip bw" data-a="thkwdel" data-id="${t.id}" data-k="${k}">${esc(kwNom(w))} ✕</button>`).join("") || '<span class="sm">Ajoute des mots : footballeur, stade, Coupe du monde…</span>'}</div>
+      <p class="sm kwh">ⓘ Mots entiers, pluriel compris : <b>acteur</b> trouve <b>acteurs</b>, pas <b>tracteur</b>. Ajoute <b>*</b> à la fin pour un début de mot : <b>act*</b> trouve acteur, actrice, activiste.</p>
+      ${t.auto && tagById(t.auto) ? (() => { const n = themeCards(t).filter(e => autoOk(e, t.auto)).length; return `<p class="sm"><b>${esc(tagById(t.auto).name)}</b> ${UI.autoapply !== false ? "est posée sur les nouvelles cartes du thème à l'ouverture d'un paquet, sauf si tu l'exclus" : "est proposée sur les nouvelles cartes du thème à l'ouverture d'un paquet"}.</p>${n ? `<div class="row"><button class="btn ghost" data-a="thapply" data-id="${t.id}">Appliquer aux ${n} carte${n > 1 ? "s" : ""} déjà en collection</button></div>` : ""}${(() => { const m = thOut(t).length; return m ? `<div class="row"><button class="btn dz" data-a="thclean" data-id="${t.id}">Retirer ${esc(tagById(t.auto).name)} des ${m} carte${m > 1 ? "s" : ""} hors thème</button></div>` : ""; })()}`; })() : ""}</div>
       <div class="tedf"><button class="ic dz" data-a="thdel" data-id="${t.id}" aria-label="Supprimer le thème" title="Supprimer le thème">${IC.trash}</button><span class="sp"></span><button class="ic sv" data-a="thsave" data-id="${t.id}" aria-label="Enregistrer" title="Enregistrer">${IC.disk}</button><button class="ic" data-a="thedit" data-id="" aria-label="Fermer" title="Fermer">${IC.x}</button></div></div>`;
   }
   function tagsMgmtHTML() {
@@ -2763,10 +2766,17 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     met(V, "wcx-ev", `<span>Vendu par</span><b>${lien(v[1], a && a.getAttribute("href"))}</b>`); if (!H.L.length) { if (E.isConnected) E.remove(); return; }
     met(E, "wcx-eh", H.L.map((x, i) => `<div${i ? "" : ' class="on"'}><span class="n">${lien(x.nom, x.u)}</span><small>${esc(x.d)}</small><b>${nf(x.p)} W</b></div>`).join(""));
   }
+  /* « Se termine dans 2h 52m » → « 2h 52m » : le texte du site reste dans la page, la durée est recopiée à chaque changement */
+  let EFIN = null;
+  function enchFin(r) {
+    if (EFIN && EFIN.r === r && r) return; if (EFIN) { EFIN.o.disconnect(); for (const x of EFIN.r.querySelectorAll("[data-wcs-fn]")) x.removeAttribute("data-wcs-fn"); EFIN = null; } if (!r) return;
+    const lit = () => { const L = [...r.querySelectorAll("*")].filter(x => /^Se termine dans\s+\S/.test(x.textContent.trim())), el = L.pop(); for (const x of r.querySelectorAll("[data-wcs-fn]")) if (x !== el) x.removeAttribute("data-wcs-fn"); if (el) topAttr(el, "data-wcs-fn", el.textContent.replace(/\s+/g, " ").trim().slice(16)); };
+    const o = new MutationObserver(lit); o.observe(r, { childList: true, characterData: true, subtree: true }); EFIN = { r, o }; lit();
+  }
   let ENCH = null; // { P : conteneur commun, w : colonne de la carte, el : la carte, id }
   const enchId = () => (location.pathname.match(/^\/marketplace\/([^/]+)\/?$/) || [])[1] || "";
   function enchOff() {
-    const de = document.documentElement; if (!ENCH && !de.hasAttribute("data-wcs-ec")) return; de.removeAttribute("data-wcs-ec"); const el = ENCH && ENCH.el; ENCH = null; siteHost("wcx-eh").remove(); siteHost("wcx-ev").remove();
+    const de = document.documentElement; if (!ENCH && !de.hasAttribute("data-wcs-ec")) return; de.removeAttribute("data-wcs-ec"); const el = ENCH && ENCH.el; ENCH = null; for (const c of ["eh", "ev", "ep"]) siteHost("wcx-" + c).remove(); enchFin(null);
     for (const x of document.querySelectorAll('[data-wcs-ep="info"],[data-wcs-ep="mise"]')) x.style.removeProperty("--ecg");
     for (const a of ["ep", "ew"]) for (const x of document.querySelectorAll(`[data-wcs-${a}]`)) x.removeAttribute("data-wcs-" + a);
     if (!WCSF) { for (const x of document.querySelectorAll("[data-wcs-f]")) x.removeAttribute("data-wcs-f"); if (PKP && PKP.fi) pkFiche(null); ficheBarreOff(); }
@@ -2790,7 +2800,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     const v = Q("p,div,span").filter(x => /^(Mis en vente|Vendu) par /.test(tx(x)) && tx(x).length < 80).pop(); pose(v, "vend");
     for (const f of Q(".card-frame")) { if (f.parentElement.closest(".card-frame") || f.contains(el)) continue; const t = tx(f); if (f.querySelector('input[aria-label="Montant de la mise"]') || /Votre solde/.test(t)) pose(f, "mise"); else if (/Temps restant/.test(t)) pose(f, "info"); }
     const mk = Q("button,a").find(x => x.querySelector("svg.lucide-chart-line") || /Vue du marché/.test((x.getAttribute("aria-label") || "") + x.title + tx(x))), ws = wishSite(m), cr = credSite(m); pose(mk, "mk", F); pose(ws, "wish", F); if (cr) pose(cr.el, "vu", F); pose(el.parentNode, "carte", F);
-    const tp = Q("p,span,div").filter(x => tx(x) === "Temps restant").pop(); if (tp) siteMark(tp.parentNode, "fin"); // compte à rebours : ne relance pas l'habillage chaque seconde
+    const tp = Q("p,span,div").filter(x => tx(x) === "Temps restant").pop(); enchFin(tp && tp.closest(".card-frame")); if (tp) siteMark(tp.parentNode, "fin"); // compte à rebours : ne relance pas l'habillage chaque seconde
     { const el = k => ([...M].find(([, v]) => v === k) || [])[0], mi = el("mise"), b = mi && [...mi.querySelectorAll("button")].find(x => /^Miser/.test(tx(x))); enchBloc(m, el("info"), el("vend"), mi, M, pose, tp); if (b && b.parentNode !== mi && b.parentNode.querySelector("input")) pose(b.parentNode, "mrow"); }
     for (const [a, N] of [["ep", M], ["f", F]]) { for (const x of m.querySelectorAll(`[data-wcs-${a}]`)) if (!N.has(x)) x.removeAttribute("data-wcs-" + a); for (const [x, k] of N) topAttr(x, "data-wcs-" + a, k); }
     for (const x of m.querySelectorAll("[data-wcs-ew]")) if (x !== ENCH.w) x.removeAttribute("data-wcs-ew"); topAttr(ENCH.w, "data-wcs-ew", ""); topAttr(document.documentElement, "data-wcs-ec", lefty() ? "g" : "");
@@ -3264,10 +3274,11 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   function ficheBarre() {
     const e = PKP && PKP.fi && pkCard(), en = !WCSF && ENCH, w = e && (en ? en.w : PKP.fi.parentNode && PKP.fi.parentNode.parentNode); if (!w || !(WCSF || en)) return ficheBarreOff();
     if (!FBAR) FBAR = hote();
-    const B = ficheBars(FSTAR == null || FSTAR === !!e.starred ? e : Object.assign({}, e, { starred: FSTAR }), { pm: false, last: false }), K = en || PKP.ent ? ["acts"] : B.f.order.filter(k => k !== "tags"), h0 = K.map(k => B.f.hide.includes(k) ? B.ed ? B.off(k) : "" : B.bar(k)).join("").replace(/ data-long="sellsite"/g, "").replace(/data-a="sellsite"/g, `data-a="siteno" data-v="sell"${FSTAR ? ' data-no="1"' : ""}`).replace(/<button class="ib rcy"[^>]*>.*?<\/button>/g, `<button class="ib rcy" data-a="siteno" data-v="disc"${FSTAR ? ' data-no="1"' : ""} title="Défausser" aria-label="Défausser">${IC.recy}${FGAIN ? `<small>${esc(FGAIN)}</small>` : ""}</button>`).replace(/data-a="tagsheet"/g, 'data-a="pkall"').replace(/data-a="thsheet"/g, 'data-a="pkth"'), S = WCSF || en.P, h = B.ed ? h0 : [["mk", "mkb"], ["wish", "wsb"]].reduce((t, [k, c]) => S.querySelector(`[data-wcs-f=${k}]`) ? t : t.replace(new RegExp(`<button class="ib ${c}"[^>]*>.*?</button>`), ""), en || PKP.ent ? enchBtn(h0, e) : h0) + (FCR || S.querySelector("[data-wcs-f=sig]") ? `<div class="fcr">${S.querySelector("[data-wcs-f=sig]") ? `<span class="fsg">${IC.flag}Signaler l'image</span>` : ""}${FCR ? `<span class="fcc">Texte : Wikipédia, <a href="${esc(FCR)}" target="_blank" rel="noopener license">CC BY-SA 4.0</a></span>` : ""}</div>` : ""); // bouton que le site ne propose pas ici : absent
+    const B = ficheBars(FSTAR == null || FSTAR === !!e.starred ? e : Object.assign({}, e, { starred: FSTAR }), { pm: false, last: false }), K = en || PKP.ent ? ["acts"] : B.f.order.filter(k => k !== "tags"), h0 = K.map(k => B.f.hide.includes(k) ? B.ed ? B.off(k) : "" : B.bar(k)).join("").replace(/ data-long="sellsite"/g, "").replace(/data-a="sellsite"/g, `data-a="siteno" data-v="sell"${FSTAR ? ' data-no="1"' : ""}`).replace(/<button class="ib rcy"[^>]*>.*?<\/button>/g, `<button class="ib rcy" data-a="siteno" data-v="disc"${FSTAR ? ' data-no="1"' : ""} title="Défausser" aria-label="Défausser">${IC.recy}${FGAIN ? `<small>${esc(FGAIN)}</small>` : ""}</button>`).replace(/data-a="tagsheet"/g, 'data-a="pkall"').replace(/data-a="thsheet"/g, 'data-a="pkth"'), S = WCSF || en.P, pied = (FCR || S.querySelector("[data-wcs-f=sig]") ? `<div class="fcr">${S.querySelector("[data-wcs-f=sig]") ? `<span class="fsg">${IC.flag}Signaler l'image</span>` : ""}${FCR ? `<span class="fcc">Texte : Wikipédia, <a href="${esc(FCR)}" target="_blank" rel="noopener license">CC BY-SA 4.0</a></span>` : ""}</div>` : ""), h = B.ed ? h0 : [["mk", "mkb"], ["wish", "wsb"]].reduce((t, [k, c]) => S.querySelector(`[data-wcs-f=${k}]`) ? t : t.replace(new RegExp(`<button class="ib ${c}"[^>]*>.*?</button>`), ""), en || PKP.ent ? enchBtn(h0, e) : h0) + (en ? "" : pied); // bouton que le site ne propose pas ici : absent
     FBAR.className = "wcx-in wcx-fi" + (lefty() ? " lefty" : "");
     if (FBAR._h !== h) { const s = FBAR.querySelector(".strip"), x = s ? s.scrollLeft : 0; FBAR._h = h; FBAR.innerHTML = h; const n = FBAR.querySelector(".strip"); if (n) n.scrollLeft = x; }
     if (FBAR.parentNode !== w) w.appendChild(FBAR);
+    if (en) { const X = siteHost("wcx-ep"); if (X._h !== pied) { X._h = pied; X.className = "wcx-in wcx-ep"; X.innerHTML = pied; } if (X.parentNode !== S || S.lastElementChild !== X) S.appendChild(X); } // page d'une enchère : crédit et signalement tout en bas
     S.toggleAttribute("data-wcs-fm", true); S.toggleAttribute("data-wcs-ed", !!FED); if (WCSF && WCSF.scrollLeft) WCSF.scrollLeft = 0; ficheCale();
   }
   function ficheBarreOff() { if (FBAR) { FBAR.remove(); FBAR._h = null; } for (const p of document.querySelectorAll("[data-wcs-fm]")) { for (const k of ["fm", "mk", "vb", "ed"]) p.removeAttribute("data-wcs-" + k); } for (const x of document.querySelectorAll("[data-wcs-pose]")) { x.removeAttribute("data-wcs-pose"); x.style.removeProperty("--px"); x.style.removeProperty("--py"); x.style.removeProperty("--pw"); x.style.removeProperty("--ph"); } }
@@ -3277,7 +3288,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     const pose = (el, on) => { if (!el) return false; const o = on && el.offsetParent; if (!on || !o) { if (!on) el.removeAttribute("data-wcs-pose"); if (!on) return false; }
       if (!el.hasAttribute("data-wcs-pose")) el.setAttribute("data-wcs-pose", ""); const q = el.offsetParent; if (!q) return false; const a = q.getBoundingClientRect(), r = on.getBoundingClientRect(), S = { "--px": r.left - a.left - q.clientLeft + q.scrollLeft, "--py": r.top - a.top - q.clientTop + q.scrollTop, "--pw": r.width, "--ph": r.height };
       for (const k in S) { const v = Math.round(S[k]) + "px"; if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); } return true; };
-    pose(p.querySelector("[data-wcs-f=mk]"), lib && (FBAR.querySelector(".facts .mkb") || !(ENCH && !WCSF) && FBAR.querySelector(".facts .pw"))); pose(p.querySelector("[data-wcs-f=wish]"), lib && FBAR.querySelector(".facts .wsb")); pose(p.querySelector("[data-wcs-f=sig]"), !FED && FBAR.querySelector(".fsg"));
+    pose(p.querySelector("[data-wcs-f=mk]"), lib && (FBAR.querySelector(".facts .mkb") || !(ENCH && !WCSF) && FBAR.querySelector(".facts .pw"))); pose(p.querySelector("[data-wcs-f=wish]"), lib && FBAR.querySelector(".facts .wsb")); pose(p.querySelector("[data-wcs-f=sig]"), !FED && (FBAR.querySelector(".fsg") || siteHost("wcx-ep").querySelector(".fsg")));
     const vb = !FED && !p.hasAttribute("data-wcs-vb"); for (const [k, c] of [["sell", ".sell"], ["disc", ".rcy"]]) pose(p.querySelector(`[data-wcs-f=${k}]`), vb && FBAR.querySelector(".facts " + c));
     const s = [...p.querySelectorAll('[data-wcs-card] button[aria-label*="favoris"]')].find(x => !x.closest(".wcx-in")); pose(s && s.parentNode, !FED && FBAR.querySelector(".facts .star"));
   }
@@ -3830,7 +3841,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       case "rsvdel": { const r = RSV.find(x => x.t === el.dataset.t); if (!r) return; r.tags = el.dataset.id ? r.tags.filter(x => x !== el.dataset.id) : []; RSV = RSV.filter(x => x.tags.length); saveRSV(); rsvSoon(); toast(`Réservation annulée : ${mB(r.t)}`); break; }
       case "tagsed": if (!tagSheet) return; TDR = null; tagSheet.ed = tagSheet.ed === el.dataset.id ? null : el.dataset.id; break;
       case "edvoir": { // appui long sur une étiquette ou un thème d'une colonne : son éditeur
-        const th = el.dataset.a === "pktheme", id = el.dataset.id; if (PKP) { PKP[th ? "th" : "tag"] = true; ficheId = PKP.ids[PKP.i]; } if (!ficheId) return; TDR = THDR = null; if (th) thSheet = { q: "", t: id }; else tagSheet = { q: "", ed: id }; if (PKP) pkRender(); else render(); return; }
+        const th = el.dataset.a === "pktheme", id = el.dataset.id; if (PKP) { PKP[th ? "th" : "tag"] = true; ficheId = PKP.ids[PKP.i]; } if (!ficheId) return; TDR = THDR = null; if (th) thSheet = { q: "", t: id }; else tagSheet = { q: "", ed: id }; if (PKP) pkRender(); else render(); curVu(); return; }
       case "tedit": TDR = null; if (tagSheet) { tagSheet.ed = null; break; } TEDIT = el.dataset.id && TEDIT !== el.dataset.id ? el.dataset.id : null; break;
       case "tsave": { const b = el.closest(".tedit"), t = tagById(el.dataset.id); if (!t || busy) return; busy = true;
         tagSave(t.id, tagNom(t.name, b.querySelector(".temo").value.trim(), b.querySelector(".tname").value), TDR && TDR.id === t.id && TDR.col || t.color).then(() => { TEDIT = null; TDR = null; if (tagSheet) tagSheet.ed = null; const x = tagById(t.id) || t; toast(`${mTag(x)} enregistrée\n${nCart(all().filter(e => (e.tags || []).some(g => g.id === t.id)).length)}`, 3200); }).catch(err => toast(err.message, 0, err)).finally(() => { busy = false; render(); }); return; }
@@ -3939,7 +3950,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       case "tagx": tagSheet = null; actSheet = null; break;
       case "thsheet": thSheet = { q: "", t: null }; break;
       case "thx": thSheet = null; if (PKP) PKP.th = false; break;
-      case "thsw": THDR = null; thSheet.t = thSheet.t === el.dataset.id ? null : el.dataset.id; thSheet.q = ""; break;
+      case "thsw": THDR = null; thSheet.t = thSheet.t === el.dataset.id ? null : el.dataset.id; thSheet.q = ""; curVu(); break;
       case "thsword": { const t = (UI.themes || []).find(x => x.id === el.dataset.id), w = el.dataset.w; if (!t || !w) return; const n0 = themeCount(t), has = (t.kw || []).some(k => normT(k) === w); t.kw = has ? (t.kw || []).filter(k => normT(k) !== w) : [...(t.kw || []), w]; saveUI(); THK = null; thToast(t, w, !has, n0); break; }
       case "thsnew": { const name = (thSheet.q || "").trim(); if (!name) return; const t = { id: "th" + Date.now().toString(36), name, emo: (name.match(EMO) || [""])[0], color: TCOLS[(UI.themes || []).length % TCOLS.length], kw: [] }; UI.themes = [...(UI.themes || []), t]; thSheet = { q: "", t: t.id }; saveUI(); THK = null; toast(`Thème créé : ${mTheme(t)}\nchoisis ses mots-clés`, 3200); break; }
       case "star": { const e = DB[ficheId]; if (!e || busy) return; busy = true; setStar(e.id, !e.starred).catch(err => toast(err.message, 0, err)).finally(() => { busy = false; render(); }); return; }
@@ -4039,17 +4050,27 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx .tedit input[type=text]{height:40px;border:1px solid var(--w-trait);border-radius:var(--w-r-btn);background:var(--w-panneau);color:var(--w-texte);font:15px Inter,sans-serif;padding:0 10px;flex:1;min-width:0}
   /* tête commune aux éditeurs d'étiquette et de thème : numéro, icône, couleur, nom ; flèches dessous */
   #wcx .edh{display:flex;gap:var(--w-ec)}
-  #wcx .tedit .edh>:is(input[type=text],.edcol){height:var(--cible-toucher);box-sizing:border-box}
-  #wcx .tedit .edh>:is(.ednum,.edemo,.edcol){flex:none;width:var(--cible-toucher);padding:0;text-align:center}
+  #wcx .tedit .edh>:is(input[type=text],.edcol){height:40px;box-sizing:border-box}
+  #wcx .tedit .edh>:is(.ednum,.edemo,.edcol){flex:none;width:40px;padding:0;text-align:center}
   #wcx .tedit .edh>.ednum{font:600 15px var(--w-f-num)}
   #wcx .tedit .edh>.edemo{font-size:21px}
   #wcx .tedit .edh>.edcol{position:relative;display:grid;padding:7px;border:1px solid var(--w-trait);border-radius:var(--w-r-btn);background:var(--w-panneau);cursor:pointer}
   #wcx .edcol>i{border-radius:8px;background:var(--c)}
   #wcx .edcol>input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;cursor:pointer}
   #wcx .tedit .tmv{display:flex;gap:var(--w-ec)}
-  #wcx .tedit .mv{flex:1;height:var(--cible-toucher);display:grid;place-items:center;border:0;padding:0;border-radius:var(--w-r-btn);background:var(--w-bouton);color:var(--w-texte)}
+  #wcx .tedit .mv{position:relative;flex:1;height:32px;display:grid;place-items:center;border:0;padding:0;border-radius:var(--w-r-btn);background:var(--w-bouton);color:var(--w-texte)}
   #wcx .tedit .mv:disabled{opacity:.38}
-  #wcx .tedit .mv svg{width:20px;height:20px}
+  #wcx .tedit .mv svg{width:18px;height:18px}
+  /* boutons plus bas (0.64) ; la zone de toucher déborde dans l'écart entre les lignes */
+  #wcx .tedit .mv::after,#wcx .tedb .btn::after{content:"";position:absolute;inset:-5px 0}
+  #wcx .tedb .btn{position:relative;height:36px;min-height:0;padding-top:0;padding-bottom:0;font-size:14px}
+  #wcx .tedit .tedb :is(.fsel,.thkw,.tact,.tmerge):is(select,input){height:36px;min-height:0;box-sizing:border-box}
+  #wcx .tedit .tedb>.tact{flex:none}
+  #wcx .tedb h5{margin-top:2px}
+  /* fenêtre d'une carte : l'éditeur ouvert prend la place, la liste se resserre et reste sur l'élément choisi */
+  #wcx .tsh:has(>.tedit)>.tsl{flex:0 1 auto;max-height:22vh}
+  #wcx .tsh>.tedit.thed{flex:0 1 auto;min-height:0;max-height:none}
+  #wcx .thmc{align-items:center}
   /* réservé : pointillés et sablier ; thèmes en carré, étiquettes en rond */
   #wcx .ft.thq.emo,#wcx .chip.tagc.thq{border-radius:9px}
   #wcx :is(.ft,.tagc).res{position:relative;overflow:visible;border:2px dashed var(--c);background:color-mix(in srgb,var(--c) 22%,var(--w-fond))!important}
@@ -5564,7 +5585,16 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   html[data-wcs-ec] [data-wcs-ep=col]{grid-row:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;margin:0;padding:0;border:0;font:600 14px/1.45 Inter,sans-serif}
   html[data-wcs-ec] [data-wcs-ep=col]>*{margin:0;padding:0;font:inherit;letter-spacing:0;text-transform:none}
   html[data-wcs-ec] [data-wcs-ep=col]>:first-child{font-weight:500;color:var(--w-doux)}
+  /* « Se termine dans 2h 52m » : la durée seule, écrite d'après le texte du site */
+  html[data-wcs-ec] [data-wcs-fn][data-wcs-fn]{font-size:0;white-space:nowrap}
+  html[data-wcs-ec] [data-wcs-fn]>*{display:none}
+  html[data-wcs-ec] [data-wcs-fn]::after{content:attr(data-wcs-fn);font:600 14px/1.45 Inter,sans-serif}
+  /* crédit et signalement : tout en bas de la page */
+  html[data-wcs-ec] #wcx.wcx-ep.wcx-in{position:static;inset:auto;display:block;grid-column:1/-1;width:100%}
+  #wcx.wcx-ep .fcr{margin-top:0}
+  #wcx.wcx-ep a{pointer-events:auto}
   html[data-wcs-ec] #wcx.wcx-ev.wcx-in{position:static;inset:auto;grid-area:1/1;display:flex;flex-direction:column;gap:2px;min-width:0;font:500 14px/1.45 Inter,sans-serif;color:var(--w-doux)}
+  #wcx.wcx-ev span{white-space:nowrap}
   #wcx.wcx-ev b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--w-or)}
   html[data-wcs-ec] #wcx.wcx-eh.wcx-in{position:static;inset:auto;grid-row:2;grid-column:1/span 2;display:block;max-height:210px;margin-top:8px;overflow-y:auto;border-top:1px solid var(--w-trait);pointer-events:auto}
   #wcx.wcx-eh>div{display:flex;align-items:center;gap:8px;min-height:32px;font:500 14px Inter,sans-serif;color:var(--w-doux)}
