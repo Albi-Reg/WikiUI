@@ -21,7 +21,12 @@
     if (!weeks.length) return; const w = weeks.slice(-13).map(x => { const n = champ(x, ["count", "sales", "n", "volume"], /count|sales|volume/i), a = n === 0 ? null : pickAvg(x), v = a == null; return [v ? null : Math.round(a), n || 0, v ? null : champ(x, ["min", "min_price", "low", "lowest"], /(^|_)(min|low)/i), v ? null : champ(x, ["max", "max_price", "high", "highest"], /(^|_)(max|high)/i), Date.parse(x && (x.start || x.week || x.week_start || x.date) || "") || 0]; });
     if (!w.some(x => x[0] != null)) return; HIST[cid + "|" + rar] = { at: Date.now(), w }; const ks = Object.keys(HIST); if (ks.length > 80) for (const k of ks.sort((a, b) => HIST[a].at - HIST[b].at).slice(0, ks.length - 80)) delete HIST[k]; store("pxh", HIST);
   }
-  const histLu = (cid, r) => HIST[cid + "|" + r] || null;
+  /* 13 semaines du calendrier, jusqu'à celle en cours : le site n'envoie que les semaines avec ventes, 13 lignes pouvaient donc remonter à juin (29/12) */
+  function histLu(cid, r) {
+    const h = HIST[cid + "|" + r]; if (!h) return null; const S = 7 * 864e5, D = h.w.map(x => x[4]).filter(Boolean); if (D.length !== h.w.length) return h; // sans dates : tel quel
+    const d0 = Math.max(...D), fin = d0 + Math.max(0, Math.floor((Date.now() - d0) / S)) * S, w = Array.from({ length: 13 }, (_, i) => [null, 0, null, null, fin - (12 - i) * S]);
+    for (const x of h.w) { const i = 12 - Math.round((fin - x[4]) / S); if (i >= 0 && i < 13) w[i] = x; } return { at: h.at, w };
+  }
   function absorbPrice(cardId, json) {
     const by = json && json.by_rarity; if (!by) return;
     const rec = PRICES[cardId] || {};

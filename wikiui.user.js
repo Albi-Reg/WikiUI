@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.61.0
+// @version      0.61.1
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -476,7 +476,12 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (!weeks.length) return; const w = weeks.slice(-13).map(x => { const n = champ(x, ["count", "sales", "n", "volume"], /count|sales|volume/i), a = n === 0 ? null : pickAvg(x), v = a == null; return [v ? null : Math.round(a), n || 0, v ? null : champ(x, ["min", "min_price", "low", "lowest"], /(^|_)(min|low)/i), v ? null : champ(x, ["max", "max_price", "high", "highest"], /(^|_)(max|high)/i), Date.parse(x && (x.start || x.week || x.week_start || x.date) || "") || 0]; });
     if (!w.some(x => x[0] != null)) return; HIST[cid + "|" + rar] = { at: Date.now(), w }; const ks = Object.keys(HIST); if (ks.length > 80) for (const k of ks.sort((a, b) => HIST[a].at - HIST[b].at).slice(0, ks.length - 80)) delete HIST[k]; store("pxh", HIST);
   }
-  const histLu = (cid, r) => HIST[cid + "|" + r] || null;
+  /* 13 semaines du calendrier, jusqu'à celle en cours : le site n'envoie que les semaines avec ventes, 13 lignes pouvaient donc remonter à juin (29/12) */
+  function histLu(cid, r) {
+    const h = HIST[cid + "|" + r]; if (!h) return null; const S = 7 * 864e5, D = h.w.map(x => x[4]).filter(Boolean); if (D.length !== h.w.length) return h; // sans dates : tel quel
+    const d0 = Math.max(...D), fin = d0 + Math.max(0, Math.floor((Date.now() - d0) / S)) * S, w = Array.from({ length: 13 }, (_, i) => [null, 0, null, null, fin - (12 - i) * S]);
+    for (const x of h.w) { const i = 12 - Math.round((fin - x[4]) / S); if (i >= 0 && i < 13) w[i] = x; } return { at: h.at, w };
+  }
   function absorbPrice(cardId, json) {
     const by = json && json.by_rarity; if (!by) return;
     const rec = PRICES[cardId] || {};
@@ -917,13 +922,20 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     const ks = Object.keys(MKT).sort((a, b) => MKT[b].at - MKT[a].at); for (const k of ks.slice(400)) delete MKT[k]; // les 400 plus récentes
     store("mkt", MKT); if (UI.open) render();
   }
+  /* la liste des ventes, où qu'elle soit dans la réponse. null = forme non reconnue, à ne jamais confondre avec une liste vide (29/12 : « Aucune vente récente » à tort) */
+  const venteNb = x => { if (!x || typeof x !== "object") return null; for (const k of ["final_price", "price", "amount"]) if (x[k] != null && isFinite(+x[k])) return +x[k]; for (const [k, v] of Object.entries(x)) if (/price|amount|bid/i.test(k) && v != null && v !== "" && isFinite(+v)) return +v; return null; };
+  const venteAt = x => { for (const k of ["settled_at", "sold_at", "ended_at", "created_at"]) { const t = Date.parse(x[k] || ""); if (t) return t; } for (const [k, v] of Object.entries(x)) if (/(_at|At|date|time)$/.test(k)) { const t = typeof v === "number" ? v : Date.parse(v || ""); if (t) return t; } return 0; };
+  function ventesListe(j, d) {
+    if (Array.isArray(j)) return !j.length ? j : venteNb(j[0]) != null ? j : null; if (!j || typeof j !== "object" || d > 2) return null;
+    let vide = null; for (const v of Object.values(j)) { const L = ventesListe(v, (d || 0) + 1); if (L && L.length) return L; if (L) vide = L; } return vide;
+  }
   function absorbSales(cardId, rar, j) {
-    const list = Array.isArray(j) ? j : (j && (j.sales || j.items || j.data)) || []; if (!Array.isArray(list)) return;
+    let list = ventesListe(j && j[rar] || j); if (!list) return false; if (rar && list.some(x => x.rarity === rar)) list = list.filter(x => x.rarity === rar);
     const rec = SALES[cardId] || {}, r = rar || (list[0] && list[0].rarity) || "?";
-    rec[r] = list.slice(0, 5).map(x => ({ p: +(x.final_price ?? x.price ?? x.amount ?? 0), at: Date.parse(x.settled_at || x.created_at || "") || 0 }));
+    rec[r] = list.map(x => ({ p: venteNb(x) || 0, at: venteAt(x) })).sort((a, b) => b.at - a.at).slice(0, 5);
     rec._at = Date.now(); SALES[cardId] = rec;
     const ks = Object.keys(SALES); if (ks.length > 800) { ks.sort((a, b) => SALES[a]._at - SALES[b]._at); for (const k of ks.slice(0, ks.length - 800)) delete SALES[k]; }
-    store("sales", SALES);
+    store("sales", SALES); return true;
   }
   /* d'où vient un exemplaire : paquet (vu à l'ouverture), enchère remportée ou échange (notification à quelques minutes de l'obtention) */
   function originOf(e) {
@@ -1631,7 +1643,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.61.0";
+  const APPV = "0.61.1";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -1907,10 +1919,10 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* ---------- commerce déplié (0.55) : prix, graphique des 3 derniers mois, 5 dernières ventes, puis les infos en tuiles ----------
      Une demande au plus par toucher : déplier lit les dernières ventes de CETTE carte (…/sales, accord de Gabriel, 28/12) ; en passant à une autre carte, bloc resté ouvert, rien ne part sans toucher « Voir ». */
   function ventesLire(cid, r, force) {
-    if (!cid || busy) return; const S = SALES[cid]; if (!force && S && S[r] && Date.now() - S._at < 6e5) return;
+    if (!cid || busy) return; const S = SALES[cid]; if (!force && S && S[r] && S[r].length && Date.now() - S._at < 6e5) return;
     if (Date.now() < pricePauseUntil) { if (force) toast(`⏸ WikiMasters demande de ralentir : réessaie dans ${Math.ceil((pricePauseUntil - Date.now()) / 1000)} s.`); return; }
     const w = 1500 - (Date.now() - lastPriceAt); lastPriceAt = Date.now() + Math.max(0, w); VLIT = cid + "|" + r;
-    setTimeout(() => nativeFetch(`/api/marketplace/cards/${cid}/sales?rarity=${r}`, { credentials: "same-origin" }).then(async x => { if (x.status === 429) { const a = +(x.headers.get("retry-after") || 0); pricePauseUntil = Date.now() + (a > 0 && a < 3600 ? a : 60) * 1000; } if (!x.ok) throw new Error("Dernières ventes indisponibles (code " + x.status + ")"); absorbSales(cid, r, await x.json()); }).catch(e => toast("✕ " + e.message, 4000)).finally(() => { VLIT = null; render(); if (PKP && PKP.fi) ficheBarre(); }), Math.max(0, w));
+    setTimeout(() => nativeFetch(`/api/marketplace/cards/${cid}/sales?rarity=${r}`, { credentials: "same-origin" }).then(async x => { if (x.status === 429) { const a = +(x.headers.get("retry-after") || 0); pricePauseUntil = Date.now() + (a > 0 && a < 3600 ? a : 60) * 1000; } if (!x.ok) throw new Error("Dernières ventes indisponibles (code " + x.status + ")"); const j = await x.json(); if (!absorbSales(cid, r, j)) throw new Error("Dernières ventes : réponse de WikiMasters non reconnue (" + (j && typeof j === "object" ? Object.keys(Array.isArray(j) ? j[0] || {} : j).slice(0, 6).join(", ") : typeof j) + ")"); }).catch(e => toast("✕ " + e.message, 6000)).finally(() => { VLIT = null; render(); if (PKP && PKP.fi) ficheBarre(); }), Math.max(0, w));
   }
   let VLIT = null; // lecture en cours
   const quand = t => { if (!t) return "—"; const d = new Date(t), h = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), j = x => new Date(x).toDateString(); return (j(t) === j(Date.now()) ? "aujourd'hui" : j(t) === j(Date.now() - 864e5) ? "hier" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })) + ", " + h; };
@@ -1923,10 +1935,10 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   function comHTML(e, M, f) {
     const c = e.card, r = rarOf(e), h = histLu(c.id, r), P = (PRICES[c.id] || {})[r], S = salesOf(c.id, r), nv = h ? h.w.reduce((a, x) => a + (x[1] || 0), 0) : 0;
-    const g = h ? grafSVG(h.w) : M.H ? grafSVG(M.H.slice(-13).map(a => [a, 0, null, null, 0])).replace(/<i class="v">.*?<\/i>/, "") + `<p class="sm">Touche ₩ pour les ventes et les dates.</p>` : `<p class="sm">${P ? "Touche ₩ pour voir l'évolution du prix." : ""}</p>`;
+    const g = h && !h.w.some(a => a[0] != null) ? `<p class="sm">Aucune vente depuis 3 mois.</p>` : h ? grafSVG(h.w) : M.H ? grafSVG(M.H.slice(-13).map(a => [a, 0, null, null, 0])).replace(/<i class="v">.*?<\/i>/, "") + `<p class="sm">Touche ₩ pour les ventes et les dates.</p>` : `<p class="sm">${P ? "Touche ₩ pour voir l'évolution du prix." : ""}</p>`;
     const v = S && S.length ? S.map(x => `<li><span>${quand(x.at)}</span><b>${nf(x.p)} W</b></li>`).join("") : "", t = f.mkt.filter(b => !["avg", "pdate", "sales"].includes(b)).map(b => M.b[b].no ? "" : M.b[b].t.map(([l, x, cl, more, bc]) => `<div${cl ? ` class="${cl}"` : ""}><span>${{ min: "Plus bas", max: "Plus haut" }[b] || l}</span>${x == null ? "" : `<b${bc ? ` class="${bc}"` : ""}>${x}</b>`}${more || ""}</div>`).join("")).join("");
     return `<section class="fcom"><button class="fct" data-a="info" aria-expanded="true" aria-label="Replier le commerce"><span><small>Prix moyen</small>${M.b.avg.s[1]}</span><span class="r"><small>${nv ? `${nf(nv)} vente${nv > 1 ? "s" : ""}, 3 mois` : ""}</small><small>${M.b.pdate.s[1]} ▴</small></span></button>${g}
-      <div class="fcv"><small>Dernières ventes</small>${v ? `<ul>${v}</ul>` : S ? `<p class="sm">Aucune vente récente.</p>` : VLIT === c.id + "|" + r ? `<p class="sm">Lecture…</p>` : `<button class="chip" data-a="ventes" data-id="${c.id}" data-r="${r}">Voir les 5 dernières</button>`}</div>${t ? `<div class="fmore">${t}</div>` : ""}</section>`;
+      <div class="fcv"><small>Dernières ventes</small>${v ? `<ul>${v}</ul>` : VLIT === c.id + "|" + r ? `<p class="sm">Lecture…</p>` : (S ? `<p class="sm">${h && h.w.slice(-2).some(x => x[1]) ? "WikiMasters n'a renvoyé aucune vente." : "Aucune vente récente."}</p>` : "") + `<button class="chip" data-a="ventes" data-id="${c.id}" data-r="${r}">Voir les 5 dernières</button>`}</div>${t ? `<div class="fmore">${t}</div>` : ""}</section>`;
   }
   /* ---------- panneau Design des cartes / mode développeur ---------- */
   /* chemins des réglages : Z.x taille affichée, T.x typo, F.x fond, R.x cadre (dans l'apparence de dRar, en brouillon) ; sinon réglage commun, enregistré tout de suite */

@@ -22,13 +22,20 @@
     const ks = Object.keys(MKT).sort((a, b) => MKT[b].at - MKT[a].at); for (const k of ks.slice(400)) delete MKT[k]; // les 400 plus récentes
     store("mkt", MKT); if (UI.open) render();
   }
+  /* la liste des ventes, où qu'elle soit dans la réponse. null = forme non reconnue, à ne jamais confondre avec une liste vide (29/12 : « Aucune vente récente » à tort) */
+  const venteNb = x => { if (!x || typeof x !== "object") return null; for (const k of ["final_price", "price", "amount"]) if (x[k] != null && isFinite(+x[k])) return +x[k]; for (const [k, v] of Object.entries(x)) if (/price|amount|bid/i.test(k) && v != null && v !== "" && isFinite(+v)) return +v; return null; };
+  const venteAt = x => { for (const k of ["settled_at", "sold_at", "ended_at", "created_at"]) { const t = Date.parse(x[k] || ""); if (t) return t; } for (const [k, v] of Object.entries(x)) if (/(_at|At|date|time)$/.test(k)) { const t = typeof v === "number" ? v : Date.parse(v || ""); if (t) return t; } return 0; };
+  function ventesListe(j, d) {
+    if (Array.isArray(j)) return !j.length ? j : venteNb(j[0]) != null ? j : null; if (!j || typeof j !== "object" || d > 2) return null;
+    let vide = null; for (const v of Object.values(j)) { const L = ventesListe(v, (d || 0) + 1); if (L && L.length) return L; if (L) vide = L; } return vide;
+  }
   function absorbSales(cardId, rar, j) {
-    const list = Array.isArray(j) ? j : (j && (j.sales || j.items || j.data)) || []; if (!Array.isArray(list)) return;
+    let list = ventesListe(j && j[rar] || j); if (!list) return false; if (rar && list.some(x => x.rarity === rar)) list = list.filter(x => x.rarity === rar);
     const rec = SALES[cardId] || {}, r = rar || (list[0] && list[0].rarity) || "?";
-    rec[r] = list.slice(0, 5).map(x => ({ p: +(x.final_price ?? x.price ?? x.amount ?? 0), at: Date.parse(x.settled_at || x.created_at || "") || 0 }));
+    rec[r] = list.map(x => ({ p: venteNb(x) || 0, at: venteAt(x) })).sort((a, b) => b.at - a.at).slice(0, 5);
     rec._at = Date.now(); SALES[cardId] = rec;
     const ks = Object.keys(SALES); if (ks.length > 800) { ks.sort((a, b) => SALES[a]._at - SALES[b]._at); for (const k of ks.slice(0, ks.length - 800)) delete SALES[k]; }
-    store("sales", SALES);
+    store("sales", SALES); return true;
   }
   /* d'où vient un exemplaire : paquet (vu à l'ouverture), enchère remportée ou échange (notification à quelques minutes de l'obtention) */
   function originOf(e) {
