@@ -1,6 +1,7 @@
   /* ---------- marché : notifications, dernières ventes, origine des cartes (0.26) ----------
      Tout est capté au passage dans les réponses que le site charge déjà : aucune requête en plus. */
   let MKT = load("mkt", {}), SALES = load("sales", {}), PACKO = load("packo", {});
+  for (const x of Object.values(SALES)) for (const k in x) if (Array.isArray(x[k]) && !x[k].length) delete x[k]; // listes vides d'avant la 0.61.1 : fausses, à relire
   function absorbNotifs(j) {
     const list = Array.isArray(j) ? j : (j && (j.notifications || j.items || j.data || j.results)) || [];
     if (!Array.isArray(list) || !list.length) return;
@@ -33,7 +34,7 @@
     let list = ventesListe(j && j[rar] || j); if (!list) return false; if (rar && list.some(x => x.rarity === rar)) list = list.filter(x => x.rarity === rar);
     const rec = SALES[cardId] || {}, r = rar || (list[0] && list[0].rarity) || "?";
     rec[r] = list.map(x => ({ p: venteNb(x) || 0, at: venteAt(x) })).sort((a, b) => b.at - a.at).slice(0, 5);
-    rec._at = Date.now(); SALES[cardId] = rec;
+    rec._at = Date.now(); rec._t = Object.assign({}, rec._t, { [r]: rec._at }); SALES[cardId] = rec;
     const ks = Object.keys(SALES); if (ks.length > 800) { ks.sort((a, b) => SALES[a]._at - SALES[b]._at); for (const k of ks.slice(0, ks.length - 800)) delete SALES[k]; }
     store("sales", SALES); return true;
   }
@@ -49,6 +50,8 @@
     if (!best) return null;
     return /auction_won/.test(best.x.t) ? { k: "auc", l: "Enchère" + (best.x.price != null ? " · " + nf(best.x.price) + " W" : ""), p: best.x.price } : { k: "trade", l: "Échange" };
   }
+  const salesAt = (cid, r) => { const x = SALES[cid]; return x && ((x._t || {})[r] || x._at) || 0; }; // heure de lecture
+  const apresLu = () => { if (UI.open) render(); else if (PKP && PKP.fi) ficheBarre(); }; // lu par le site pendant qu'une fiche est ouverte : notre bloc suit (0.62)
   const salesOf = (cid, r) => (SALES[cid] && SALES[cid][r]) || null;
   const salesHTML = S => S && S.length ? S.map(x => `<i>${nf(x.p)} W<small>${x.at ? dshort(x.at) : ""}</small></i>`).join("") : "";
 
@@ -63,7 +66,7 @@
       if (/\/api\/profile\/[^/?]+/.test(url)) p.then(r => r.clone().json()).then(j => { const t = j && j.isOwn && j.identity && j.identity.title; if (t && ACC) { ACC.title = { t: t.title, ic: t.icon || "" }; store("acct", ACC); } }).catch(() => {}); // titre affiché sur le profil (capté quand le site ouvre ta page profil)
       if (/\/api\/marketplace\/mine(\?|$)/.test(url)) p.then(r => r.clone().json()).then(j => { if (j && j.maxConcurrentAuctions != null) { ACC = ACC || {}; ACC.auc = { n: j.sellingCount || 0, max: j.maxConcurrentAuctions, at: Date.now() }; store("acct", ACC); if (!ACC.auc.n) { let u = false; for (const [, x] of sales()) if (Date.now() - x.at > 6e4 && saleEnd(x) > Date.now()) { x.fin = Date.now() - SALEPAD - 1; u = true; } if (u) saveAside(); } saleCap(); } }).catch(() => {}); // aucune enchère en cours : les ventes notées sont terminées
       if (/\/api\/notifications(\?|$)/.test(url)) p.then(r => r.clone().json()).then(absorbNotifs).catch(() => {});
-      { const ms = url.match(/\/api\/marketplace\/cards\/([0-9a-f-]{36})\/sales(?:\?.*rarity=([A-Z]+))?/); if (ms) p.then(r => r.clone().json()).then(j => { absorbSales(ms[1], ms[2], j); if (UI.open) render(); }).catch(() => {}); }
+      { const ms = url.match(/\/api\/marketplace\/cards\/([0-9a-f-]{36})\/sales(?:\?.*rarity=([A-Z]+))?/); if (ms) p.then(r => r.clone().json()).then(j => { absorbSales(ms[1], ms[2], j); apresLu(); }).catch(() => {}); }
       if (/\/api\/marketplace(\?|$)/.test(url) && String((init && init.method) || (input && input.method) || "GET").toUpperCase() === "POST") { // mise aux enchères faite sur le site : exemplaire verrouillé tout de suite
         let cid = null, dur = 0, px = 0; try { const b = JSON.parse(init && init.body || "{}"); cid = b.card_id; dur = +b.duration_minutes || 0; px = +b.base_amount || 0; } catch (e) {}
         p.then(r => { if (r.ok && cid) { const ok = saleStart(cid, dur ? Date.now() + dur * 6e4 : null, px, dur); if (ACC && ACC.auc) { ACC.auc.n++; store("acct", ACC); } if (ok) toast("🔒 " + mB("En vente") + (dur ? "\n" + saleTime(ASIDE[cid]) : "")); if (UI.open) render(); } }).catch(() => {});
@@ -81,7 +84,7 @@
         p.then(r => r.clone().json()).then(j => { absorbCollection(j, false); absorbWish(url, j); wvPend(j); if (UI.open) render(); }).catch(() => {});
       }
       const m = url.match(/\/api\/marketplace\/cards\/([0-9a-f-]{36})\/price-history/);
-      if (m) p.then(r => r.clone().json()).then(j => { absorbPrice(m[1], j); if (UI.open) render(); }).catch(() => {});
+      if (m) p.then(r => r.clone().json()).then(j => { absorbPrice(m[1], j); apresLu(); }).catch(() => {});
     } catch (e) {}
     return p;
   };

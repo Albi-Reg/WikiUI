@@ -25,7 +25,7 @@
   function histLu(cid, r) {
     const h = HIST[cid + "|" + r]; if (!h) return null; const S = 7 * 864e5, D = h.w.map(x => x[4]).filter(Boolean); if (D.length !== h.w.length) return h; // sans dates : tel quel
     const d0 = Math.max(...D), fin = d0 + Math.max(0, Math.floor((Date.now() - d0) / S)) * S, w = Array.from({ length: 13 }, (_, i) => [null, 0, null, null, fin - (12 - i) * S]);
-    for (const x of h.w) { const i = 12 - Math.round((fin - x[4]) / S); if (i >= 0 && i < 13) w[i] = x; } return { at: h.at, w };
+    let av = null; for (const x of h.w) { const i = 12 - Math.round((fin - x[4]) / S); if (i >= 0 && i < 13) w[i] = x; else if (i < 0 && x[0] != null) av = x[0]; } return { at: h.at, w, av, j: true }; // av : dernier prix d'avant ; j : semaines datées, on peut les toucher
   }
   function absorbPrice(cardId, json) {
     const by = json && json.by_rarity; if (!by) return;

@@ -131,7 +131,8 @@
       case "qclear": if (!confirm("Vider la file de prix ?")) return; QUEUE = []; saveQ(); siteScan(true); break;
       case "qadd": { const n0 = QUEUE.length; for (const id of SEL) if (!QUEUE.includes(id)) QUEUE.push(id); saveQ(); toast(`₩ ${nCart(QUEUE.length - n0)} ajoutée(s) à la file de prix`); actSheet = null; SEL = null; break; }
       case "csfin": { const e = DB[ficheId], id = e.card.id, o = CS[id] || {}, v = el.dataset.v, au = finAuto(e); if (v === au) delete o.fin; else o.fin = v || "-"; if (Object.keys(o).length) CS[id] = o; else delete CS[id]; saveCS(); break; } // « Par défaut » sur une carte à finition d'office = la refuser
-      case "info": { UI.info = !UI.info; saveUI(); const e = UI.info && carteVue(); if (e) ventesLire(e.card.id, rarOf(e)); break; }
+      case "info": { GSEM = null; UI.info = !UI.info; saveUI(); const e = UI.info && carteVue(); if (e) ventesLire(e.card.id, rarOf(e)); break; }
+      case "gsem": { const e = carteVue(), k = e && e.card.id + "|" + rarOf(e), t = +el.dataset.t; GSEM = GSEM && GSEM.k === k && GSEM.t === t ? null : { k, t }; break; } // retoucher la même semaine = revenir au prix moyen
       case "ventes": ventesLire(el.dataset.id, el.dataset.r, true); return;
       case "recycle1": {
         const e = DB[ficheId]; if (!e || e.starred || busy) return;

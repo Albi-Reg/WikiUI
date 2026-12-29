@@ -1655,11 +1655,15 @@
   #wcx .graf .gm{stroke:color-mix(in srgb,var(--w-or) 45%,var(--w-panneau));stroke-width:6;stroke-linecap:round}
   #wcx .graf .ga{fill:none;stroke:var(--w-or);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
   #wcx .graf .gp{fill:var(--w-or);stroke:var(--w-panneau);stroke-width:1.5}
+  #wcx .graf .gd{stroke-dasharray:4 4;stroke-linecap:butt;opacity:.6}
+  #wcx .graf .gs{stroke:var(--w-doux);stroke-width:1}
+  #wcx .graf .gz{fill:transparent;pointer-events:all;cursor:pointer}
   #wcx .glg{display:flex;flex-wrap:wrap;gap:4px 14px;padding:4px 0 2px}
   #wcx .glg i{display:flex;align-items:center;gap:5px;font:500 var(--w-t) Inter,sans-serif;color:var(--w-doux)}
   #wcx .glg i::before{content:"";width:12px;height:4px;border-radius:2px;background:var(--w-or)}
   #wcx .glg .m::before{background:color-mix(in srgb,var(--w-or) 45%,var(--w-panneau))}
   #wcx .glg .v::before{height:9px;background:var(--w-trait)}
+  #wcx .glg .d::before{width:16px;height:2px;border-radius:0;background:repeating-linear-gradient(90deg,var(--w-or) 0 4px,transparent 4px 6px);opacity:.6}
   #wcx .fcv{padding-top:10px}
   #wcx .fcv .chip{margin-top:6px}
   #wcx .fcv ul{list-style:none;margin:2px 0 0;padding:0}

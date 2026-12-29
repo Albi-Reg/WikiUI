@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.61.1
+// @version      0.62.0
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -480,7 +480,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   function histLu(cid, r) {
     const h = HIST[cid + "|" + r]; if (!h) return null; const S = 7 * 864e5, D = h.w.map(x => x[4]).filter(Boolean); if (D.length !== h.w.length) return h; // sans dates : tel quel
     const d0 = Math.max(...D), fin = d0 + Math.max(0, Math.floor((Date.now() - d0) / S)) * S, w = Array.from({ length: 13 }, (_, i) => [null, 0, null, null, fin - (12 - i) * S]);
-    for (const x of h.w) { const i = 12 - Math.round((fin - x[4]) / S); if (i >= 0 && i < 13) w[i] = x; } return { at: h.at, w };
+    let av = null; for (const x of h.w) { const i = 12 - Math.round((fin - x[4]) / S); if (i >= 0 && i < 13) w[i] = x; else if (i < 0 && x[0] != null) av = x[0]; } return { at: h.at, w, av, j: true }; // av : dernier prix d'avant ; j : semaines datées, on peut les toucher
   }
   function absorbPrice(cardId, json) {
     const by = json && json.by_rarity; if (!by) return;
@@ -901,6 +901,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* ---------- marché : notifications, dernières ventes, origine des cartes (0.26) ----------
      Tout est capté au passage dans les réponses que le site charge déjà : aucune requête en plus. */
   let MKT = load("mkt", {}), SALES = load("sales", {}), PACKO = load("packo", {});
+  for (const x of Object.values(SALES)) for (const k in x) if (Array.isArray(x[k]) && !x[k].length) delete x[k]; // listes vides d'avant la 0.61.1 : fausses, à relire
   function absorbNotifs(j) {
     const list = Array.isArray(j) ? j : (j && (j.notifications || j.items || j.data || j.results)) || [];
     if (!Array.isArray(list) || !list.length) return;
@@ -933,7 +934,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     let list = ventesListe(j && j[rar] || j); if (!list) return false; if (rar && list.some(x => x.rarity === rar)) list = list.filter(x => x.rarity === rar);
     const rec = SALES[cardId] || {}, r = rar || (list[0] && list[0].rarity) || "?";
     rec[r] = list.map(x => ({ p: venteNb(x) || 0, at: venteAt(x) })).sort((a, b) => b.at - a.at).slice(0, 5);
-    rec._at = Date.now(); SALES[cardId] = rec;
+    rec._at = Date.now(); rec._t = Object.assign({}, rec._t, { [r]: rec._at }); SALES[cardId] = rec;
     const ks = Object.keys(SALES); if (ks.length > 800) { ks.sort((a, b) => SALES[a]._at - SALES[b]._at); for (const k of ks.slice(0, ks.length - 800)) delete SALES[k]; }
     store("sales", SALES); return true;
   }
@@ -949,6 +950,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (!best) return null;
     return /auction_won/.test(best.x.t) ? { k: "auc", l: "Enchère" + (best.x.price != null ? " · " + nf(best.x.price) + " W" : ""), p: best.x.price } : { k: "trade", l: "Échange" };
   }
+  const salesAt = (cid, r) => { const x = SALES[cid]; return x && ((x._t || {})[r] || x._at) || 0; }; // heure de lecture
+  const apresLu = () => { if (UI.open) render(); else if (PKP && PKP.fi) ficheBarre(); }; // lu par le site pendant qu'une fiche est ouverte : notre bloc suit (0.62)
   const salesOf = (cid, r) => (SALES[cid] && SALES[cid][r]) || null;
   const salesHTML = S => S && S.length ? S.map(x => `<i>${nf(x.p)} W<small>${x.at ? dshort(x.at) : ""}</small></i>`).join("") : "";
 
@@ -963,7 +966,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       if (/\/api\/profile\/[^/?]+/.test(url)) p.then(r => r.clone().json()).then(j => { const t = j && j.isOwn && j.identity && j.identity.title; if (t && ACC) { ACC.title = { t: t.title, ic: t.icon || "" }; store("acct", ACC); } }).catch(() => {}); // titre affiché sur le profil (capté quand le site ouvre ta page profil)
       if (/\/api\/marketplace\/mine(\?|$)/.test(url)) p.then(r => r.clone().json()).then(j => { if (j && j.maxConcurrentAuctions != null) { ACC = ACC || {}; ACC.auc = { n: j.sellingCount || 0, max: j.maxConcurrentAuctions, at: Date.now() }; store("acct", ACC); if (!ACC.auc.n) { let u = false; for (const [, x] of sales()) if (Date.now() - x.at > 6e4 && saleEnd(x) > Date.now()) { x.fin = Date.now() - SALEPAD - 1; u = true; } if (u) saveAside(); } saleCap(); } }).catch(() => {}); // aucune enchère en cours : les ventes notées sont terminées
       if (/\/api\/notifications(\?|$)/.test(url)) p.then(r => r.clone().json()).then(absorbNotifs).catch(() => {});
-      { const ms = url.match(/\/api\/marketplace\/cards\/([0-9a-f-]{36})\/sales(?:\?.*rarity=([A-Z]+))?/); if (ms) p.then(r => r.clone().json()).then(j => { absorbSales(ms[1], ms[2], j); if (UI.open) render(); }).catch(() => {}); }
+      { const ms = url.match(/\/api\/marketplace\/cards\/([0-9a-f-]{36})\/sales(?:\?.*rarity=([A-Z]+))?/); if (ms) p.then(r => r.clone().json()).then(j => { absorbSales(ms[1], ms[2], j); apresLu(); }).catch(() => {}); }
       if (/\/api\/marketplace(\?|$)/.test(url) && String((init && init.method) || (input && input.method) || "GET").toUpperCase() === "POST") { // mise aux enchères faite sur le site : exemplaire verrouillé tout de suite
         let cid = null, dur = 0, px = 0; try { const b = JSON.parse(init && init.body || "{}"); cid = b.card_id; dur = +b.duration_minutes || 0; px = +b.base_amount || 0; } catch (e) {}
         p.then(r => { if (r.ok && cid) { const ok = saleStart(cid, dur ? Date.now() + dur * 6e4 : null, px, dur); if (ACC && ACC.auc) { ACC.auc.n++; store("acct", ACC); } if (ok) toast("🔒 " + mB("En vente") + (dur ? "\n" + saleTime(ASIDE[cid]) : "")); if (UI.open) render(); } }).catch(() => {});
@@ -981,7 +984,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
         p.then(r => r.clone().json()).then(j => { absorbCollection(j, false); absorbWish(url, j); wvPend(j); if (UI.open) render(); }).catch(() => {});
       }
       const m = url.match(/\/api\/marketplace\/cards\/([0-9a-f-]{36})\/price-history/);
-      if (m) p.then(r => r.clone().json()).then(j => { absorbPrice(m[1], j); if (UI.open) render(); }).catch(() => {});
+      if (m) p.then(r => r.clone().json()).then(j => { absorbPrice(m[1], j); apresLu(); }).catch(() => {});
     } catch (e) {}
     return p;
   };
@@ -1643,7 +1646,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.61.1";
+  const APPV = "0.62.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -1919,26 +1922,32 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* ---------- commerce déplié (0.55) : prix, graphique des 3 derniers mois, 5 dernières ventes, puis les infos en tuiles ----------
      Une demande au plus par toucher : déplier lit les dernières ventes de CETTE carte (…/sales, accord de Gabriel, 28/12) ; en passant à une autre carte, bloc resté ouvert, rien ne part sans toucher « Voir ». */
   function ventesLire(cid, r, force) {
-    if (!cid || busy) return; const S = SALES[cid]; if (!force && S && S[r] && S[r].length && Date.now() - S._at < 6e5) return;
+    if (!cid || busy) return; const S = SALES[cid]; if (!force && S && S[r] && S[r].length && Date.now() - salesAt(cid, r) < 6e5) return;
     if (Date.now() < pricePauseUntil) { if (force) toast(`⏸ WikiMasters demande de ralentir : réessaie dans ${Math.ceil((pricePauseUntil - Date.now()) / 1000)} s.`); return; }
     const w = 1500 - (Date.now() - lastPriceAt); lastPriceAt = Date.now() + Math.max(0, w); VLIT = cid + "|" + r;
     setTimeout(() => nativeFetch(`/api/marketplace/cards/${cid}/sales?rarity=${r}`, { credentials: "same-origin" }).then(async x => { if (x.status === 429) { const a = +(x.headers.get("retry-after") || 0); pricePauseUntil = Date.now() + (a > 0 && a < 3600 ? a : 60) * 1000; } if (!x.ok) throw new Error("Dernières ventes indisponibles (code " + x.status + ")"); const j = await x.json(); if (!absorbSales(cid, r, j)) throw new Error("Dernières ventes : réponse de WikiMasters non reconnue (" + (j && typeof j === "object" ? Object.keys(Array.isArray(j) ? j[0] || {} : j).slice(0, 6).join(", ") : typeof j) + ")"); }).catch(e => toast("✕ " + e.message, 6000)).finally(() => { VLIT = null; render(); if (PKP && PKP.fi) ficheBarre(); }), Math.max(0, w));
   }
   let VLIT = null; // lecture en cours
   const quand = t => { if (!t) return "—"; const d = new Date(t), h = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), j = x => new Date(x).toDateString(); return (j(t) === j(Date.now()) ? "aujourd'hui" : j(t) === j(Date.now() - 864e5) ? "hier" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })) + ", " + h; };
-  function grafSVG(w) {
+  let GSEM = null; // semaine touchée sur le graphique (0.62) : { k : carte|rareté, t : début de semaine }
+  const jcourt = t => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  function grafSVG(w, o) {
+    o = o || {};
     const n = w.length, X0 = 34, X1 = 336, Y0 = 100, Y1 = 10, st = (X1 - X0) / n, x = i => X0 + st * (i + .5), top = Math.max(1, ...w.map(a => Math.max(a[0] || 0, a[3] || 0))), p = 10 ** Math.floor(Math.log10(top)), hi = [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map(k => k * p).find(v => v >= top) || top, y = v => Y0 - v / hi * (Y0 - Y1), vm = Math.max(1, ...w.map(a => a[1] || 0)), f = v => v.toFixed(1);
-    const vol = w.map((a, i) => a[1] ? `<rect x="${f(x(i) - st * .36)}" y="${f(Y0 - a[1] / vm * 32)}" width="${f(st * .72)}" height="${f(a[1] / vm * 32)}" rx="2"/>` : "").join(""), mm = w.map((a, i) => a[2] != null && a[3] != null && a[3] > a[2] ? `<path d="M${f(x(i))} ${f(y(a[2]))}V${f(y(a[3]))}"/>` : "").join("");
-    const P = w.map((a, i) => a[0] == null ? null : [x(i), y(a[0])]); let d = "", up = false; for (const q of P) { if (!q) continue; d += (up ? "L" : "M") + f(q[0]) + " " + f(q[1]); up = true; }
-    const dt = t => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), J = w.some(a => a[4]) ? [...new Set([0, Math.floor((n - 1) / 2), n - 1])] : [];
-    return `<svg class="graf" viewBox="0 0 340 120" role="img" aria-label="Prix moyen par semaine, de ${nf(Math.min(...w.map(a => a[0]).filter(a => a != null)))} à ${nf(Math.max(...w.map(a => a[0] || 0)))} W"><g class="gl">${[0, .5, 1].map(k => `<path d="M${X0} ${f(y(hi * k))}H${X1}"/>`).join("")}</g><g class="gt">${[0, .5, 1].map(k => `<text x="${X0 - 6}" y="${f(y(hi * k) + 3.5)}" text-anchor="end">${nf(Math.round(hi * k))}</text>`).join("")}${J.map((i, k) => w[i][4] ? `<text x="${f(x(i))}" y="116" text-anchor="${k ? k === J.length - 1 ? "end" : "middle" : "start"}">${dt(w[i][4])}</text>` : "").join("")}</g><g class="gv">${vol}</g><g class="gm">${mm}</g><path class="ga" d="${d}"/><g class="gp">${P.map(q => q ? `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="2.6"/>` : "").join("")}</g></svg><div class="glg"><i class="a">Moyenne</i>${mm ? '<i class="m">Min – max</i>' : ""}<i class="v">Volume</i></div>`;
+    const vol = w.map((a, i) => a[1] ? `<rect x="${f(x(i) - st * .36)}" y="${f(Y0 - a[1] / vm * 32)}" width="${f(st * .72)}" height="${f(a[1] / vm * 32)}" rx="2"/>` : "").join(""), mm = w.map((a, i) => a[2] != null && a[3] != null && a[3] > a[2] ? `<path d="M${f(x(i))} ${f(Math.min(Y0 - 3, y(a[2])))}V${f(y(a[3]))}"/>` : "").join("");
+    const P = w.map((a, i) => a[0] == null ? null : [x(i), y(a[0])]); let d = "", up = false; let dd = "", av = o.av == null ? null : [null, y(o.av)]; // semaines sans vente : dernier prix connu, en pointillés
+    P.forEach((q, i) => { const v = !q; if (v && !av) return; const c = q || [x(i), av[1], 1]; if (av && av[0] != null) { if (v || av[2]) { dd += `M${f(av[0])} ${f(av[1])}L${f(c[0])} ${f(c[1])}`; up = false; } } if (q) { d += (up ? "L" : "M") + f(q[0]) + " " + f(q[1]); up = true; } av = c; });
+    const dt = jcourt, si = o.t ? w.findIndex(a => a[4] === o.t) : -1, J = w.some(a => a[4]) ? [...new Set([0, Math.floor((n - 1) / 2), n - 1])] : [];
+    return `<svg class="graf" viewBox="0 0 340 120" role="img" aria-label="Prix moyen par semaine, de ${nf(Math.min(...w.map(a => a[0]).filter(a => a != null)))} à ${nf(Math.max(...w.map(a => a[0] || 0)))} W"><g class="gl">${[0, .5, 1].map(k => `<path d="M${X0} ${f(y(hi * k))}H${X1}"/>`).join("")}</g><g class="gt">${[0, .5, 1].map(k => `<text x="${X0 - 6}" y="${f(y(hi * k) + 3.5)}" text-anchor="end">${nf(Math.round(hi * k))}</text>`).join("")}${J.map((i, k) => w[i][4] ? `<text x="${f(x(i))}" y="116" text-anchor="${k ? k === J.length - 1 ? "end" : "middle" : "start"}">${dt(w[i][4])}</text>` : "").join("")}</g>${si >= 0 ? `<path class="gs" d="M${f(x(si))} ${Y1}V${Y0}"/>` : ""}<g class="gv">${vol}</g><g class="gm">${mm}</g>${dd ? `<path class="ga gd" d="${dd}"/>` : ""}<path class="ga" d="${d}"/><g class="gp">${P.map((q, i) => q ? `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="${i === si ? 4.6 : 2.6}"/>` : "").join("")}</g>${o.j ? `<g class="gz">${w.map((a, i) => `<rect x="${f(X0 + st * i)}" y="0" width="${f(st)}" height="120" role="button" data-a="gsem" data-t="${a[4]}" aria-pressed="${i === si}" aria-label="Semaine du ${dt(a[4])}"/>`).join("")}</g>` : ""}</svg><div class="glg"><i class="a">Moyenne</i>${mm ? '<i class="m">Min – max</i>' : ""}<i class="v">Volume</i>${dd ? '<i class="d">Sans vente</i>' : ""}</div>`;
   }
   function comHTML(e, M, f) {
     const c = e.card, r = rarOf(e), h = histLu(c.id, r), P = (PRICES[c.id] || {})[r], S = salesOf(c.id, r), nv = h ? h.w.reduce((a, x) => a + (x[1] || 0), 0) : 0;
-    const g = h && !h.w.some(a => a[0] != null) ? `<p class="sm">Aucune vente depuis 3 mois.</p>` : h ? grafSVG(h.w) : M.H ? grafSVG(M.H.slice(-13).map(a => [a, 0, null, null, 0])).replace(/<i class="v">.*?<\/i>/, "") + `<p class="sm">Touche ₩ pour les ventes et les dates.</p>` : `<p class="sm">${P ? "Touche ₩ pour voir l'évolution du prix." : ""}</p>`;
+    const gs = h && h.j && GSEM && GSEM.k === c.id + "|" + r && h.w.find(a => a[4] === GSEM.t) || null, pl = n => `${nf(n)} vente${n > 1 ? "s" : ""}`;
+    const g = h && !h.w.some(a => a[0] != null) ? `<p class="sm">Aucune vente depuis 3 mois.</p>` : h ? grafSVG(h.w, { av: h.av, j: h.j, t: gs && gs[4] }) : M.H ? grafSVG(M.H.slice(-13).map(a => [a, 0, null, null, 0])).replace(/<i class="v">.*?<\/i>/, "") + `<p class="sm">Touche ₩ pour les ventes et les dates.</p>` : `<p class="sm">${P ? "Touche ₩ pour voir l'évolution du prix." : ""}</p>`;
+    const vieux = Date.now() - salesAt(c.id, r) > 6e5; // plus de 10 min : on le dit, et on peut relire
     const v = S && S.length ? S.map(x => `<li><span>${quand(x.at)}</span><b>${nf(x.p)} W</b></li>`).join("") : "", t = f.mkt.filter(b => !["avg", "pdate", "sales"].includes(b)).map(b => M.b[b].no ? "" : M.b[b].t.map(([l, x, cl, more, bc]) => `<div${cl ? ` class="${cl}"` : ""}><span>${{ min: "Plus bas", max: "Plus haut" }[b] || l}</span>${x == null ? "" : `<b${bc ? ` class="${bc}"` : ""}>${x}</b>`}${more || ""}</div>`).join("")).join("");
-    return `<section class="fcom"><button class="fct" data-a="info" aria-expanded="true" aria-label="Replier le commerce"><span><small>Prix moyen</small>${M.b.avg.s[1]}</span><span class="r"><small>${nv ? `${nf(nv)} vente${nv > 1 ? "s" : ""}, 3 mois` : ""}</small><small>${M.b.pdate.s[1]} ▴</small></span></button>${g}
-      <div class="fcv"><small>Dernières ventes</small>${v ? `<ul>${v}</ul>` : VLIT === c.id + "|" + r ? `<p class="sm">Lecture…</p>` : (S ? `<p class="sm">${h && h.w.slice(-2).some(x => x[1]) ? "WikiMasters n'a renvoyé aucune vente." : "Aucune vente récente."}</p>` : "") + `<button class="chip" data-a="ventes" data-id="${c.id}" data-r="${r}">Voir les 5 dernières</button>`}</div>${t ? `<div class="fmore">${t}</div>` : ""}</section>`;
+    return `<section class="fcom"><button class="fct" data-a="info" aria-expanded="true" aria-label="Replier le commerce">${gs ? `<span><small>Semaine du ${jcourt(gs[4])}</small><b>${gs[0] == null ? "—" : nf(gs[0]) + " W"}</b></span><span class="r"><small>${gs[1] ? pl(gs[1]) : "Aucune vente"}</small><small>${gs[2] == null || gs[3] == null ? "" : gs[2] === gs[3] ? nf(gs[2]) + " W" : `de ${nf(gs[2])} à ${nf(gs[3])} W`} ▴</small></span>` : `<span><small>Prix moyen</small>${M.b.avg.s[1]}</span><span class="r"><small>${nv ? pl(nv) + ", 3 mois" : ""}</small><small>${M.b.pdate.s[1]} ▴</small></span>`}</button>${g}
+      <div class="fcv"><small>Dernières ventes${v && vieux ? `, lues ${VLIT === c.id + "|" + r ? "…" : quand(salesAt(c.id, r))}` : ""}</small>${v ? `<ul>${v}</ul>${vieux ? `<button class="chip" data-a="ventes" data-id="${c.id}" data-r="${r}">Actualiser</button>` : ""}` : VLIT === c.id + "|" + r ? `<p class="sm">Lecture…</p>` : (S ? `<p class="sm">${h && h.w.slice(-2).some(x => x[1]) ? "WikiMasters n'a renvoyé aucune vente." : "Aucune vente récente."}</p>` : "") + `<button class="chip" data-a="ventes" data-id="${c.id}" data-r="${r}">Voir les 5 dernières</button>`}</div>${t ? `<div class="fmore">${t}</div>` : ""}</section>`;
   }
   /* ---------- panneau Design des cartes / mode développeur ---------- */
   /* chemins des réglages : Z.x taille affichée, T.x typo, F.x fond, R.x cadre (dans l'apparence de dRar, en brouillon) ; sinon réglage commun, enregistré tout de suite */
@@ -3702,7 +3711,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       case "qclear": if (!confirm("Vider la file de prix ?")) return; QUEUE = []; saveQ(); siteScan(true); break;
       case "qadd": { const n0 = QUEUE.length; for (const id of SEL) if (!QUEUE.includes(id)) QUEUE.push(id); saveQ(); toast(`₩ ${nCart(QUEUE.length - n0)} ajoutée(s) à la file de prix`); actSheet = null; SEL = null; break; }
       case "csfin": { const e = DB[ficheId], id = e.card.id, o = CS[id] || {}, v = el.dataset.v, au = finAuto(e); if (v === au) delete o.fin; else o.fin = v || "-"; if (Object.keys(o).length) CS[id] = o; else delete CS[id]; saveCS(); break; } // « Par défaut » sur une carte à finition d'office = la refuser
-      case "info": { UI.info = !UI.info; saveUI(); const e = UI.info && carteVue(); if (e) ventesLire(e.card.id, rarOf(e)); break; }
+      case "info": { GSEM = null; UI.info = !UI.info; saveUI(); const e = UI.info && carteVue(); if (e) ventesLire(e.card.id, rarOf(e)); break; }
+      case "gsem": { const e = carteVue(), k = e && e.card.id + "|" + rarOf(e), t = +el.dataset.t; GSEM = GSEM && GSEM.k === k && GSEM.t === t ? null : { k, t }; break; } // retoucher la même semaine = revenir au prix moyen
       case "ventes": ventesLire(el.dataset.id, el.dataset.r, true); return;
       case "recycle1": {
         const e = DB[ficheId]; if (!e || e.starred || busy) return;
@@ -5556,11 +5566,15 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx .graf .gm{stroke:color-mix(in srgb,var(--w-or) 45%,var(--w-panneau));stroke-width:6;stroke-linecap:round}
   #wcx .graf .ga{fill:none;stroke:var(--w-or);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
   #wcx .graf .gp{fill:var(--w-or);stroke:var(--w-panneau);stroke-width:1.5}
+  #wcx .graf .gd{stroke-dasharray:4 4;stroke-linecap:butt;opacity:.6}
+  #wcx .graf .gs{stroke:var(--w-doux);stroke-width:1}
+  #wcx .graf .gz{fill:transparent;pointer-events:all;cursor:pointer}
   #wcx .glg{display:flex;flex-wrap:wrap;gap:4px 14px;padding:4px 0 2px}
   #wcx .glg i{display:flex;align-items:center;gap:5px;font:500 var(--w-t) Inter,sans-serif;color:var(--w-doux)}
   #wcx .glg i::before{content:"";width:12px;height:4px;border-radius:2px;background:var(--w-or)}
   #wcx .glg .m::before{background:color-mix(in srgb,var(--w-or) 45%,var(--w-panneau))}
   #wcx .glg .v::before{height:9px;background:var(--w-trait)}
+  #wcx .glg .d::before{width:16px;height:2px;border-radius:0;background:repeating-linear-gradient(90deg,var(--w-or) 0 4px,transparent 4px 6px);opacity:.6}
   #wcx .fcv{padding-top:10px}
   #wcx .fcv .chip{margin-top:6px}
   #wcx .fcv ul{list-style:none;margin:2px 0 0;padding:0}
