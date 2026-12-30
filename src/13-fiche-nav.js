@@ -32,14 +32,14 @@
     if (WCSF) return navFiche(); if (ENCH) return navEnch(); navOff();
   }
   function navEnch() {
-    const b = document.querySelector('[data-wcs-ep="back"]'); if (!b || FED) return navOff(); if (document.querySelector(".sheet-overlay")) return navOff();
+    const b = document.querySelector('[data-wcs-ep="back"]'); if (!b || FED) return navOff(); if ([...document.querySelectorAll(".sheet-overlay")].some(ghVu)) return navOff();
     let L = []; try { L = JSON.parse(sessionStorage.getItem("wcx:ventes") || "[]"); } catch (_) {} const i = L.findIndex(x => x.replace(/[?#].*$|\/$/g, "").endsWith("/" + ENCH.id)), ok = x => typeof x === "string" && /^\/marketplace\/[^/]+$/.test(x) ? x : null;
     const nav = [...document.querySelectorAll("nav")].map(x => x.getBoundingClientRect()).find(r => r.height && r.top > innerHeight * .6), V = navBarre("e", i + 1, i < 0 ? 0 : L.length, i > 0 ? ok(L[i - 1]) : null, i >= 0 ? ok(L[i + 1]) : null);
     topVar(V, "--nvb", Math.round(innerHeight - (nav ? nav.top : innerHeight) + 6) + "px"); topAttr(b, "data-wcs-nb", ""); const q = V.querySelector(".nvr").getBoundingClientRect(), t = navFixe(b, q) && document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
     if (!t || !b.contains(t)) navOff(); // le vrai bouton n'est pas sous le doigt : il reste à sa place, en haut
   }
   function navFiche() {
-    const p = WCSF, x = p.querySelector(':scope>[data-wcs-f="x"]'), O = [...document.querySelectorAll(".sheet-overlay")].pop(), ov = p.closest(".sheet-overlay"); if (!x || FED || !ov || O !== ov) return navOff();
+    const p = WCSF, x = p.querySelector(':scope>[data-wcs-f="x"]'), O = [...document.querySelectorAll(".sheet-overlay")].filter(ghVu).pop(), ov = p.closest(".sheet-overlay"); if (!x || FED || !ov || O !== ov) return navOff();
     if ([p, ov].some(e => e.getAnimations({ subtree: false }).some(a => a.playState === "running"))) { setTimeout(navScan, 90); return; }
     const de = document.documentElement, sur = WCS && (WCS.k === "collection" || WCS.k === "globale") && !de.hasAttribute("data-wcs-sm") && p.hasAttribute("data-wcs-fc"); let L = [], i = -1;
     if (sur) {

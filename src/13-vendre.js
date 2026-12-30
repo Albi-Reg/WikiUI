@@ -4,7 +4,7 @@
      VEND = { P : panneau, R : éléments reconnus, id : exemplaire, dep : commerce déplié } */
   let VEND = null;
   function vendLit() {
-    const inp = [...document.querySelectorAll('input[aria-label="Mise de départ"]')].find(x => !root.contains(x)), P = inp && inp.closest(".sheet-panel"); if (!P) return null;
+    const inp = [...document.querySelectorAll('input[aria-label="Mise de départ"]')].find(x => !root.contains(x) && ghVu(x)), P = inp && inp.closest(".sheet-panel"); if (!P) return null;
     const K = [...P.children].filter(x => !x.classList.contains("wcx-in")), B = (x, re) => [...x.querySelectorAll("button")].filter(b => re.test(b.textContent.trim()));
     const R = { inp, x: K.find(k => k.matches('button[aria-label="Fermer"]')), h: K.find(k => k.querySelector("h2") && /^Mettre aux ench/i.test(k.querySelector("h2").textContent.trim())), c: K.find(k => k.querySelector('[class*="glow-"]')), f: K.find(k => k.contains(inp)), a: K.find(k => B(k, /^Lancer l.ench/i).length === 1), g: K.find(k => !k.textContent.trim() && !k.querySelector("button,input") && k.tagName === "DIV") };
     if (!R.x || !R.h || !R.c || !R.f || !R.a || R.f.children.length !== 2 || R.a.children.length !== 2) return null;
@@ -37,14 +37,42 @@
     if (H.parentNode !== P) { P.appendChild(H); fabX(); }
   }
   /* Enchère acceptée par WikiMasters : retour direct à la Collection, sans le panneau « Enchère lancée » (Gabriel, 29/12). Le site ignore les gestes simulés : la page est donc RECHARGÉE, puis remise à la même hauteur.
-     Sans dépendre de VEND (0.66.1) : réseau lent, le site redessine sa fenêtre pendant l'envoi et elle n'est plus reconnue. Seulement sur /collection et en page 1 : pendant l'ouverture d'un paquet, recharger ferait perdre les cartes suivantes, le panneau du site y reste. */
+     Sans dépendre de VEND (0.66.1) : réseau lent, le site redessine sa fenêtre pendant l'envoi et elle n'est plus reconnue. Rechargement seulement sur /collection et en page 1 ; partout ailleurs (paquet, page 2 ou plus, Marché), ghPose. */
   const VRET = "wcx:vendu", vendDefil = () => { const g = document.querySelector("main [data-wcs-card]"); return g && (topScroll(g.parentNode) || document.scrollingElement); };
   const vendPage = () => { const m = ((document.querySelector("main") || document.body).textContent.match(/Page\s+(\d+)\s*\/\s*\d+/) || [])[1]; return +m || 1; };
   function vendRetour(id) {
-    if (UI.off || UI.open || innerWidth >= 500 || !/^\/collection(\/|$)/.test(location.pathname)) return; const x = ASIDE[id], S = vendDefil(); if (!x || vendPage() !== 1) return; // page 2 ou plus : le site rouvrirait la 1re, son bouton Fermer rend la bonne
+    if (UI.off || UI.open || innerWidth >= 500) return; const x = ASIDE[id], S = vendDefil(); if (!x) return;
+    if (!/^\/collection(\/|$)/.test(location.pathname) || vendPage() !== 1) return ghPose(x); // page 2 ou plus : le site rouvrirait la 1re
     try { sessionStorage.setItem(VRET, JSON.stringify({ at: Date.now(), y: S ? S.scrollTop : 0, t: x.e.card.wikipedia_title, px: x.px || 0, fin: x.dur ? saleTime(x) : "" })); } catch (_) { return; }
     document.documentElement.setAttribute("data-wcs-vl", ""); const go = () => location.reload(); Promise.race([SAVEP ? idbSet("cards", DB) : Promise.resolve(), new Promise(r => setTimeout(r, 900))]).then(go, go);
   }
+  /* Fenêtres masquées après une enchère (0.67, Gabriel, 30/12 : retrouver tout de suite le paquet, la page de la Collection ou le Marché). Recharger ferait perdre le paquet en cours, et le vrai « Fermer » ne peut pas être touché à sa place :
+     les fenêtres du site (fiche et « Enchère lancée ») restent ouvertes pour lui, mais invisibles et sans prise au doigt (data-wcs-gh). Elles partent quand le site change de page ou de carte. Au moindre doute, elles réapparaissent : on retombe sur l'écran normal du site.
+     GH = { O : fenêtres masquées, t : titre vendu, at, vu : « Enchère lancée » affichée } */
+  let GH = null; const ghVu = x => !x.closest("[data-wcs-gh]"), ghLance = o => /^Enchère lancée/i.test(((o.querySelector("h2") || {}).textContent || "").trim()), ghFiche = o => !!o.querySelector('[role="tablist"][aria-label="Vue de la carte"]');
+  const ghTitre = o => { const h = [...o.querySelectorAll("h2,h3")].find(x => !x.closest(".wcx-in")); return h ? h.textContent.trim() : ""; };
+  const ghMontre = o => { if (!o || !GH) return; o.removeAttribute("data-wcs-gh"); GH.O = GH.O.filter(x => x !== o); if (!GH.O.length) ghFin(); };
+  function ghFin() { if (!GH) return; for (const o of document.querySelectorAll("[data-wcs-gh]")) o.removeAttribute("data-wcs-gh"); document.documentElement.removeAttribute("data-wcs-gl"); GH = null; }
+  function ghPose(x) {
+    const O = [...document.querySelectorAll(".sheet-overlay")].filter(o => !root.contains(o)), m = document.querySelector("main"); if (!O.length || !m || m.closest("[inert]") || O.some(o => o.contains(m))) return; ghFin();
+    GH = { O, t: x.e.card.wikipedia_title, at: Date.now(), vu: false }; for (const o of O) o.setAttribute("data-wcs-gh", "");
+    if ([document.body, document.documentElement].some(b => b.style.overflow === "hidden" || b.style.overflowY === "hidden")) document.documentElement.setAttribute("data-wcs-gl", ""); // défilement de la page bloqué par la fenêtre
+    if (getComputedStyle(m).pointerEvents === "none") return ghFin(); // page tenue inactive par le site : fenêtres laissées
+    vendOff(); toast("🔒 " + mB("En vente") + "\n" + mB(GH.t) + (x.px ? " · " + mW(x.px) : "") + (x.dur ? "\n" + saleTime(x) : "")); siteScan(true); for (const t of [60, 200, 500]) setTimeout(() => { if (GH) siteScan(false); }, t);
+  }
+  function ghSuit() { // à chaque passage
+    if (!GH) return; if (UI.off) return ghFin(); const age = Date.now() - GH.at; GH.O = GH.O.filter(o => o.isConnected);
+    for (const o of document.querySelectorAll(".sheet-overlay")) if (!GH.vu && age < 6e3 && ghLance(o) && !GH.O.includes(o)) { o.setAttribute("data-wcs-gh", ""); GH.O.push(o); }
+    if (GH.O.some(ghLance)) GH.vu = true; if (!GH.O.length) return age > 1500 || GH.vu ? ghFin() : undefined;
+    if (!GH.vu && age > 5e3) return ghFin(); // l'écran attendu n'est jamais venu
+    if (GH.vu) for (const o of [...GH.O]) if (GH && !ghLance(o) && !(ghFiche(o) && ghTitre(o) === GH.t)) ghMontre(o); // le site s'en sert pour autre chose
+  }
+  /* carte touchée dans la page : sa fiche doit s'ouvrir. Le site réutilise la fenêtre masquée, on la rend ; si ce n'est pas la bonne carte, tout est rendu. Même chose quand on remet en vente depuis cette fiche. */
+  document.addEventListener("click", ev => {
+    if (!GH || !ev.target.closest) return; const c = ev.target.closest("[data-wcs-card]"), b = ev.target.closest("button");
+    if (c && ghVu(c) && !c.closest(".sheet-overlay") && !(b && c.contains(b))) { const h = [...c.querySelectorAll("h3")].find(x => !x.closest(".wcx-in")), t = h ? h.textContent.trim() : ""; setTimeout(() => { if (!GH) return; const F = GH.O.find(ghFiche); if (!F) return; if (ghTitre(F) === t) { ghMontre(F); siteScan(true); } else { ghFin(); siteScan(true); } }, 350); }
+    else if (b && b.closest(".sheet-overlay") && /ench/i.test(b.textContent)) setTimeout(() => { if (GH) { ghFin(); siteScan(true); } }, 350);
+  }, true);
   (() => {
     let v = null; try { v = JSON.parse(sessionStorage.getItem(VRET) || "null"); sessionStorage.removeItem(VRET); } catch (_) {} if (!v || Date.now() - v.at > 30e3) return;
     let stop = false; const fin = () => { stop = true; }; for (const n of ["touchstart", "wheel", "keydown"]) document.addEventListener(n, fin, { once: true, passive: true, capture: true });

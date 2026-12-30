@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.66.1
+// @version      0.67.0
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -1666,7 +1666,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.66.1";
+  const APPV = "0.67.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -2996,14 +2996,14 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (WCSF) return navFiche(); if (ENCH) return navEnch(); navOff();
   }
   function navEnch() {
-    const b = document.querySelector('[data-wcs-ep="back"]'); if (!b || FED) return navOff(); if (document.querySelector(".sheet-overlay")) return navOff();
+    const b = document.querySelector('[data-wcs-ep="back"]'); if (!b || FED) return navOff(); if ([...document.querySelectorAll(".sheet-overlay")].some(ghVu)) return navOff();
     let L = []; try { L = JSON.parse(sessionStorage.getItem("wcx:ventes") || "[]"); } catch (_) {} const i = L.findIndex(x => x.replace(/[?#].*$|\/$/g, "").endsWith("/" + ENCH.id)), ok = x => typeof x === "string" && /^\/marketplace\/[^/]+$/.test(x) ? x : null;
     const nav = [...document.querySelectorAll("nav")].map(x => x.getBoundingClientRect()).find(r => r.height && r.top > innerHeight * .6), V = navBarre("e", i + 1, i < 0 ? 0 : L.length, i > 0 ? ok(L[i - 1]) : null, i >= 0 ? ok(L[i + 1]) : null);
     topVar(V, "--nvb", Math.round(innerHeight - (nav ? nav.top : innerHeight) + 6) + "px"); topAttr(b, "data-wcs-nb", ""); const q = V.querySelector(".nvr").getBoundingClientRect(), t = navFixe(b, q) && document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
     if (!t || !b.contains(t)) navOff(); // le vrai bouton n'est pas sous le doigt : il reste à sa place, en haut
   }
   function navFiche() {
-    const p = WCSF, x = p.querySelector(':scope>[data-wcs-f="x"]'), O = [...document.querySelectorAll(".sheet-overlay")].pop(), ov = p.closest(".sheet-overlay"); if (!x || FED || !ov || O !== ov) return navOff();
+    const p = WCSF, x = p.querySelector(':scope>[data-wcs-f="x"]'), O = [...document.querySelectorAll(".sheet-overlay")].filter(ghVu).pop(), ov = p.closest(".sheet-overlay"); if (!x || FED || !ov || O !== ov) return navOff();
     if ([p, ov].some(e => e.getAnimations({ subtree: false }).some(a => a.playState === "running"))) { setTimeout(navScan, 90); return; }
     const de = document.documentElement, sur = WCS && (WCS.k === "collection" || WCS.k === "globale") && !de.hasAttribute("data-wcs-sm") && p.hasAttribute("data-wcs-fc"); let L = [], i = -1;
     if (sur) {
@@ -3320,7 +3320,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* fiche d'une carte (0.46) : fenêtre du site avec les onglets Détails / Marché / Cadre, posée par-dessus n'importe quelle page. Couche à part : la page dessous garde son habillage.
      data-wcs-fi sur <html>, data-wcs-f sur les éléments. Cadres du site masqués (Gabriel, 26/12) : onglet Cadre retiré, notre carte partout ; ✕ les rend. */
   let WCSF = null;
-  const fichePanel = () => { if (UI.off) return null; const t = document.querySelector('.sheet-panel [role="tablist"][aria-label="Vue de la carte"]'); return t && t.closest(".sheet-panel"); };
+  const fichePanel = () => { if (UI.off) return null; const t = [...document.querySelectorAll('.sheet-panel [role="tablist"][aria-label="Vue de la carte"]')].find(ghVu); return t ? t.closest(".sheet-panel") : null; };
   /* Fiche d'une de MES cartes (0.47) : nos barres (ficheBars, même agencement que la fiche de WikiUI) dans FBAR, ajoutée à la fin de la fiche du site et rangée sous la carte par le CSS (order).
      Marché, Mettre aux enchères, Défausser et ★ (si on l'ajoute) : le VRAI bouton du site est posé, invisible, sur le dessin du nôtre ; c'est toujours lui que le doigt touche. Retirés de la barre, ils restent à leur place dans la page, à notre style. Sur ₩, un toucher court est gardé pour nous (prix), un appui long passe au site (onglet Marché). */
   let FBAR = null, FGAIN = "", FSTAR = null; // FGAIN : ce que rapporte la défausse, lu sur le bouton du site
@@ -3412,7 +3412,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     PMK = k + (lefty() ? "g" : "") + LARG; const m = PM.get(PMK), de = document.documentElement, t = z.querySelector("h1"); if (!m || !t) return; for (const [a, v] of m.a) topAttr(de, a, v); for (const [n, v] of m.v) topVar(de, n, v);
     const i = z.querySelector('input[placeholder^="Rechercher"]'); let P = i; while (P && P !== z && !P.contains(t)) P = P.parentElement; if (!P || P === z) return; for (const [n, v] of m.c[0]) topVar(P, n, v); for (const [n, v] of m.c[1]) topVar(z, n, v);
   }
-  function siteScan(full) { LARG = innerWidth; zoneScan(full); try { ficheScan(full); } catch (e) { ficheOff(); } try { enchScan(full); } catch (e) { enchOff(); } try { navScan(); } catch (e) { navOff(); } try { profScan(full); } catch (e) { profOff(); } try { topScan(); actScan(); } catch (e) { topOff(); actOff(); } try { pmGarde(); } catch (e) {} }
+  function siteScan(full) { LARG = innerWidth; try { ghSuit(); } catch (e) { ghFin(); } zoneScan(full); try { ficheScan(full); } catch (e) { ficheOff(); } try { enchScan(full); } catch (e) { enchOff(); } try { navScan(); } catch (e) { navOff(); } try { profScan(full); } catch (e) { profOff(); } try { topScan(); actScan(); } catch (e) { topOff(); actOff(); } try { pmGarde(); } catch (e) {} }
   function zoneScan(full) {
     if (!sensLocal.vu) { sensLocal.vu = 1; sensLocal(); } // « Contenu sensible » du site, une fois par chargement
     sitePage();
@@ -3493,14 +3493,14 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const amiBtn = () => WCS && WCS.ami && AMIS[WCS.ami] ? `<button class="mt" data-a="amiopen" data-v="${esc(WCS.ami)}" aria-label="Créer un thème d'après les étiquettes de ${esc(WCS.ami)}">${IC.book}</button>` : "";
   const siteBtn = () => WCS && WCS.k !== "paquet" && !DOCK && innerWidth < 500 && WCS.z.querySelector("[data-wcs-card]") ? `<button class="mt" data-a="sitecols" aria-label="Cartes de large dans ${SITEP[WCS.k]} : ${siteCols(WCS.k)}, toucher pour ${siteCols(WCS.k) === 2 ? 4 : 2}">${IC.dens(siteCols(WCS.k))}</button>${amiBtn()}` : amiBtn();
   let WCSdirty = false; const siteDirty = () => { WCSdirty = true; WVC = null; }; // collection, prix, réglages ou design changés
-  setInterval(() => { if (!root || !dbReady || document.hidden) return; if (edOn) edSync(); siteGold(); if (UI.open && !(WBACK && sheet)) { WCSdirty = true; return; } siteWatch(); if (!WCS && !WCSP && !WCSF && !sitePath()) return; const f = WCSdirty; WCSdirty = false; siteScan(f); pkReprend(); }, 500);
+  setInterval(() => { if (!root || !dbReady || document.hidden) return; if (edOn) edSync(); siteGold(); if (UI.open && !(WBACK && sheet)) { WCSdirty = true; return; } siteWatch(); if (!WCS && !WCSP && !WCSF && !GH && !sitePath()) return; const f = WCSdirty; WCSdirty = false; siteScan(f); pkReprend(); }, 500);
   /* ---------- fenêtre « Mettre aux enchères » du site (0.63) ----------
      Structure relevée le 29/12 sur le téléphone de Gabriel. Rien n'est déplacé : rôles data-wcs-v sur les éléments du site, placés par une grille CSS ; − mise +, Annuler, Lancer et les durées restent les VRAIS boutons.
      Notre bloc (.wcx-ve, sans boîte propre) ajoute la carte, le commerce, l'info et « À lancer ». Un élément inconnu, une carte absente de WikiUI ou un ordinateur : fenêtre laissée telle quelle.
      VEND = { P : panneau, R : éléments reconnus, id : exemplaire, dep : commerce déplié } */
   let VEND = null;
   function vendLit() {
-    const inp = [...document.querySelectorAll('input[aria-label="Mise de départ"]')].find(x => !root.contains(x)), P = inp && inp.closest(".sheet-panel"); if (!P) return null;
+    const inp = [...document.querySelectorAll('input[aria-label="Mise de départ"]')].find(x => !root.contains(x) && ghVu(x)), P = inp && inp.closest(".sheet-panel"); if (!P) return null;
     const K = [...P.children].filter(x => !x.classList.contains("wcx-in")), B = (x, re) => [...x.querySelectorAll("button")].filter(b => re.test(b.textContent.trim()));
     const R = { inp, x: K.find(k => k.matches('button[aria-label="Fermer"]')), h: K.find(k => k.querySelector("h2") && /^Mettre aux ench/i.test(k.querySelector("h2").textContent.trim())), c: K.find(k => k.querySelector('[class*="glow-"]')), f: K.find(k => k.contains(inp)), a: K.find(k => B(k, /^Lancer l.ench/i).length === 1), g: K.find(k => !k.textContent.trim() && !k.querySelector("button,input") && k.tagName === "DIV") };
     if (!R.x || !R.h || !R.c || !R.f || !R.a || R.f.children.length !== 2 || R.a.children.length !== 2) return null;
@@ -3533,14 +3533,42 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (H.parentNode !== P) { P.appendChild(H); fabX(); }
   }
   /* Enchère acceptée par WikiMasters : retour direct à la Collection, sans le panneau « Enchère lancée » (Gabriel, 29/12). Le site ignore les gestes simulés : la page est donc RECHARGÉE, puis remise à la même hauteur.
-     Sans dépendre de VEND (0.66.1) : réseau lent, le site redessine sa fenêtre pendant l'envoi et elle n'est plus reconnue. Seulement sur /collection et en page 1 : pendant l'ouverture d'un paquet, recharger ferait perdre les cartes suivantes, le panneau du site y reste. */
+     Sans dépendre de VEND (0.66.1) : réseau lent, le site redessine sa fenêtre pendant l'envoi et elle n'est plus reconnue. Rechargement seulement sur /collection et en page 1 ; partout ailleurs (paquet, page 2 ou plus, Marché), ghPose. */
   const VRET = "wcx:vendu", vendDefil = () => { const g = document.querySelector("main [data-wcs-card]"); return g && (topScroll(g.parentNode) || document.scrollingElement); };
   const vendPage = () => { const m = ((document.querySelector("main") || document.body).textContent.match(/Page\s+(\d+)\s*\/\s*\d+/) || [])[1]; return +m || 1; };
   function vendRetour(id) {
-    if (UI.off || UI.open || innerWidth >= 500 || !/^\/collection(\/|$)/.test(location.pathname)) return; const x = ASIDE[id], S = vendDefil(); if (!x || vendPage() !== 1) return; // page 2 ou plus : le site rouvrirait la 1re, son bouton Fermer rend la bonne
+    if (UI.off || UI.open || innerWidth >= 500) return; const x = ASIDE[id], S = vendDefil(); if (!x) return;
+    if (!/^\/collection(\/|$)/.test(location.pathname) || vendPage() !== 1) return ghPose(x); // page 2 ou plus : le site rouvrirait la 1re
     try { sessionStorage.setItem(VRET, JSON.stringify({ at: Date.now(), y: S ? S.scrollTop : 0, t: x.e.card.wikipedia_title, px: x.px || 0, fin: x.dur ? saleTime(x) : "" })); } catch (_) { return; }
     document.documentElement.setAttribute("data-wcs-vl", ""); const go = () => location.reload(); Promise.race([SAVEP ? idbSet("cards", DB) : Promise.resolve(), new Promise(r => setTimeout(r, 900))]).then(go, go);
   }
+  /* Fenêtres masquées après une enchère (0.67, Gabriel, 30/12 : retrouver tout de suite le paquet, la page de la Collection ou le Marché). Recharger ferait perdre le paquet en cours, et le vrai « Fermer » ne peut pas être touché à sa place :
+     les fenêtres du site (fiche et « Enchère lancée ») restent ouvertes pour lui, mais invisibles et sans prise au doigt (data-wcs-gh). Elles partent quand le site change de page ou de carte. Au moindre doute, elles réapparaissent : on retombe sur l'écran normal du site.
+     GH = { O : fenêtres masquées, t : titre vendu, at, vu : « Enchère lancée » affichée } */
+  let GH = null; const ghVu = x => !x.closest("[data-wcs-gh]"), ghLance = o => /^Enchère lancée/i.test(((o.querySelector("h2") || {}).textContent || "").trim()), ghFiche = o => !!o.querySelector('[role="tablist"][aria-label="Vue de la carte"]');
+  const ghTitre = o => { const h = [...o.querySelectorAll("h2,h3")].find(x => !x.closest(".wcx-in")); return h ? h.textContent.trim() : ""; };
+  const ghMontre = o => { if (!o || !GH) return; o.removeAttribute("data-wcs-gh"); GH.O = GH.O.filter(x => x !== o); if (!GH.O.length) ghFin(); };
+  function ghFin() { if (!GH) return; for (const o of document.querySelectorAll("[data-wcs-gh]")) o.removeAttribute("data-wcs-gh"); document.documentElement.removeAttribute("data-wcs-gl"); GH = null; }
+  function ghPose(x) {
+    const O = [...document.querySelectorAll(".sheet-overlay")].filter(o => !root.contains(o)), m = document.querySelector("main"); if (!O.length || !m || m.closest("[inert]") || O.some(o => o.contains(m))) return; ghFin();
+    GH = { O, t: x.e.card.wikipedia_title, at: Date.now(), vu: false }; for (const o of O) o.setAttribute("data-wcs-gh", "");
+    if ([document.body, document.documentElement].some(b => b.style.overflow === "hidden" || b.style.overflowY === "hidden")) document.documentElement.setAttribute("data-wcs-gl", ""); // défilement de la page bloqué par la fenêtre
+    if (getComputedStyle(m).pointerEvents === "none") return ghFin(); // page tenue inactive par le site : fenêtres laissées
+    vendOff(); toast("🔒 " + mB("En vente") + "\n" + mB(GH.t) + (x.px ? " · " + mW(x.px) : "") + (x.dur ? "\n" + saleTime(x) : "")); siteScan(true); for (const t of [60, 200, 500]) setTimeout(() => { if (GH) siteScan(false); }, t);
+  }
+  function ghSuit() { // à chaque passage
+    if (!GH) return; if (UI.off) return ghFin(); const age = Date.now() - GH.at; GH.O = GH.O.filter(o => o.isConnected);
+    for (const o of document.querySelectorAll(".sheet-overlay")) if (!GH.vu && age < 6e3 && ghLance(o) && !GH.O.includes(o)) { o.setAttribute("data-wcs-gh", ""); GH.O.push(o); }
+    if (GH.O.some(ghLance)) GH.vu = true; if (!GH.O.length) return age > 1500 || GH.vu ? ghFin() : undefined;
+    if (!GH.vu && age > 5e3) return ghFin(); // l'écran attendu n'est jamais venu
+    if (GH.vu) for (const o of [...GH.O]) if (GH && !ghLance(o) && !(ghFiche(o) && ghTitre(o) === GH.t)) ghMontre(o); // le site s'en sert pour autre chose
+  }
+  /* carte touchée dans la page : sa fiche doit s'ouvrir. Le site réutilise la fenêtre masquée, on la rend ; si ce n'est pas la bonne carte, tout est rendu. Même chose quand on remet en vente depuis cette fiche. */
+  document.addEventListener("click", ev => {
+    if (!GH || !ev.target.closest) return; const c = ev.target.closest("[data-wcs-card]"), b = ev.target.closest("button");
+    if (c && ghVu(c) && !c.closest(".sheet-overlay") && !(b && c.contains(b))) { const h = [...c.querySelectorAll("h3")].find(x => !x.closest(".wcx-in")), t = h ? h.textContent.trim() : ""; setTimeout(() => { if (!GH) return; const F = GH.O.find(ghFiche); if (!F) return; if (ghTitre(F) === t) { ghMontre(F); siteScan(true); } else { ghFin(); siteScan(true); } }, 350); }
+    else if (b && b.closest(".sheet-overlay") && /ench/i.test(b.textContent)) setTimeout(() => { if (GH) { ghFin(); siteScan(true); } }, 350);
+  }, true);
   (() => {
     let v = null; try { v = JSON.parse(sessionStorage.getItem(VRET) || "null"); sessionStorage.removeItem(VRET); } catch (_) {} if (!v || Date.now() - v.at > 30e3) return;
     let stop = false; const fin = () => { stop = true; }; for (const n of ["touchstart", "wheel", "keydown"]) document.addEventListener(n, fin, { once: true, passive: true, capture: true });
@@ -5758,6 +5786,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     #wcx.wcx-nv.wcx-in,#wcx:is(.wcx-vw,.wcx-tt,.wcx-al,.wcx-xv).wcx-in,#wcx .app.solo .sheet.pflo,html[data-wcs]:not([data-wcs-sb]) [data-wcs-el=selbar],html[data-wcs-dk] [data-wcs-ls],html[data-wcs-dk][data-wcs] [data-wcs-d=dock]::after,html[data-wcs-dk][data-wcs][data-wcs-bo] [data-wcs-d=dock]::before,html[data-wcs-sb] [data-wcs-s=bar]::after,html[data-wcs-sa][data-wcs-sb] [data-wcs-s=bar]::before,html[data-wcs-tt=e] [data-wcs-el=panel]>[data-wcs-el=head]::before{background:var(--w-verre);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
   }
   /* ---------- 0.63 : fenêtre « Mettre aux enchères » du site ---------- */
+  [data-wcs-gh],[data-wcs-gh] *{visibility:hidden!important;pointer-events:none!important} /* 0.67 : fenêtres du site masquées après une enchère ; !important : le site et nos styles rendent des enfants visibles */
+  html[data-wcs-gl],html[data-wcs-gl] body{overflow:auto!important} /* style en ligne du site */
   html[data-wcs-vl] .sheet-overlay{opacity:0;pointer-events:none;transition:opacity .15s} /* enchère partie : la page se recharge */
   html[data-wcs-ve] [data-wcs-v=ov][data-wcs-v]{align-items:flex-end;padding:0}
   html[data-wcs-ve] [data-wcs-v~=panel][data-wcs-v]{--va:44px minmax(0,1fr) 44px 44px 44px 64px;box-sizing:border-box;display:grid;grid-template:18px minmax(0,1fr) auto auto auto 48px/var(--va);gap:10px 6px;width:100%;max-width:none;height:calc(100dvh - 56px);max-height:none;margin:0;padding:0 12px max(14px,env(safe-area-inset-bottom));border:1px solid var(--w-trait);border-width:1px 0 0;border-radius:24px 24px 0 0;background:var(--w-fond);overflow:hidden auto}
