@@ -1345,6 +1345,9 @@
   html[data-wcs-p=settings] [data-wcs-t=apres]{order:7}
   html[data-wcs-p=settings] [data-wcs-t=sets]>:is(section,.wcx-set){margin-top:16px;margin-bottom:0}
   html[data-wcs-p=settings] [data-wcs-t=sets]>section{border-radius:var(--w-r-bloc);border-color:var(--w-trait)}
+  html[data-wcs-p=settings] [data-wcs-t=sets]>section:not(.card-frame){border-width:0} /* titre au-dessus du cadre : pas de second trait */
+  html[data-wcs-tt][data-wcs-p=settings] [data-wcs-th]>p{display:none}
+  html[data-wcs-tt][data-wcs-p=settings] [data-wcs-tp]>.wcx-set{margin-top:14px}
   #wcx.wcx-set,#wcx.wcx-set *{pointer-events:auto}
   #wcx.wcx-set{font:14px/1.35 Inter,system-ui,-apple-system,sans-serif;color:var(--w-texte)}
   #wcx.wcx-set .design{position:static;display:block;border:1px solid var(--w-trait);border-radius:var(--w-r-bloc);background:var(--w-fond)}
@@ -1703,11 +1706,18 @@
   #wcx .fcom .fmore>div{background:var(--w-bouton)}
   /* le flou est écrit en toutes lettres : Safari ne lit pas toujours une variable dans -webkit-backdrop-filter */
   @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-    #wcx.wcx-nv.wcx-in,#wcx:is(.wcx-vw,.wcx-tt,.wcx-al,.wcx-xv).wcx-in,#wcx .app.solo .sheet.pflo,html[data-wcs]:not([data-wcs-sb]) [data-wcs-el=selbar],html[data-wcs-dk] [data-wcs-ls],html[data-wcs-dk][data-wcs] [data-wcs-d=dock]::after,html[data-wcs-dk][data-wcs][data-wcs-bo] [data-wcs-d=dock]::before,html[data-wcs-sb] [data-wcs-s=bar]::after,html[data-wcs-sa][data-wcs-sb] [data-wcs-s=bar]::before,html[data-wcs-tt=e] [data-wcs-el=panel]>[data-wcs-el=head]::before{background:var(--w-verre);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
+    html:is([data-wcs-mg=""],[data-wcs-mg=f]) nav[data-wcs-mn]::before,#wcx.wcx-nv.wcx-in,#wcx:is(.wcx-vw,.wcx-tt,.wcx-al,.wcx-xv).wcx-in,#wcx .app.solo .sheet.pflo,html[data-wcs]:not([data-wcs-sb]) [data-wcs-el=selbar],html[data-wcs-dk] [data-wcs-ls],html[data-wcs-dk][data-wcs] [data-wcs-d=dock]::after,html[data-wcs-dk][data-wcs][data-wcs-bo] [data-wcs-d=dock]::before,html[data-wcs-sb] [data-wcs-s=bar]::after,html[data-wcs-sa][data-wcs-sb] [data-wcs-s=bar]::before,html[data-wcs-tt=e] [data-wcs-el=panel]>[data-wcs-el=head]::before{background:var(--w-verre);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
   }
   /* ---------- 0.63 : fenêtre « Mettre aux enchères » du site ---------- */
   [data-wcs-gh],[data-wcs-gh] *{visibility:hidden!important;pointer-events:none!important} /* 0.67 : fenêtres du site masquées après une enchère ; !important : le site et nos styles rendent des enfants visibles */
   html[data-wcs-gl],html[data-wcs-gl] body{overflow:auto!important} /* style en ligne du site */
+  /* menu du site en verre (0.68) ; le verre est sur ::before : posé sur le menu lui-même, il enfermerait son menu « Plus » */
+  html[data-wcs-mg] nav[data-wcs-mn][data-wcs-mn]{background:none;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;z-index:var(--wcs-mz,48);isolation:isolate}
+  html[data-wcs-mg=c] nav[data-wcs-mn][data-wcs-mn]{position:relative}
+  html[data-wcs-mg=""] nav[data-wcs-mn][data-wcs-mn]{position:fixed;inset:auto 0 0;margin:0}
+  html[data-wcs-mg] nav[data-wcs-mn]::before{content:"";position:absolute;z-index:-1;inset:0;border-top:1px solid var(--w-trait);background:var(--w-verre-plein)}
+  html[data-wcs-mg=c] nav[data-wcs-mn]::before{background:var(--w-fond)}
+  html[data-wcs-mg=""] [data-wcs-ms][data-wcs-ms]{padding-bottom:calc(var(--wcs-mp,0px) + var(--wcs-mh,0px))}
   html[data-wcs-vr] :is([data-wcs-card],.wcx-gb){visibility:hidden} html[data-wcs-vr] .wcx-vw .views{opacity:.45} /* vue à recharger : ne pas montrer les mauvaises cartes */
   html[data-wcs-vl] .sheet-overlay{opacity:0;pointer-events:none;transition:opacity .15s} /* enchère partie : la page se recharge */
   html[data-wcs-ve] [data-wcs-v=ov][data-wcs-v]{align-items:flex-end;padding:0}

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.67.1
+// @version      0.68.0
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -1666,7 +1666,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.67.1";
+  const APPV = "0.68.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -2940,6 +2940,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (k === "marche" || k === "globale") { const t = Z[1].querySelector('[data-wcs-el="titre"]'); P = t && t.parentNode; T = P && k === "marche" ? [...P.children].find(x => x.getAttribute("data-wcs-el") === "tabs") : null; title = k === "marche" ? "Marché" : "Collection Globale"; }
     else if (WCSP === "trades" && (!Z || k === "detail")) { const m = document.querySelector("main"), h = m && m.querySelector('[data-wcs-t="h1"]'); T = m && m.querySelector('[data-wcs-t="tabs"]'); P = T && T.parentNode; if (!h || !P || !P.contains(h) || h.parentNode === P) P = null; title = "Échanges"; if (P) for (let e = h.parentNode; e !== P; e = e.parentNode) topAttr(e, "data-wcs-th", ""); }
     else if (WCSP === "profile" && !Z) { P = document.querySelector('[data-wcs-t="prof"]'); title = "Profil"; }
+    else if (WCSP === "settings" && !Z) { const h = document.querySelector('main [data-wcs-t="h1"]'); P = document.querySelector('main [data-wcs-t="sets"]'); if (!h || !P || !P.contains(h)) P = null; title = "Paramètres"; if (P) for (let e = h.parentNode; e !== P; e = e.parentNode) topAttr(e, "data-wcs-th", ""); }
     const S = P && topScroll(P); if (!S || P === S && k) return topOff();
     const de = document.documentElement, V = siteHost("wcx-tt"), h = `<div class="hd"><div class="tt"><b>${title}</b></div></div>${T ? '<div class="rsv"></div>' : ""}`; if (V.className !== "wcx-in wcx-tt") V.className = "wcx-in wcx-tt"; V.setAttribute("aria-hidden", "true"); if (V._h !== h) { V._h = h; V.innerHTML = h; }
     for (const [a, el] of [["tp", P], ["tb", T]]) for (const x of document.querySelectorAll(`[data-wcs-${a}]`)) if (x !== el) x.removeAttribute("data-wcs-" + a);
@@ -3028,6 +3029,32 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* fiche qu'on fait glisser au doigt : la barre s'efface, elle revient quand la fiche est posée */
   document.addEventListener("touchmove", () => { if (NVY == null || !WCSF || Math.abs(WCSF.getBoundingClientRect().top - NVY) < 5) return; siteHost("wcx-nv").style.opacity = "0"; navClair(); }, { capture: true, passive: true });
   document.addEventListener("touchend", () => { if (NVY != null) setTimeout(navScan, 350); }, { capture: true, passive: true });
+  /* ---------- barre de menu du site en verre dépoli (0.68, Gabriel, 31/12) ----------
+     Même couleur sur toutes les pages, et la page passe dessous. Le menu du site est un bloc normal, sous la page : il est fixé en bas (data-wcs-mn), la page s'agrandit d'autant et la même hauteur est ajoutée au bas de la zone qui défile (data-wcs-ms), donc rien n'est caché en fin de page.
+     data-wcs-mg sur <html> = verre posé. Après la pose, tout est mesuré : si le menu a bougé ou si la page ne s'est pas agrandie, on garde seulement la couleur (data-wcs-mg="c"). Menu déjà fixe : le verre seul ("f"). Téléphone seulement. */
+  let MENU = null; // { N : menu, m : page, S : zone qui défile, path, non : pose refusée sur ce menu }
+  const menuNav = () => [...document.querySelectorAll("nav")].find(x => { if (x.closest(".wcx-in,#wcx")) return false; const r = x.getBoundingClientRect(); return r.width > LARG * .9 && r.height > 36 && r.height < 140 && r.top > innerHeight * .6 && x.querySelectorAll("a[href],button").length >= 3; });
+  function menuOff() {
+    const de = document.documentElement; if (!MENU && !de.hasAttribute("data-wcs-mg")) return; de.removeAttribute("data-wcs-mg"); de.style.removeProperty("--wcs-mh"); MENU = null;
+    for (const x of document.querySelectorAll("[data-wcs-mn],[data-wcs-ms]")) { x.removeAttribute("data-wcs-mn"); x.removeAttribute("data-wcs-ms"); x.style.removeProperty("--wcs-mp"); x.style.removeProperty("--wcs-mz"); }
+  }
+  /* zone qui défile jusqu'au menu : la page elle-même, ou un bloc de la page qui descend aussi bas qu'elle */
+  function menuZone(m) {
+    if (/auto|scroll/.test(getComputedStyle(m).overflowY)) return m; const b = m.getBoundingClientRect().bottom; let e = m;
+    for (let i = 0; i < 6; i++) { e = [...e.children].find(x => !x.classList.contains("wcx-in") && Math.abs(x.getBoundingClientRect().bottom - b) < 2 && x.offsetWidth > LARG * .9); if (!e) return m; if (/auto|scroll/.test(getComputedStyle(e).overflowY)) return e; }
+    return m;
+  }
+  function menuScan() {
+    if (UI.off || LARG >= 500) return menuOff(); const de = document.documentElement;
+    if (MENU && MENU.N.isConnected && MENU.m.isConnected && MENU.S.isConnected && (MENU.path === location.pathname || MENU.S === MENU.m && MENU.def)) { MENU.path = location.pathname; return; }
+    const non = MENU && MENU.N.isConnected && MENU.non; menuOff(); const N = menuNav(), m = document.querySelector("main"); if (!N || !m) return;
+    topAttr(N, "data-wcs-mn", ""); const c = getComputedStyle(N), z = +c.zIndex || 0, r = N.getBoundingClientRect(); MENU = { N, m, S: m, path: location.pathname, non, def: /auto|scroll/.test(getComputedStyle(m).overflowY) }; topVar(N, "--wcs-mz", String(Math.max(48, Math.min(z, 49)))); const fx = c.position === "fixed"; topAttr(de, "data-wcs-mg", fx ? "f" : "c"); if (non || fx || m.contains(N)) return;
+    const S = MENU.S = menuZone(m), pb = parseFloat(getComputedStyle(S).paddingBottom) || 0, y = S.scrollTop, b0 = m.getBoundingClientRect().bottom;
+    topVar(de, "--wcs-mh", Math.round(r.height) + "px"); topVar(S, "--wcs-mp", pb + "px"); topAttr(S, "data-wcs-ms", ""); topAttr(de, "data-wcs-mg", "");
+    const a = N.getBoundingClientRect(), b = m.getBoundingClientRect().bottom;
+    if (Math.abs(a.top - r.top) > 1 || Math.abs(a.left - r.left) > 1 || Math.abs(a.width - r.width) > 1 || Math.abs(b - b0 - r.height) > 2) { topAttr(de, "data-wcs-mg", "c"); S.removeAttribute("data-wcs-ms"); S.style.removeProperty("--wcs-mp"); MENU.S = m; MENU.non = true; }
+    if (S.scrollTop !== y) S.scrollTop = y; dockCale();
+  }
   /* ---------- rubriques de WikiUI dans la page Paramètres de WikiMasters (0.51) ----------
      SETH : notre bloc, en tête de la page (Étiquettes, Thèmes par mots-clés, Interface, Affichage des cartes, synchro). Une rubrique se déplie sur place (UI.rset, repliées au départ).
      Mêmes rubriques que le Profil de WikiUI, mêmes actions : $R(sélecteur) cherche dans ce bloc quand il est affiché, sinon dans #wcx.
@@ -3412,7 +3439,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     PMK = k + (lefty() ? "g" : "") + LARG; const m = PM.get(PMK), de = document.documentElement, t = z.querySelector("h1"); if (!m || !t) return; for (const [a, v] of m.a) topAttr(de, a, v); for (const [n, v] of m.v) topVar(de, n, v);
     const i = z.querySelector('input[placeholder^="Rechercher"]'); let P = i; while (P && P !== z && !P.contains(t)) P = P.parentElement; if (!P || P === z) return; for (const [n, v] of m.c[0]) topVar(P, n, v); for (const [n, v] of m.c[1]) topVar(z, n, v);
   }
-  function siteScan(full) { LARG = innerWidth; try { ghSuit(); } catch (e) { ghFin(); } zoneScan(full); try { ficheScan(full); } catch (e) { ficheOff(); } try { enchScan(full); } catch (e) { enchOff(); } try { navScan(); } catch (e) { navOff(); } try { profScan(full); } catch (e) { profOff(); } try { topScan(); actScan(); } catch (e) { topOff(); actOff(); } try { pmGarde(); } catch (e) {} }
+  function siteScan(full) { LARG = innerWidth; try { menuScan(); } catch (e) { menuOff(); } try { ghSuit(); } catch (e) { ghFin(); } zoneScan(full); try { ficheScan(full); } catch (e) { ficheOff(); } try { enchScan(full); } catch (e) { enchOff(); } try { navScan(); } catch (e) { navOff(); } try { profScan(full); } catch (e) { profOff(); } try { topScan(); actScan(); } catch (e) { topOff(); actOff(); } try { pmGarde(); } catch (e) {} }
   function zoneScan(full) {
     if (!sensLocal.vu) { sensLocal.vu = 1; sensLocal(); } // « Contenu sensible » du site, une fois par chargement
     sitePage();
@@ -3493,7 +3520,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const amiBtn = () => WCS && WCS.ami && AMIS[WCS.ami] ? `<button class="mt" data-a="amiopen" data-v="${esc(WCS.ami)}" aria-label="Créer un thème d'après les étiquettes de ${esc(WCS.ami)}">${IC.book}</button>` : "";
   const siteBtn = () => WCS && WCS.k !== "paquet" && !DOCK && innerWidth < 500 && WCS.z.querySelector("[data-wcs-card]") ? `<button class="mt" data-a="sitecols" aria-label="Cartes de large dans ${SITEP[WCS.k]} : ${siteCols(WCS.k)}, toucher pour ${siteCols(WCS.k) === 2 ? 4 : 2}">${IC.dens(siteCols(WCS.k))}</button>${amiBtn()}` : amiBtn();
   let WCSdirty = false; const siteDirty = () => { WCSdirty = true; WVC = null; }; // collection, prix, réglages ou design changés
-  setInterval(() => { if (!root || !dbReady || document.hidden) return; if (edOn) edSync(); siteGold(); if (UI.open && !(WBACK && sheet)) { WCSdirty = true; return; } siteWatch(); if (!WCS && !WCSP && !WCSF && !GH && !sitePath()) return; const f = WCSdirty; WCSdirty = false; siteScan(f); pkReprend(); }, 500);
+  setInterval(() => { if (!root || !dbReady || document.hidden) return; if (edOn) edSync(); siteGold(); menuScan(); if (UI.open && !(WBACK && sheet)) { WCSdirty = true; return; } siteWatch(); if (!WCS && !WCSP && !WCSF && !GH && !sitePath()) return; const f = WCSdirty; WCSdirty = false; siteScan(f); pkReprend(); }, 500);
   /* ---------- fenêtre « Mettre aux enchères » du site (0.63) ----------
      Structure relevée le 29/12 sur le téléphone de Gabriel. Rien n'est déplacé : rôles data-wcs-v sur les éléments du site, placés par une grille CSS ; − mise +, Annuler, Lancer et les durées restent les VRAIS boutons.
      Notre bloc (.wcx-ve, sans boîte propre) ajoute la carte, le commerce, l'info et « À lancer ». Un élément inconnu, une carte absente de WikiUI ou un ordinateur : fenêtre laissée telle quelle.
@@ -5432,6 +5459,9 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   html[data-wcs-p=settings] [data-wcs-t=apres]{order:7}
   html[data-wcs-p=settings] [data-wcs-t=sets]>:is(section,.wcx-set){margin-top:16px;margin-bottom:0}
   html[data-wcs-p=settings] [data-wcs-t=sets]>section{border-radius:var(--w-r-bloc);border-color:var(--w-trait)}
+  html[data-wcs-p=settings] [data-wcs-t=sets]>section:not(.card-frame){border-width:0} /* titre au-dessus du cadre : pas de second trait */
+  html[data-wcs-tt][data-wcs-p=settings] [data-wcs-th]>p{display:none}
+  html[data-wcs-tt][data-wcs-p=settings] [data-wcs-tp]>.wcx-set{margin-top:14px}
   #wcx.wcx-set,#wcx.wcx-set *{pointer-events:auto}
   #wcx.wcx-set{font:14px/1.35 Inter,system-ui,-apple-system,sans-serif;color:var(--w-texte)}
   #wcx.wcx-set .design{position:static;display:block;border:1px solid var(--w-trait);border-radius:var(--w-r-bloc);background:var(--w-fond)}
@@ -5790,11 +5820,18 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx .fcom .fmore>div{background:var(--w-bouton)}
   /* le flou est écrit en toutes lettres : Safari ne lit pas toujours une variable dans -webkit-backdrop-filter */
   @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-    #wcx.wcx-nv.wcx-in,#wcx:is(.wcx-vw,.wcx-tt,.wcx-al,.wcx-xv).wcx-in,#wcx .app.solo .sheet.pflo,html[data-wcs]:not([data-wcs-sb]) [data-wcs-el=selbar],html[data-wcs-dk] [data-wcs-ls],html[data-wcs-dk][data-wcs] [data-wcs-d=dock]::after,html[data-wcs-dk][data-wcs][data-wcs-bo] [data-wcs-d=dock]::before,html[data-wcs-sb] [data-wcs-s=bar]::after,html[data-wcs-sa][data-wcs-sb] [data-wcs-s=bar]::before,html[data-wcs-tt=e] [data-wcs-el=panel]>[data-wcs-el=head]::before{background:var(--w-verre);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
+    html:is([data-wcs-mg=""],[data-wcs-mg=f]) nav[data-wcs-mn]::before,#wcx.wcx-nv.wcx-in,#wcx:is(.wcx-vw,.wcx-tt,.wcx-al,.wcx-xv).wcx-in,#wcx .app.solo .sheet.pflo,html[data-wcs]:not([data-wcs-sb]) [data-wcs-el=selbar],html[data-wcs-dk] [data-wcs-ls],html[data-wcs-dk][data-wcs] [data-wcs-d=dock]::after,html[data-wcs-dk][data-wcs][data-wcs-bo] [data-wcs-d=dock]::before,html[data-wcs-sb] [data-wcs-s=bar]::after,html[data-wcs-sa][data-wcs-sb] [data-wcs-s=bar]::before,html[data-wcs-tt=e] [data-wcs-el=panel]>[data-wcs-el=head]::before{background:var(--w-verre);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
   }
   /* ---------- 0.63 : fenêtre « Mettre aux enchères » du site ---------- */
   [data-wcs-gh],[data-wcs-gh] *{visibility:hidden!important;pointer-events:none!important} /* 0.67 : fenêtres du site masquées après une enchère ; !important : le site et nos styles rendent des enfants visibles */
   html[data-wcs-gl],html[data-wcs-gl] body{overflow:auto!important} /* style en ligne du site */
+  /* menu du site en verre (0.68) ; le verre est sur ::before : posé sur le menu lui-même, il enfermerait son menu « Plus » */
+  html[data-wcs-mg] nav[data-wcs-mn][data-wcs-mn]{background:none;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;z-index:var(--wcs-mz,48);isolation:isolate}
+  html[data-wcs-mg=c] nav[data-wcs-mn][data-wcs-mn]{position:relative}
+  html[data-wcs-mg=""] nav[data-wcs-mn][data-wcs-mn]{position:fixed;inset:auto 0 0;margin:0}
+  html[data-wcs-mg] nav[data-wcs-mn]::before{content:"";position:absolute;z-index:-1;inset:0;border-top:1px solid var(--w-trait);background:var(--w-verre-plein)}
+  html[data-wcs-mg=c] nav[data-wcs-mn]::before{background:var(--w-fond)}
+  html[data-wcs-mg=""] [data-wcs-ms][data-wcs-ms]{padding-bottom:calc(var(--wcs-mp,0px) + var(--wcs-mh,0px))}
   html[data-wcs-vr] :is([data-wcs-card],.wcx-gb){visibility:hidden} html[data-wcs-vr] .wcx-vw .views{opacity:.45} /* vue à recharger : ne pas montrer les mauvaises cartes */
   html[data-wcs-vl] .sheet-overlay{opacity:0;pointer-events:none;transition:opacity .15s} /* enchère partie : la page se recharge */
   html[data-wcs-ve] [data-wcs-v=ov][data-wcs-v]{align-items:flex-end;padding:0}

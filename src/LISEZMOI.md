@@ -31,6 +31,7 @@ Les morceaux sont recollés tels quels, dans l'ordre de leur numéro, dans une s
 | 13-vendre.js | fenêtre « Mettre aux enchères » du site à notre style (0.63) |
 | 13-vues.js | vues de WikiUI servies dans la Collection du site (0.50) |
 | 13-barre.js | la Navbar des pages du site : pages, recherche, sélection, filtres (0.49, réunie en 0.57) |
+| 13-menu.js | barre de menu du site en verre dépoli, la page passe dessous (0.68) |
 | 13-entete.js | en-tête collé en haut du Marché, de la Collection Globale et des Échanges, choix des cartes, action de page flottante (0.52) |
 | 08-sensible.js | « Contenu sensible » du site suivi par nos cartes (0.53) |
 | 13-profil-site.js | page Profil du site : blocs de stats, lien vers nos réglages, vitrines (0.53) |

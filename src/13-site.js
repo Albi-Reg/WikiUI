@@ -241,7 +241,7 @@
     PMK = k + (lefty() ? "g" : "") + LARG; const m = PM.get(PMK), de = document.documentElement, t = z.querySelector("h1"); if (!m || !t) return; for (const [a, v] of m.a) topAttr(de, a, v); for (const [n, v] of m.v) topVar(de, n, v);
     const i = z.querySelector('input[placeholder^="Rechercher"]'); let P = i; while (P && P !== z && !P.contains(t)) P = P.parentElement; if (!P || P === z) return; for (const [n, v] of m.c[0]) topVar(P, n, v); for (const [n, v] of m.c[1]) topVar(z, n, v);
   }
-  function siteScan(full) { LARG = innerWidth; try { ghSuit(); } catch (e) { ghFin(); } zoneScan(full); try { ficheScan(full); } catch (e) { ficheOff(); } try { enchScan(full); } catch (e) { enchOff(); } try { navScan(); } catch (e) { navOff(); } try { profScan(full); } catch (e) { profOff(); } try { topScan(); actScan(); } catch (e) { topOff(); actOff(); } try { pmGarde(); } catch (e) {} }
+  function siteScan(full) { LARG = innerWidth; try { menuScan(); } catch (e) { menuOff(); } try { ghSuit(); } catch (e) { ghFin(); } zoneScan(full); try { ficheScan(full); } catch (e) { ficheOff(); } try { enchScan(full); } catch (e) { enchOff(); } try { navScan(); } catch (e) { navOff(); } try { profScan(full); } catch (e) { profOff(); } try { topScan(); actScan(); } catch (e) { topOff(); actOff(); } try { pmGarde(); } catch (e) {} }
   function zoneScan(full) {
     if (!sensLocal.vu) { sensLocal.vu = 1; sensLocal(); } // « Contenu sensible » du site, une fois par chargement
     sitePage();
@@ -322,4 +322,4 @@
   const amiBtn = () => WCS && WCS.ami && AMIS[WCS.ami] ? `<button class="mt" data-a="amiopen" data-v="${esc(WCS.ami)}" aria-label="Créer un thème d'après les étiquettes de ${esc(WCS.ami)}">${IC.book}</button>` : "";
   const siteBtn = () => WCS && WCS.k !== "paquet" && !DOCK && innerWidth < 500 && WCS.z.querySelector("[data-wcs-card]") ? `<button class="mt" data-a="sitecols" aria-label="Cartes de large dans ${SITEP[WCS.k]} : ${siteCols(WCS.k)}, toucher pour ${siteCols(WCS.k) === 2 ? 4 : 2}">${IC.dens(siteCols(WCS.k))}</button>${amiBtn()}` : amiBtn();
   let WCSdirty = false; const siteDirty = () => { WCSdirty = true; WVC = null; }; // collection, prix, réglages ou design changés
-  setInterval(() => { if (!root || !dbReady || document.hidden) return; if (edOn) edSync(); siteGold(); if (UI.open && !(WBACK && sheet)) { WCSdirty = true; return; } siteWatch(); if (!WCS && !WCSP && !WCSF && !GH && !sitePath()) return; const f = WCSdirty; WCSdirty = false; siteScan(f); pkReprend(); }, 500);
+  setInterval(() => { if (!root || !dbReady || document.hidden) return; if (edOn) edSync(); siteGold(); menuScan(); if (UI.open && !(WBACK && sheet)) { WCSdirty = true; return; } siteWatch(); if (!WCS && !WCSP && !WCSF && !GH && !sitePath()) return; const f = WCSdirty; WCSdirty = false; siteScan(f); pkReprend(); }, 500);

@@ -13,6 +13,8 @@ Limites : Chromium seulement (pas Safari) ; le rebond, le clavier et la barre de
 
 Autres tests : `CARTES=2500 node tests/liste.mjs [script] [référence]` (liste virtuelle : positions, sélection, groupes, fluidité) et `node tests/finitions.mjs` (finitions : réglages, liens, priorité). Les deux finissent par TOUT EST BON.
 `node tests/vendre.mjs` : fenêtre « Mettre aux enchères » du site (0.63), plusieurs tailles d'écran, gaucher, fenêtre non reconnue.
+`node tests/menu.mjs` : menu du site en verre et en-tête de Paramètres (0.68).
+
 `node tests/file.mjs` : file de prix (0.66), préréglage de l'écran carte, droitier et gaucher.
 `node tests/vente.mjs` : cartes en vente, vendues, invendues, et file de prix.
 - `node tests/paquet.mjs` : panneau de paquet (étiquettes auto, agencement, rien de couvert sur le site), remontage des styles, Inclure / Exclure, ventes préparées, limite d'enchères.
