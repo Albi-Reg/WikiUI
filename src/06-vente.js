@@ -42,7 +42,7 @@
   /* have : identifiants que WikiMasters dit être à toi */
   function settle(have) {
     const now = Date.now(), r = { gone: 0, sold: 0, back: 0 };
-    for (const id of Object.keys(DB)) if (!have.has(id)) { ASIDE[id] = { e: DB[id], at: now, k: "gone" }; delete DB[id]; r.gone++; }
+    for (const id of Object.keys(DB)) if (!have.has(id) && !(Date.now() - (PACKO[id] || 0) < 6e5)) { /* sortie d'un paquet il y a moins de 10 min : pas encore dans la liste lue */ ASIDE[id] = { e: DB[id], at: now, k: "gone" }; delete DB[id]; r.gone++; }
     for (const [id, x] of Object.entries(ASIDE)) {
       if (x.k === "sale" && now < saleEnd(x)) continue;
       if (x.part) delete ASIDE[id];

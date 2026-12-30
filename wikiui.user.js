@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.65.0
+// @version      0.65.1
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -673,7 +673,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     PACK = null; // le mode Pack intégré à WikiUI est supprimé : le panneau sur la page du site le remplace
     store("packsOpened", load("packsOpened", 0) + 1);
     if (ACC && j.packs_remaining != null) { ACC.packs = j.packs_remaining; store("acct", ACC); }
-    pkEnd(); PKP = { ids, i: 0, seen: 0, miss: 0, all: false, t0: Date.now(), ex: {}, sent: {} }; pkWatch();
+    pkEnd(); PKP = { ids, i: 0, seen: 0, miss: 0, all: false, t0: Date.now(), ex: {}, sent: {}, C: Object.fromEntries(ids.map(id => [id, DB[id]])) }; pkGarde(); pkWatch();
     if (!TAGS.length && (UI.themes || []).some(t => t.auto && !tagById(t.auto))) loadTags().then(() => pkRender()).catch(() => {}); // étiquette auto encore posée nulle part : la liste du site la donne
     render();
   }
@@ -710,7 +710,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const fpCols = () => Array.isArray(UI.fpc) ? ["l", "r"].filter(c => UI.fpc.includes(c)) : pkl().cols;
   const pkSave = s => { UI.pkl = s; saveUI(); };
   const pkFree = s => agLibres(s, PKS, PKB); // boutons encore disponibles
-  const pkCard = () => PKP && (PKP.ent || DB[PKP.ids[PKP.i]]) || null; // PKP.ent : carte d'un autre joueur (page d'une enchère), absente de DB
+  const pkCard = () => PKP && (PKP.ent || DB[PKP.ids[PKP.i]] || PKP.C && PKP.C[PKP.ids[PKP.i]]) || null; // PKP.C : cartes reçues ; une synchro en cours peut les retirer un moment de DB, le panneau ne doit pas disparaître (0.65.1)
+  // PKP.ent : carte d'un autre joueur (page d'une enchère), absente de DB
   const carteVue = () => DB[ficheId] || (PKP && PKP.ent && PKP.ent.id === ficheId ? PKP.ent : null);
   /* chaque colonne montre les étiquettes ou les thèmes (UI.fpk, écrit pour la main droite) ; sur la carte d'un autre joueur, un toucher réserve */
   const fpKind = c => PKP && UI.fpk && UI.fpk[c] === "themes" ? "themes" : "tags";
@@ -727,6 +728,14 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     // setTag0 : un refus ici ne veut pas dire « carte en vente », elle vient de sortir du paquet
     pkQ = pkQ.then(async () => { for (const t of L) await setTag0([id], { id: t.id, name: t.name, color: t.color, user_id: t.user_id, created_at: t.created_at }, true); if (rv) { RSV = RSV.filter(x => x !== rv); saveRSV(); } toast(`${mCard(e)} · ${L.map(t => { const T = themesOf(e.card).filter(x => x.auto === t.id); return T.length === 1 ? mTheme(T[0], t) : mTag(t); }).join(" ")}`, 3000); }).catch(err => toast(`Étiquette non posée sur ${mCard(e)} : ${err.message}`, 0, err)).then(() => pkRender());
   }
+  /* paquet en cours, gardé dans l'onglet (0.65.1) : après un détour par une autre page ou un rechargement, le panneau revient si le site montre encore ce paquet (même nombre de cartes, même titre) */
+  const pkGarde = () => { if (PKP && !PKP.fi && PKP.ids) try { sessionStorage.setItem("wcx:paquet", JSON.stringify({ ids: PKP.ids, ex: PKP.ex, sent: PKP.sent, C: PKP.C })); } catch (_) {} };
+  function pkReprend() {
+    const z = document.querySelector("main"); if (PKP || UI.off || !dbReady || !z || !/^\/pulls/.test(location.pathname)) return; let o = null; try { o = JSON.parse(sessionStorage.getItem("wcx:paquet") || "null"); } catch (_) {} if (!o || !o.ids) return;
+    const m = siteText().match(/Carte\s*(\d+)\s*\/\s*(\d+)/), i = m ? +m[1] - 1 : -1, id = o.ids[i], e = id && (DB[id] || (o.C || {})[id]); if (!e || +m[2] !== o.ids.length) return;
+    if (![...z.querySelectorAll("h3")].some(h => !h.closest(".wcx-in") && h.textContent.trim() === e.card.wikipedia_title)) return; // un autre paquet
+    PKP = { ids: o.ids, i, seen: 0, miss: 0, all: false, t0: Date.now(), ex: o.ex || {}, sent: o.sent || {}, C: o.C || {} }; pkWatch(); pkTic(true);
+  }
   const pkEnd = () => { if (PKP && PKP.seen && PKP.i === PKP.ids.length - 1) pkAuto(PKP.ids[PKP.i]); }; // dernière carte vue, paquet terminé
   function pkWatch() {
     clearInterval(pkT); if (!PKP) return;
@@ -735,9 +744,9 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* vite (0.65) : appelé dès que la page change, sans attendre le prochain passage ; ne sert alors qu'à suivre la carte affichée */
   function pkTic(vite) {
       if (!PKP) { clearInterval(pkT); return; } if (PKP.fi) return; // une fiche est ouverte par-dessus
-      if (!/^\/pulls/.test(location.pathname)) { pkEnd(); PKP = null; PKED = null; clearInterval(pkT); pkRender(); return; } // le panneau ne vit que sur la page Paquets
+      if (!/^\/pulls/.test(location.pathname)) { pkEnd(); pkGarde(); PKP = null; PKED = null; clearInterval(pkT); pkRender(); return; } // le panneau ne vit que sur la page Paquets
       const m = siteText().match(/Carte\s*(\d+)\s*\/\s*(\d+)/); if (vite === true && !m) return;
-      if (m) { PKP.miss = 0; const i = Math.min(Math.max(+m[1] - 1, 0), PKP.ids.length - 1); if (!PKP.seen || i !== PKP.i) { if (PKP.seen && i > PKP.i) pkAuto(PKP.ids[PKP.i]); PKP.seen = 1; PKP.i = i; if (PKP.tag) ficheId = PKP.ids[i]; pkRender(); } else pkGeom(); }
+      if (m) { PKP.miss = 0; const i = Math.min(Math.max(+m[1] - 1, 0), PKP.ids.length - 1); if (!PKP.seen || i !== PKP.i) { if (PKP.seen && i > PKP.i) pkAuto(PKP.ids[PKP.i]); PKP.seen = 1; PKP.i = i; pkGarde(); if (PKP.tag) ficheId = PKP.ids[i]; pkRender(); } else pkGeom(); }
       else if (PKP.seen) { if (++PKP.miss === 3) pkEnd(); } // paquet terminé : le panneau reste sur la dernière carte
       else if (Date.now() - PKP.t0 > 60000) { PKP = null; PKED = null; clearInterval(pkT); pkRender(); }
   }
@@ -898,7 +907,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (PKP && PKP.tag && !tagSheet) { PKP.tag = false; if (!PKP.fi) ficheId = null; } // fenêtre d'étiquettes refermée
     if (!PKP || !PKP.seen || UI.off) { const q = root.querySelector(":scope>.pkp"); if (q) q.remove(); if (PKH) { PKH.remove(); PKH.firstElementChild.innerHTML = ""; } PKED = null; fabX(); return; }
     const p = pkPanel(), q = root.querySelector(":scope>.pkp"), [h, w] = pkHTML(), Y = {}; for (const c of p.querySelectorAll(".pkcol")) Y[c.dataset.w] = c.scrollTop;
-    for (const x of [p, q]) x.classList.toggle("fi", !!PKP.fi);
+    for (const x of [p, q]) { x.classList.toggle("fi", !!PKP.fi); if (!PKP.fi) x.classList.remove("cache"); } // le même élément sert à la fiche, qui l'efface en se fermant : sans ça, le paquet suivant restait invisible (0.65.1)
     if (p === q) p.innerHTML = h + w; else { p.innerHTML = h; if (q.innerHTML !== w) q.innerHTML = w; q.classList.remove("cache"); }
     if (PKP.fi) ficheBarre(); pkGeom(); if (!PKP.jump) for (const c of p.querySelectorAll(".pkcol")) c.scrollTop = Y[c.dataset.w] || 0; PKP.jump = false; fabX();
   }
@@ -1037,7 +1046,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* have : identifiants que WikiMasters dit être à toi */
   function settle(have) {
     const now = Date.now(), r = { gone: 0, sold: 0, back: 0 };
-    for (const id of Object.keys(DB)) if (!have.has(id)) { ASIDE[id] = { e: DB[id], at: now, k: "gone" }; delete DB[id]; r.gone++; }
+    for (const id of Object.keys(DB)) if (!have.has(id) && !(Date.now() - (PACKO[id] || 0) < 6e5)) { /* sortie d'un paquet il y a moins de 10 min : pas encore dans la liste lue */ ASIDE[id] = { e: DB[id], at: now, k: "gone" }; delete DB[id]; r.gone++; }
     for (const [id, x] of Object.entries(ASIDE)) {
       if (x.k === "sale" && now < saleEnd(x)) continue;
       if (x.part) delete ASIDE[id];
@@ -1657,7 +1666,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.65.0";
+  const APPV = "0.65.1";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -3431,7 +3440,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const sitePath = () => !UI.off && (!!WCSF || !!fichePanel() || /^\/(collection|trades|marketplace|pulls|global-collection|settings|profile)(\/|$)/.test(location.pathname));
   function siteWatch() {
     if (!sitePath()) { if (WCSobs) { WCSobs.disconnect(); WCSobs = null; } return; }
-    if (!WCSobs) { WCSobs = new MutationObserver(M => { if (WCSraf || (UI.open && !(WBACK && sheet)) || M.every(m => { const x = m.target.closest ? m.target : m.target.parentNode; return x && x.closest && x.closest('#wcx,.wcx-in,[data-wcs-el="fin"]'); })) return; for (const m of M) { const x = m.target.closest ? m.target : m.target.parentNode, c = x && x.closest && !x.closest(".wcx-in") && x.closest("[data-wcs-card]"); if (c && c._wcs) c._wcs.neuf = 1; } WCSraf = requestAnimationFrame(() => { WCSraf = 0; siteScan(); if (PKP && !PKP.fi) pkTic(true); }); }); WCSobs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["aria-label", "src"] }); }
+    if (!WCSobs) { WCSobs = new MutationObserver(M => { if (WCSraf || (UI.open && !(WBACK && sheet)) || M.every(m => { const x = m.target.closest ? m.target : m.target.parentNode; return x && x.closest && x.closest('#wcx,.wcx-in,[data-wcs-el="fin"]'); })) return; for (const m of M) { const x = m.target.closest ? m.target : m.target.parentNode, c = x && x.closest && !x.closest(".wcx-in") && x.closest("[data-wcs-card]"); if (c && c._wcs) c._wcs.neuf = 1; } WCSraf = requestAnimationFrame(() => { WCSraf = 0; siteScan(); if (PKP && !PKP.fi) pkTic(true); else pkReprend(); }); }); WCSobs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["aria-label", "src"] }); }
   }
   /* doré de WikiUI à la place du vert de WikiMasters, sur toutes les pages du site (la variable --color-accent du site) ; ✕ rend le vert */
   const siteGold = () => document.documentElement.toggleAttribute("data-wcs-or", !UI.off);
@@ -3453,7 +3462,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const amiBtn = () => WCS && WCS.ami && AMIS[WCS.ami] ? `<button class="mt" data-a="amiopen" data-v="${esc(WCS.ami)}" aria-label="Créer un thème d'après les étiquettes de ${esc(WCS.ami)}">${IC.book}</button>` : "";
   const siteBtn = () => WCS && WCS.k !== "paquet" && !DOCK && innerWidth < 500 && WCS.z.querySelector("[data-wcs-card]") ? `<button class="mt" data-a="sitecols" aria-label="Cartes de large dans ${SITEP[WCS.k]} : ${siteCols(WCS.k)}, toucher pour ${siteCols(WCS.k) === 2 ? 4 : 2}">${IC.dens(siteCols(WCS.k))}</button>${amiBtn()}` : amiBtn();
   let WCSdirty = false; const siteDirty = () => { WCSdirty = true; WVC = null; }; // collection, prix, réglages ou design changés
-  setInterval(() => { if (!root || !dbReady || document.hidden) return; if (edOn) edSync(); siteGold(); if (UI.open && !(WBACK && sheet)) { WCSdirty = true; return; } siteWatch(); if (!WCS && !WCSP && !WCSF && !sitePath()) return; const f = WCSdirty; WCSdirty = false; siteScan(f); }, 500);
+  setInterval(() => { if (!root || !dbReady || document.hidden) return; if (edOn) edSync(); siteGold(); if (UI.open && !(WBACK && sheet)) { WCSdirty = true; return; } siteWatch(); if (!WCS && !WCSP && !WCSF && !sitePath()) return; const f = WCSdirty; WCSdirty = false; siteScan(f); pkReprend(); }, 500);
   /* ---------- fenêtre « Mettre aux enchères » du site (0.63) ----------
      Structure relevée le 29/12 sur le téléphone de Gabriel. Rien n'est déplacé : rôles data-wcs-v sur les éléments du site, placés par une grille CSS ; − mise +, Annuler, Lancer et les durées restent les VRAIS boutons.
      Notre bloc (.wcx-ve, sans boîte propre) ajoute la carte, le commerce, l'info et « À lancer ». Un élément inconnu, une carte absente de WikiUI ou un ordinateur : fenêtre laissée telle quelle.
