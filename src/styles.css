@@ -1708,6 +1708,7 @@
   /* ---------- 0.63 : fenêtre « Mettre aux enchères » du site ---------- */
   [data-wcs-gh],[data-wcs-gh] *{visibility:hidden!important;pointer-events:none!important} /* 0.67 : fenêtres du site masquées après une enchère ; !important : le site et nos styles rendent des enfants visibles */
   html[data-wcs-gl],html[data-wcs-gl] body{overflow:auto!important} /* style en ligne du site */
+  html[data-wcs-vr] :is([data-wcs-card],.wcx-gb){visibility:hidden} html[data-wcs-vr] .wcx-vw .views{opacity:.45} /* vue à recharger : ne pas montrer les mauvaises cartes */
   html[data-wcs-vl] .sheet-overlay{opacity:0;pointer-events:none;transition:opacity .15s} /* enchère partie : la page se recharge */
   html[data-wcs-ve] [data-wcs-v=ov][data-wcs-v]{align-items:flex-end;padding:0}
   html[data-wcs-ve] [data-wcs-v~=panel][data-wcs-v]{--va:44px minmax(0,1fr) 44px 44px 44px 64px;box-sizing:border-box;display:grid;grid-template:18px minmax(0,1fr) auto auto auto 48px/var(--va);gap:10px 6px;width:100%;max-width:none;height:calc(100dvh - 56px);max-height:none;margin:0;padding:0 12px max(14px,env(safe-area-inset-bottom));border:1px solid var(--w-trait);border-width:1px 0 0;border-radius:24px 24px 0 0;background:var(--w-fond);overflow:hidden auto}
