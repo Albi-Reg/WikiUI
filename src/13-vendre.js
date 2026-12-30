@@ -37,11 +37,11 @@
     if (H.parentNode !== P) { P.appendChild(H); fabX(); }
   }
   /* Enchère acceptée par WikiMasters : retour direct à la Collection, sans le panneau « Enchère lancée » (Gabriel, 29/12). Le site ignore les gestes simulés : la page est donc RECHARGÉE, puis remise à la même hauteur.
-     Seulement depuis notre écran, sur /collection et en page 1 : pendant l'ouverture d'un paquet, recharger ferait perdre les cartes suivantes, le panneau du site y reste. */
+     Sans dépendre de VEND (0.66.1) : réseau lent, le site redessine sa fenêtre pendant l'envoi et elle n'est plus reconnue. Seulement sur /collection et en page 1 : pendant l'ouverture d'un paquet, recharger ferait perdre les cartes suivantes, le panneau du site y reste. */
   const VRET = "wcx:vendu", vendDefil = () => { const g = document.querySelector("main [data-wcs-card]"); return g && (topScroll(g.parentNode) || document.scrollingElement); };
   const vendPage = () => { const m = ((document.querySelector("main") || document.body).textContent.match(/Page\s+(\d+)\s*\/\s*\d+/) || [])[1]; return +m || 1; };
   function vendRetour(id) {
-    if (!VEND || UI.off || UI.open || innerWidth >= 500 || !/^\/collection(\/|$)/.test(location.pathname)) return; const x = ASIDE[id], S = vendDefil(); if (!x || vendPage() !== 1) return; // page 2 ou plus : le site rouvrirait la 1re, son bouton Fermer rend la bonne
+    if (UI.off || UI.open || innerWidth >= 500 || !/^\/collection(\/|$)/.test(location.pathname)) return; const x = ASIDE[id], S = vendDefil(); if (!x || vendPage() !== 1) return; // page 2 ou plus : le site rouvrirait la 1re, son bouton Fermer rend la bonne
     try { sessionStorage.setItem(VRET, JSON.stringify({ at: Date.now(), y: S ? S.scrollTop : 0, t: x.e.card.wikipedia_title, px: x.px || 0, fin: x.dur ? saleTime(x) : "" })); } catch (_) { return; }
     document.documentElement.setAttribute("data-wcs-vl", ""); const go = () => location.reload(); Promise.race([SAVEP ? idbSet("cards", DB) : Promise.resolve(), new Promise(r => setTimeout(r, 900))]).then(go, go);
   }

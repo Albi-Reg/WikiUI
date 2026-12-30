@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.66.0
+// @version      0.66.1
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -1666,7 +1666,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.66.0";
+  const APPV = "0.66.1";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -3533,11 +3533,11 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (H.parentNode !== P) { P.appendChild(H); fabX(); }
   }
   /* Enchère acceptée par WikiMasters : retour direct à la Collection, sans le panneau « Enchère lancée » (Gabriel, 29/12). Le site ignore les gestes simulés : la page est donc RECHARGÉE, puis remise à la même hauteur.
-     Seulement depuis notre écran, sur /collection et en page 1 : pendant l'ouverture d'un paquet, recharger ferait perdre les cartes suivantes, le panneau du site y reste. */
+     Sans dépendre de VEND (0.66.1) : réseau lent, le site redessine sa fenêtre pendant l'envoi et elle n'est plus reconnue. Seulement sur /collection et en page 1 : pendant l'ouverture d'un paquet, recharger ferait perdre les cartes suivantes, le panneau du site y reste. */
   const VRET = "wcx:vendu", vendDefil = () => { const g = document.querySelector("main [data-wcs-card]"); return g && (topScroll(g.parentNode) || document.scrollingElement); };
   const vendPage = () => { const m = ((document.querySelector("main") || document.body).textContent.match(/Page\s+(\d+)\s*\/\s*\d+/) || [])[1]; return +m || 1; };
   function vendRetour(id) {
-    if (!VEND || UI.off || UI.open || innerWidth >= 500 || !/^\/collection(\/|$)/.test(location.pathname)) return; const x = ASIDE[id], S = vendDefil(); if (!x || vendPage() !== 1) return; // page 2 ou plus : le site rouvrirait la 1re, son bouton Fermer rend la bonne
+    if (UI.off || UI.open || innerWidth >= 500 || !/^\/collection(\/|$)/.test(location.pathname)) return; const x = ASIDE[id], S = vendDefil(); if (!x || vendPage() !== 1) return; // page 2 ou plus : le site rouvrirait la 1re, son bouton Fermer rend la bonne
     try { sessionStorage.setItem(VRET, JSON.stringify({ at: Date.now(), y: S ? S.scrollTop : 0, t: x.e.card.wikipedia_title, px: x.px || 0, fin: x.dur ? saleTime(x) : "" })); } catch (_) { return; }
     document.documentElement.setAttribute("data-wcs-vl", ""); const go = () => location.reload(); Promise.race([SAVEP ? idbSet("cards", DB) : Promise.resolve(), new Promise(r => setTimeout(r, 900))]).then(go, go);
   }
