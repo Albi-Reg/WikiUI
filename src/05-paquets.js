@@ -103,14 +103,16 @@
   const pkEnd = () => { if (PKP && PKP.seen && PKP.i === PKP.ids.length - 1) pkAuto(PKP.ids[PKP.i]); }; // dernière carte vue, paquet terminé
   function pkWatch() {
     clearInterval(pkT); if (!PKP) return;
-    pkT = setInterval(() => {
+    pkT = setInterval(pkTic, 500);
+  }
+  /* vite (0.65) : appelé dès que la page change, sans attendre le prochain passage ; ne sert alors qu'à suivre la carte affichée */
+  function pkTic(vite) {
       if (!PKP) { clearInterval(pkT); return; } if (PKP.fi) return; // une fiche est ouverte par-dessus
       if (!/^\/pulls/.test(location.pathname)) { pkEnd(); PKP = null; PKED = null; clearInterval(pkT); pkRender(); return; } // le panneau ne vit que sur la page Paquets
-      const m = siteText().match(/Carte\s*(\d+)\s*\/\s*(\d+)/);
+      const m = siteText().match(/Carte\s*(\d+)\s*\/\s*(\d+)/); if (vite === true && !m) return;
       if (m) { PKP.miss = 0; const i = Math.min(Math.max(+m[1] - 1, 0), PKP.ids.length - 1); if (!PKP.seen || i !== PKP.i) { if (PKP.seen && i > PKP.i) pkAuto(PKP.ids[PKP.i]); PKP.seen = 1; PKP.i = i; if (PKP.tag) ficheId = PKP.ids[i]; pkRender(); } else pkGeom(); }
       else if (PKP.seen) { if (++PKP.miss === 3) pkEnd(); } // paquet terminé : le panneau reste sur la dernière carte
       else if (Date.now() - PKP.t0 > 60000) { PKP = null; PKED = null; clearInterval(pkT); pkRender(); }
-    }, 500);
   }
   /* étiquette auto de la carte en vue : { L : étiquettes, x : exclue pour cette carte, on : déjà posée } */
   function pkProp(e) { const x = PKP.ex[e.id]; return x ? { L: x, x: true } : { L: autoTags(e), x: false }; }

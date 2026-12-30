@@ -19,3 +19,5 @@ Autres tests : `CARTES=2500 node tests/liste.mjs [script] [référence]` (liste 
 
 ## Fausse page du site (0.55)
 `site-faux.mjs` : ouverture d'une page, carte et en-tête HTML communs à `entete.mjs`, `fiche.mjs` et `pages.mjs`. Un changement vu sur le vrai site se corrige là. `site.mjs` et `vues.mjs` gardent les leurs (cartes plus détaillées, faux serveur).
+
+- `node tests/vitesse.mjs [script] [référence]` (0.65) : temps du toucher à la page habillée (Collection, Marché, Paquets) et au rechargement, 6 500 cartes, processeur ralenti 4 fois. `PROFIL=1` = fonctions les plus lentes. À lancer avant et après tout changement de 13-site, 13-barre, 13-entete, 13-vues.

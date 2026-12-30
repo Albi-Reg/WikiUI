@@ -67,11 +67,15 @@
     if (!s.im) return true; for (let e = s.im; e; e = e.parentElement) { if (/blur\(/.test(getComputedStyle(e).filter)) return true; if (e === el) break; }
     const r = s.im.getBoundingClientRect(); return [...el.querySelectorAll('[class*="backdrop-blur"]')].some(x => { if (x.closest(".wcx-in") || !/blur\(/.test(getComputedStyle(x).backdropFilter || getComputedStyle(x).webkitBackdropFilter || "")) return false; const q = x.getBoundingClientRect(); return q.width * q.height > r.width * r.height * .5; });
   }
-  function siteDress(el, full, ctx) { // ctx : { big, other } pour la fiche ; sinon d'après la page
-    const o = el._wcs || (el._wcs = {}), ours = el.querySelector(":scope>.wcx-in"), s = siteRead(el);
+  /* ce qui, en dehors de la carte elle-même, change notre vignette */
+  const siteCtx = () => WCS ? [WCS.k, WCS.ami, siteCols(WCS.k), LARG < 500, WVC ? WVC.key : ""].join("\u0001") : "";
+  /* lecture seule, faite pour toutes les cartes AVANT la première écriture (0.65) : lire puis écrire carte par carte obligeait le navigateur à refaire toute la mise en page à chaque fois */
+  const siteLit = el => { const s = siteRead(el); return { s, fl: !!s && siteFlou(el, s) }; };
+  function siteDress(el, full, ctx, lu) { // ctx : { big, other } pour la fiche ; sinon d'après la page
+    const o = el._wcs || (el._wcs = {}), ours = el.querySelector(":scope>.wcx-in"), { s, fl: fl0 } = lu || siteLit(el);
     if (!s) { if (ours) ours.remove(); el.removeAttribute("data-wcs-card"); o.k = null; return; }
-    const fl = siteFlou(el, s) || sensOf({ wikipedia_title: s.t, category: s.cat }), vid = !ctx && WVE && WVE.get(el), vd = vid && DB[vid], vk = WCS && WCS.k === "collection" && document.documentElement.hasAttribute("data-wcs-wv") ? WVC : null; if (!ctx && WCS && WCS.k === "collection") wvStar(el, o, s);
-    const big = ctx ? ctx.big : WCS && (WCS.k === "paquet" || innerWidth < 500 && siteCols(WCS.k) === 1), mk = ctx ? ctx.other : WCS && (WCS.k === "marche" || WCS.k === "globale" || !!WCS.ami), own = s.own || !!(!ctx && WCS && (WCS.ami || WCS.k === "globale") && WCSix && WCSix.ti.has(s.t)), k = JSON.stringify([vid || "", big, mk, own, s.t, s.r, s.sh, s.a, s.d, s.star, s.lb, s.own, s.am, s.tags, !!s.src, fl, big ? s.cat : ""]);
+    const fl = fl0 || sensOf({ wikipedia_title: s.t, category: s.cat }), vid = !ctx && WVE && WVE.get(el), vd = vid && DB[vid], vk = WCS && WCS.k === "collection" && document.documentElement.hasAttribute("data-wcs-wv") ? WVC : null; if (!ctx && WCS && WCS.k === "collection") wvStar(el, o, s);
+    const big = ctx ? ctx.big : WCS && (WCS.k === "paquet" || LARG < 500 && siteCols(WCS.k) === 1), mk = ctx ? ctx.other : WCS && (WCS.k === "marche" || WCS.k === "globale" || !!WCS.ami), own = s.own || !!(!ctx && WCS && (WCS.ami || WCS.k === "globale") && WCSix && WCSix.ti.has(s.t)), k = JSON.stringify([vid || "", big, mk, own, s.t, s.r, s.sh, s.a, s.d, s.star, s.lb, s.own, s.am, s.tags, !!s.src, fl, big ? s.cat : ""]);
     if (ours && o.k === k && !full) return;
     let E = vd && !mk && vd.card.wikipedia_title === s.t && rarOf(vd) === s.r ? (s.star == null || !!vd.starred === s.star ? vd : Object.assign({}, vd, { starred: s.star })) : siteEntry(s, mk); if (big && s.cat.length > (E.card.category || "").length) E = Object.assign({}, E, { card: Object.assign({}, E.card, { _tx: s.cat }) }); // grande carte : le même texte que le site (extrait de l'article)
     const KD = vk && vk.dup && vk.v.dup && vd && vk.dup.members.has(vid) ? `<div class="wkp${vk.dup.keep.has(vid) ? " k" : ""}">${vk.dup.keep.has(vid) ? "Gardé" : "En trop"} · ${esc(dshort(vd.obtained_at))}</div>` : ""; const PN = vk && vk.v.id === PREPV && vid && PREP[vid] ? `<div class="wkp p">${prepTxt(PREP[vid])}</div>` : ""; let h = KD + PN + `<div class="tile">${card(E, !big)}${mk ? "" : wishPill(E, ctx || !WCS || WCS.k !== "echange" ? "" : amiName(WCS.z))}</div>${s.lb && !/favori/i.test(s.lb) ? `<div class="wlb">${esc(s.lb)}</div>` : ""}${mk && own ? `<div class="wown">${OWNI}<span>Possédée</span></div>` : ""}${ctx && !mk && s.star === false ? '<div class="wst0"><svg viewBox="0 0 24 24" width="22" height="22" fill="rgba(0,0,0,.25)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/></svg></div>' : ""}${s.am ? `<div class="wam">${AMII}<span>${esc(s.am.l)}</span></div>` : ""}`;
@@ -87,7 +91,7 @@
      juste au-dessus de la barre du bas du site, ou de sa barre de sélection quand elle est là */
   function siteFloat(z, b, bar) {
     if (b.getAttribute("data-wcs-d") === "sel") return; // il est dans la barre du bas (13-barre.js)
-    const mx = z.scrollHeight - z.clientHeight; if (innerWidth >= 500 || (mx > 160 && z.scrollTop > mx - 160)) return; // tout en bas, il s'arrête avec la page
+    const mx = z.scrollHeight - z.clientHeight; if (LARG >= 500 || (mx > 160 && z.scrollTop > mx - 160)) return; // tout en bas, il s'arrête avec la page
     const nav = [...document.querySelectorAll("nav")].map(x => [x, x.getBoundingClientRect()]).find(([x, r]) => !root.contains(x) && r.height && r.top > innerHeight * .6), r = bar && bar.getBoundingClientRect();
     const y = Math.min(nav ? nav[1].top : innerHeight, r && r.height ? r.top : innerHeight, z.getBoundingClientRect().bottom) - 10, o = parseFloat(z.style.getPropertyValue("--wcs-fb")) || 0, d = Math.round(b.getBoundingClientRect().bottom - y);
     if (Math.abs(d) > 1) z.style.setProperty("--wcs-fb", Math.max(0, o + d) + "px");
@@ -223,7 +227,20 @@
     for (const x of p.querySelectorAll("[data-wcs-f=vu],[data-wcs-f=nul]")) if (!M.has(x)) x.removeAttribute("data-wcs-f");
     for (const [x, k] of M) m(x, k);
   }
-  function siteScan(full) { zoneScan(full); try { ficheScan(full); } catch (e) { ficheOff(); } try { enchScan(full); } catch (e) { enchOff(); } try { navScan(); } catch (e) { navOff(); } try { profScan(full); } catch (e) { profOff(); } try { topScan(); actScan(); } catch (e) { topOff(); actOff(); } }
+  let LARG = innerWidth, SITEN = 0; addEventListener("resize", () => { LARG = innerWidth; }); // lire innerWidth au milieu d'un passage force une mise en page : une seule lecture
+  /* mémoire de mise en page (0.65) : chaque repère ou mesure écrit sur <html> ou sur le conteneur oblige à recalculer toute la page. En revenant sur une page déjà vue, les dernières valeurs sont remises d'un coup, avant toute lecture ; chaque fonction vérifie ensuite les siennes et corrige si besoin.
+     Seulement ce qui décrit la mise en page, jamais un état passager (panneau ouvert, recherche, sélection) */
+  const PMA = ["dk", "fx", "tt", "tf", "en", "ow", "pg", "g"].map(x => "data-wcs-" + x), PMV = ["--wcs-f0", "--wcs-f1", "--wcs-f2", "--wcs-fh", "--wcs-lb", "--wcs-n"], PMC = ["--wcs-ht", "--wcs-tt", "--wcs-hl", "--wcs-hr", "--wcs-db", "--wcs-dh"], PM = new Map(); let PMK = "";
+  const pmBloc = () => { const P = DOCK ? DOCK.P : null; return P && P.isConnected ? [P, DOCK.S] : null; };
+  function pmGarde() { // après un passage : la mise en page de cette page
+    const de = document.documentElement; if (!TOPF) { for (const a of ["data-wcs-tf"]) if (de.hasAttribute(a)) de.removeAttribute(a); } if (!WCS || !PMK || LARG >= 500) return; const B = pmBloc(); if (!B) return;
+    PM.set(PMK, { a: PMA.filter(x => de.hasAttribute(x)).map(x => [x, de.getAttribute(x)]), v: PMV.map(x => [x, de.style.getPropertyValue(x)]).filter(x => x[1]), c: B.map(e => PMC.map(x => [x, e.style.getPropertyValue(x)]).filter(x => x[1])) });
+  }
+  function pmRend(k, z) {
+    PMK = k + (lefty() ? "g" : "") + LARG; const m = PM.get(PMK), de = document.documentElement, t = z.querySelector("h1"); if (!m || !t) return; for (const [a, v] of m.a) topAttr(de, a, v); for (const [n, v] of m.v) topVar(de, n, v);
+    const i = z.querySelector('input[placeholder^="Rechercher"]'); let P = i; while (P && P !== z && !P.contains(t)) P = P.parentElement; if (!P || P === z) return; for (const [n, v] of m.c[0]) topVar(P, n, v); for (const [n, v] of m.c[1]) topVar(z, n, v);
+  }
+  function siteScan(full) { LARG = innerWidth; zoneScan(full); try { ficheScan(full); } catch (e) { ficheOff(); } try { enchScan(full); } catch (e) { enchOff(); } try { navScan(); } catch (e) { navOff(); } try { profScan(full); } catch (e) { profOff(); } try { topScan(); actScan(); } catch (e) { topOff(); actOff(); } try { pmGarde(); } catch (e) {} }
   function zoneScan(full) {
     if (!sensLocal.vu) { sensLocal.vu = 1; sensLocal(); } // « Contenu sensible » du site, une fois par chargement
     sitePage();
@@ -231,16 +248,21 @@
     if (!Z || (WCS && WCS.z !== Z[1])) siteOff(); if (!Z) return;
     if (!document.getElementById("wcx-site")) siteStyle();
     const dk = k === "globale" ? "collection" : k; if (de.getAttribute("data-wcs") !== dk) de.setAttribute("data-wcs", dk); // même mise en forme que la Collection
+    if (!WCS && !["paquet", "detail", "echange"].includes(k)) try { pmRend(k, Z[1]); } catch (e) {}
     WCS = { k, z: Z[1] };
     if (de.style.getPropertyValue("--wcs-n") !== String(siteCols(k))) de.style.setProperty("--wcs-n", siteCols(k));
     de.toggleAttribute("data-wcs-g", lefty());
     if (full) WCSix = null; if (!WCSix) WCSix = siteIndex();
-    markSite(k, Z[1]); try { dockScan(k, Z[1]); } catch (e) { dockOff(); } WCS.ami = k === "echange" ? amiTab(Z[1]) : "";
+    markSite(k, Z[1]); try { dockScan(k, Z[1]); } catch (e) { dockOff(); } if (k === "marche" || k === "globale") try { topScan(); } catch (e) {} WCS.ami = k === "echange" ? amiTab(Z[1]) : "";
     const S = new Set(); // cartes : dans une case de la grille (collection) ou dans un bouton (choix des cartes)
     for (const h of Z[1].querySelectorAll("h3")) { if (h.closest(".wcx-in")) continue; const el = h.closest('[class*="glow-"]'), p = el && el.parentNode; if (k === "paquet") { if (el) S.add(el); continue; } if (k === "detail") { if (p) { S.add(el); siteMark(p, "grid"); } continue; } if (!p || (k === "echange" ? p.tagName !== "BUTTON" : k === "marche" ? p.getAttribute("data-wcs-el") !== "case" : !p.classList.contains("group"))) continue; S.add(el); if (k !== "marche") { const g = p.parentNode, a = g.previousElementSibling; siteMark(g, a && /^Sélectionnées/.test(a.textContent.trim()) ? "picked" : "grid"); } if (k !== "marche") siteMark(p, "case"); }
     if (WCS.ami) { const L = []; for (const el of S) { const x = siteRead(el); if (x) L.push(x); } amiSee(WCS.ami, L); }
     try { wvScan(k, Z[1], S); } catch (e) { wvOff(); }
-    for (const el of S) try { siteDress(el, full); } catch (e) { const d = el.querySelector(":scope>.wcx-in"); if (d) d.remove(); el.removeAttribute("data-wcs-card"); }
+    // une carte déjà habillée, que le site n'a pas touchée depuis, est laissée tranquille ; vérification complète une fois sur quatre
+    const cx = siteCtx(), tout = full || !WCSobs || ++SITEN % 4 === 0, F = [...S].filter(el => { const o = el._wcs; return tout || !o || o.neuf || o.cx !== cx || o.vid !== (WVE && WVE.get(el)) || !el.querySelector(":scope>.wcx-in"); }), LU = new Map();
+    for (const el of F) try { LU.set(el, siteLit(el)); } catch (e) {}
+    for (const el of F) { const o = el._wcs || (el._wcs = {}); o.cx = cx; o.vid = WVE && WVE.get(el); o.neuf = 0; }
+    for (const el of F) try { siteDress(el, full, null, LU.get(el)); } catch (e) { const d = el.querySelector(":scope>.wcx-in"); if (d) d.remove(); el.removeAttribute("data-wcs-card"); }
     fabX();
   }
   /* ---------- page Échanges (0.42) : mise en forme seule, indépendante des fenêtres ouvertes par-dessus ----------
@@ -277,7 +299,7 @@
   const sitePath = () => !UI.off && (!!WCSF || !!fichePanel() || /^\/(collection|trades|marketplace|pulls|global-collection|settings|profile)(\/|$)/.test(location.pathname));
   function siteWatch() {
     if (!sitePath()) { if (WCSobs) { WCSobs.disconnect(); WCSobs = null; } return; }
-    if (!WCSobs) { WCSobs = new MutationObserver(M => { if (WCSraf || (UI.open && !(WBACK && sheet)) || M.every(m => { const x = m.target.closest ? m.target : m.target.parentNode; return x && x.closest && x.closest('#wcx,.wcx-in,[data-wcs-el="fin"]'); })) return; WCSraf = requestAnimationFrame(() => { WCSraf = 0; siteScan(); }); }); WCSobs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["aria-label", "src"] }); }
+    if (!WCSobs) { WCSobs = new MutationObserver(M => { if (WCSraf || (UI.open && !(WBACK && sheet)) || M.every(m => { const x = m.target.closest ? m.target : m.target.parentNode; return x && x.closest && x.closest('#wcx,.wcx-in,[data-wcs-el="fin"]'); })) return; for (const m of M) { const x = m.target.closest ? m.target : m.target.parentNode, c = x && x.closest && !x.closest(".wcx-in") && x.closest("[data-wcs-card]"); if (c && c._wcs) c._wcs.neuf = 1; } WCSraf = requestAnimationFrame(() => { WCSraf = 0; siteScan(); if (PKP && !PKP.fi) pkTic(true); }); }); WCSobs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["aria-label", "src"] }); }
   }
   /* doré de WikiUI à la place du vert de WikiMasters, sur toutes les pages du site (la variable --color-accent du site) ; ✕ rend le vert */
   const siteGold = () => document.documentElement.toggleAttribute("data-wcs-or", !UI.off);
@@ -292,9 +314,9 @@
   function siteStyle() {
     // deux feuilles : la commune, lourde (police, dessins), écrite une seule fois ; celle du design, réécrite à chaque changement
     const nos = t => t.replace(/#wcx(?![\w-])/g, ":is(#wcx-0,.wcx-in)"), feuille = id => { let x = document.getElementById(id); if (!x) { x = document.createElement("style"); x.id = id; document.head.appendChild(x); } return x; };
-    const base = feuille("wcx-site"), st = feuille("wcx-site-d"); if (!base.textContent) base.textContent = nos(CSS);
+    const base = feuille("wcx-site"), st = feuille("wcx-site-d"); if (!base.textContent) base.textContent = nos(CSS.split("\n").filter(l => /#wcx/.test(l) || !/^\s*[^\s@/*{}][^{}]*\{[^{}]*\}\s*(\/\*.*\*\/\s*)?$|^\s*@(font-face|keyframes)\b.*\}\s*$/.test(l)).join("\n")); // les règles sans #wcx sont déjà dans la feuille principale : recopiées, elles étaient vérifiées deux fois pour chaque élément de la page
     const m = D.rad / 15 * 100; // arrondi des cartes de WikiUI, en % de la carte (5/7)
-    st.textContent = nos(designCSS()) + `:is(#wcx-0,.wcx-in).wcx-in{position:absolute;inset:0;z-index:41;display:block}:is(#wcx-0,.wcx-in).wcx-in.wcx-fi{position:relative;inset:auto;z-index:auto}:is(#wcx-0,.wcx-in).wcx-in.wcx-dk{position:relative;inset:auto;z-index:auto;display:flex}:is(#wcx-0,.wcx-in).wcx-in:is(.wcx-vw,.wcx-tt){position:sticky;inset:var(--wcs-hs,0px) auto auto;z-index:30;display:block}:is(#wcx-0,.wcx-in).wcx-in.wcx-gb{position:static;display:contents}:is(#wcx-0,.wcx-in).wcx-in.wcx-dc{position:relative;inset:auto;z-index:auto;display:flex}html[data-wcs-al] :is(#wcx-0,.wcx-in).wcx-in.wcx-al{inset:auto 0 calc(100% + 6px);z-index:auto;display:flex}:is(#wcx-0,.wcx-in).wcx-in.wcx-sa{position:static;display:contents}:is(#wcx-0,.wcx-in).wcx-in:is(.wcx-set,.wcx-ps,.wcx-xv){position:relative;inset:auto;z-index:auto;display:block}:is(#wcx-0,.wcx-in).wcx-in.wcx-pk{inset:0 auto auto 50%;width:0;height:0;z-index:20}html:is([data-wcs],[data-wcs-fi],[data-wcs-ec],[data-wcs-p=profile]){--wcs-rad:${m.toFixed(3)}% / ${(m * 5 / 7).toFixed(3)}%}` + RAR.map(r => `html[data-wcs] [data-wcs-r=${r}],html[data-wcs-p] [data-wcs-rr=${r}]{--rc:${rarLine(r)};--rg:${frameGrad(LK(r).cadre)};--rt:${rarInk(r)}}`).join("");
+    st.textContent = nos(designTxt()) + `:is(#wcx-0,.wcx-in).wcx-in{position:absolute;inset:0;z-index:41;display:block}:is(#wcx-0,.wcx-in).wcx-in.wcx-fi{position:relative;inset:auto;z-index:auto}:is(#wcx-0,.wcx-in).wcx-in.wcx-dk{position:relative;inset:auto;z-index:auto;display:flex}:is(#wcx-0,.wcx-in).wcx-in:is(.wcx-vw,.wcx-tt){position:sticky;inset:var(--wcs-hs,0px) auto auto;z-index:30;display:block}:is(#wcx-0,.wcx-in).wcx-in.wcx-gb{position:static;display:contents}:is(#wcx-0,.wcx-in).wcx-in.wcx-dc{position:relative;inset:auto;z-index:auto;display:flex}html[data-wcs-al] :is(#wcx-0,.wcx-in).wcx-in.wcx-al{inset:auto 0 calc(100% + 6px);z-index:auto;display:flex}:is(#wcx-0,.wcx-in).wcx-in.wcx-sa{position:static;display:contents}:is(#wcx-0,.wcx-in).wcx-in:is(.wcx-set,.wcx-ps,.wcx-xv){position:relative;inset:auto;z-index:auto;display:block}:is(#wcx-0,.wcx-in).wcx-in.wcx-pk{inset:0 auto auto 50%;width:0;height:0;z-index:20}html:is([data-wcs],[data-wcs-fi],[data-wcs-ec],[data-wcs-p=profile]){--wcs-rad:${m.toFixed(3)}% / ${(m * 5 / 7).toFixed(3)}%}` + RAR.map(r => `html[data-wcs] [data-wcs-r=${r}],html[data-wcs-p] [data-wcs-rr=${r}]{--rc:${rarLine(r)};--rg:${frameGrad(LK(r).cadre)};--rt:${rarInk(r)}}`).join("");
   }
   const amiBtn = () => WCS && WCS.ami && AMIS[WCS.ami] ? `<button class="mt" data-a="amiopen" data-v="${esc(WCS.ami)}" aria-label="Créer un thème d'après les étiquettes de ${esc(WCS.ami)}">${IC.book}</button>` : "";
   const siteBtn = () => WCS && WCS.k !== "paquet" && !DOCK && innerWidth < 500 && WCS.z.querySelector("[data-wcs-card]") ? `<button class="mt" data-a="sitecols" aria-label="Cartes de large dans ${SITEP[WCS.k]} : ${siteCols(WCS.k)}, toucher pour ${siteCols(WCS.k) === 2 ? 4 : 2}">${IC.dens(siteCols(WCS.k))}</button>${amiBtn()}` : amiBtn();

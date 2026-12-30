@@ -6,8 +6,8 @@
      Choisir une vue recharge la page : le site redemande alors ses cartes tout seul. Recherche, rareté et étiquette du site s'appliquent par-dessus la vue ; le tri est celui de la vue.
      WVS = pages servies depuis le chargement ; WVE = exemplaire exact de chaque carte affichée ; WBACK = écran de WikiUI ouvert depuis cette page (panneau Affichage, file de prix), on y revient en le fermant. */
   let WVF = null;
-  const wvPer = () => UI.wvper === 50 ? 50 : 100; let WVS = [], WVE = null, WVL = [], WVP = load("wvpend", []), WVT = 0;
-  const wvLarge = () => innerWidth >= 500, wvPage = () => !UI.off && /^\/collection\/?$/.test(location.pathname);
+  const wvPer = () => UI.wvper === 50 ? 50 : 100; let WVS = [], WVE = null, WVP = load("wvpend", []), WVT = 0;
+  const wvLarge = () => LARG >= 500, wvPage = () => !UI.off && /^\/collection\/?$/.test(location.pathname);
   /* la vue à montrer, ou null (Collection normale) */
   function wvView(w) { w = w || UI.wv; if (!w) return null; if (w.id === PREPV) return Object.keys(PREP).length || WVS.length ? { id: PREPV, name: "À lancer", group: "none", cols: (UI.site || {}).collection || 4 } : null; /* vidée pendant la visite : gardée jusqu'au rechargement */ const s = VIEWS.find(x => x.id === w.id); return !s || (s.id === "tous" && !w.d) ? null : w.d ? Object.assign({}, w.d, { id: s.id, name: s.name, icon: s.icon, disp: s.disp }) : s; }
   const wvOn = () => wvPage() ? wvView() : null;
@@ -27,7 +27,7 @@
   const wvTag = t => { const x = TAGS.find(y => y.id === t.id) || t; return { id: t.id, user_id: x.user_id || uid(), name: t.name, color: t.color, created_at: x.created_at || "2026-01-01T00:00:00+00:00" }; };
   const wvEntry = e => Object.assign({ id: e.id, card: Object.assign({}, e.card, { rarity: rarOf(e), lang: (String(e.card.wikipedia_url || "").match(/\/\/(\w+)\.wikipedia/) || [0, "fr"])[1], created_at: e.obtained_at }), tags: (e.tags || []).map(wvTag), count: e.count || 1, card_id: e.card.id, starred: !!e.starred, user_id: e.user_id || uid(), is_shiny: !!e.is_shiny, obtained_at: e.obtained_at }, e.snapshot_rarity ? { snapshot_rarity: e.snapshot_rarity } : {});
   /* Collection du site ouverte : copie mise à jour une fois par chargement, comme à l'ouverture de Ma collection */
-  function wvSync() { if (WVT) return; WVT = Date.now(); if (!all().length) setTimeout(() => sync(true), 2500); else if (saleDue() || Date.now() - (META.syncedAt || 0) > 15 * 60e3) setTimeout(() => sync(false), 2500); }
+  function wvSync() { if (WVT) return; WVT = Date.now(); if (!all().length) setTimeout(() => sync(true), 3000); else if (saleDue() || Date.now() - (META.syncedAt || 0) > 15 * 60e3) setTimeout(() => sync(false), 3000); }
   /* appelé par notre window.fetch ; null = la demande part normalement */
   function wvFetch(url, input, init) {
     const m = url.match(/^(?:https?:\/\/[^/]+)?\/api\/my-collection(\/stats)?(?:\?|$)/); if (!m || String((init && init.method) || (input && input.method) || "GET").toUpperCase() !== "GET") return null; if (!wvOn()) return xvFetch(m, url, input, init);

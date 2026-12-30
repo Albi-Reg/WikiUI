@@ -75,7 +75,7 @@
     if (!r.ok) { const er = new Error("WikiMasters a refusé (" + r.status + ")."); er.status = r.status; throw er; }
     const t = await r.text(); return t ? JSON.parse(t) : null;
   }
-  const uid = () => { const e = Object.values(DB).find(x => x.user_id); return e ? e.user_id : null; };
+  let UIDM = null; const uid = () => { if (!UIDM) for (const i in DB) if (DB[i].user_id) { UIDM = DB[i].user_id; break; } return UIDM; }; // gardé : appelé pour chaque étiquette d'une vue
   let TAGS = load("tags", []); // toutes tes étiquettes, même celles posées sur aucune carte
   async function loadTags() {
     const u = uid(); if (!u) return;

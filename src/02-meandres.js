@@ -2,8 +2,9 @@
      Une pente continue, pliée par des ondes lisses, coupée en niveaux comme une carte topographique. Plus la rareté monte, plus la pente est plissée et les niveaux serrés
      (règle de Gabriel, 28/12) : C unie, puis PC, R, SR, UR, L en bandes pleines, et la légendaire shiny (S) en simple filet. REL = [bandes, force du pli, finesse] */
   const REL = { C: null, PC: [2.4, 0.55, 1], R: [3.4, 0.95, 1.1], SR: [4.4, 1.5, 1.25], UR: [5.2, 2.2, 1.4], L: [6, 3.1, 1.55], S: [7, 4.6, 1.6] }, MEA = new Map();
+  const MEAV = JSON.stringify(REL), MEAG = (x => x && x.v === MEAV ? x : { v: MEAV, d: {} })(load("mea", null)); let MEAt = 0; // tracés déjà calculés, gardés d'un chargement à l'autre (0.65)
   function meandres(k, s = 1) { // tracé SVG dans un cadre 300 × 420 ; s : échelle (plus grand = plus lâche)
-    const id = k + s; if (MEA.has(id)) return MEA.get(id); if (!REL[k]) { MEA.set(id, ""); return ""; }
+    const id = k + s; if (MEA.has(id)) return MEA.get(id); if (!REL[k]) { MEA.set(id, ""); return ""; } if (MEAG.d[id]) { MEA.set(id, MEAG.d[id]); return MEAG.d[id]; }
     const [n, a, f] = REL[k], pas = 6, W = 56, H = 77, F = [], O = [[0.9, 0.5, 0.3, 1], [-0.6, 1.1, 1.9, 0.8], [1.7, -0.9, 4.2, 0.5], [0.8, 2.1, 2.6, 0.42], [-2.4, 1.3, 5.1, 0.26], [2.9, 2.2, 0.9, 0.2]];
     let mn = 1e9, mx = -1e9, d = "";
     for (let j = 0; j <= H; j++) { F.push([]); for (let i = 0; i <= W; i++) { // le tour, hors du dessin, est très bas : toutes les courbes se referment
@@ -20,7 +21,7 @@
         for (;;) { const nx = V.get(c).pop(); if (nx == null) break; const o = V.get(nx); o.splice(o.indexOf(c), 1); if (nx === h0) break; B.push(nx); c = nx; }
         if (B.length < 7) continue; const Q = B.filter((_, i) => i % 2 === 0 || B.length < 14).map(q => P[q]), m = (p, q) => [Math.round((p[0] + q[0]) / 2), Math.round((p[1] + q[1]) / 2)]; let [X, Y] = m(Q[Q.length - 1], Q[0]); d += `M${X} ${Y}q`;
         Q.forEach((p, i) => { const [x, y] = m(p, Q[(i + 1) % Q.length]); d += (i ? " " : "") + `${Math.round(p[0]) - X} ${Math.round(p[1]) - Y} ${x - X} ${y - Y}`; X = x; Y = y; }); d += "z"; } }
-    d = d.replace(/ -/g, "-"); MEA.set(id, d); return d;
+    d = d.replace(/ -/g, "-"); MEA.set(id, d); if (Object.keys(MEAG.d).length < 12) { MEAG.d[id] = d; clearTimeout(MEAt); MEAt = setTimeout(() => store("mea", MEAG), 2000); } return d;
   }
   /* calque CSS : bandes pleines de couleur c, ou filet (trait) */
   function meaCalque(k, c, o, trait, s) {

@@ -211,12 +211,6 @@
   #wcx .acc .ok b{color:var(--w-vert)}
   #wcx .acc .bad{box-shadow:inset 0 0 0 1px var(--w-rouge-35)}
   #wcx .acc .bad b{color:var(--w-rouge)}
-  #wcx .tord{display:flex;flex-direction:column;gap:4px;margin-top:8px}
-  #wcx .tord>div{display:flex;align-items:center;gap:var(--w-ec-bar);padding:4px 4px 4px 10px;border-radius:var(--w-r-bande);background:var(--w-panneau)}
-  #wcx .tord i{width:10px;height:10px;border-radius:var(--w-r-rond);background:var(--c);flex:none}
-  #wcx .tord span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--w-t)}
-  #wcx .tord small{color:var(--w-doux);font-size:var(--w-t)}
-  #wcx .tord .ic{width:34px;height:34px;background:var(--w-bouton)}
   #wcx .netl{margin-top:8px;display:flex;flex-direction:column;gap:3px;font:var(--w-t) Menlo,ui-monospace,monospace;color:var(--w-doux)}
   #wcx .netl div{display:flex;gap:var(--w-ec-pil);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #wcx .netl small{margin-left:auto;color:var(--w-doux)}
@@ -297,7 +291,7 @@
   #wcx .btn{border:0;border-radius:var(--w-r-btn);background:var(--w-or);color:var(--w-fond);font-weight:700;padding:11px 16px}
   #wcx .btn.ghost{background:var(--w-bouton);color:var(--w-texte)}
   /* carte */
-  #wcx .cd{--s:calc(100cqw / 15);font-size:var(--s);position:relative;aspect-ratio:5/7;border-radius:.9em;padding:.42em;background:var(--frame);box-shadow:0 .5em 1.2em rgba(0,0,0,.4);overflow:hidden;--paper:#FBFAF7;--ink:#1B1A17;--soft:#6E6A63;--stat:rgba(27,26,23,.07);--shine:none;--blend:overlay;--so:1;--iw:calc(15em - 2 * .42em - 1.2em);--pd:.6em}
+  #wcx .cd{--s:calc(100cqw / 15);font-size:var(--s);position:relative;aspect-ratio:5/7;border-radius:.9em;padding:.42em;background:var(--frame);box-shadow:0 .5em 1.2em rgba(0,0,0,.4);overflow:hidden;--paper:#FBFAF7;--ink:#1B1A17;--soft:#6E6A63;--stat:rgba(27,26,23,.07);--shine:none;--blend:overlay;--so:1;--pd:.6em}
   #wcx .pp{position:absolute;inset:.42em;border-radius:.55em;background:var(--paper);color:var(--ink);display:flex;flex-direction:column;gap:.35em;padding:.6em;overflow:hidden}
   #wcx .top{display:flex;align-items:center;gap:.4em;font-size:.62em;font-weight:700}
   #wcx .rb{padding:.15em .55em;border-radius:var(--w-r-pil);background:var(--ink);color:var(--paper);letter-spacing:.05em}
@@ -460,13 +454,12 @@
   #wcx .ft.prop{border-style:dashed!important;background:color-mix(in srgb,var(--c) 30%,transparent)!important;animation:wcxpulse 1.6s ease-in-out infinite}
   @keyframes wcxpulse{50%{opacity:.6}}
   #wcx .pkok{flex:none;align-self:flex-end;margin:0 4px 2px 0;padding:0 10px;height:28px;border-radius:var(--w-r-pil);border:0;background:var(--w-or);color:var(--w-fond);font:800 var(--w-t) Inter,sans-serif}
-  #wcx .thdz{margin-left:auto}
   #wcx .thar .fsel{flex:1;max-width:none}
   #wcx .fic.own{border-color:var(--w-or);color:var(--w-or)}
   #wcx .cd .im img{transform:scale(var(--zm,1));transform-origin:50% var(--zo,50%);inset:-.085em;width:calc(100% + .17em);height:calc(100% + .17em);max-width:none!important;max-height:none!important}
   /* --- carte dessinée depuis le bas (0.20) --- */
-  #wcx .cd .pp{--pd:.6em;gap:var(--g,.35em);--bt:0em}
-  #wcx .cd.mini{--iw:calc(15em - 2 * .42em - 1.1em);--pd:.55em}
+  #wcx .cd .pp{--pd:.6em;gap:var(--g,.35em);}
+  #wcx .cd.mini{--pd:.55em}
   #wcx .cd>.tw{position:absolute;top:calc(var(--fr,.42em) + var(--pd) - .3em);z-index:6;height:auto;display:flex;align-items:flex-start;left:calc(var(--fr,.42em) + var(--pd) - .3em);right:calc(var(--fr,.42em) + var(--pd) - .3em);pointer-events:none}
   #wcx .cd>.tw .top{position:relative;inset:auto;z-index:auto}
   #wcx .cd .top .bdg{box-shadow:0 .1em .35em rgba(0,0,0,.35)}
@@ -683,8 +676,6 @@
   #wcx .fstyle.fv .chip.fp{width:40px;height:40px;min-height:40px;padding:0;border-radius:var(--w-r-rond);font-size:0;flex:none}
   #wcx .ths .chip small{opacity:.7;font-weight:500}
   #wcx .ths .chip.cur{box-shadow:0 0 0 2px var(--w-fond),0 0 0 4px var(--w-or)}
-  #wcx .ths .thw{margin-top:8px}
-  #wcx .ths .thw h5{margin:0 0 6px}
   #wcx .ths .tsb .btn.ghost{flex:none}
   /* fond de vue : bandeau de synchro sous l'en-tête */
   #wcx .ths .tedit{margin-top:8px}
@@ -1082,7 +1073,6 @@
   html[data-wcs=paquet] [data-wcs-card]:has(>:not(.wcx-in) button) .trt{margin-right:34px}
   html[data-wcs=paquet] main [data-wcs-card]:hover{transform:none}
   html[data-wcs=paquet] [data-wcs-card]:has(>:not(.wcx-in) button) .trt>.st{display:none} /* le vrai bouton favori est là */
-  .wcx-in .blt{display:none} /* le toucher va à la carte du site : rien à toucher ici */
   #wcx .amb{display:flex;flex-direction:column;gap:var(--w-ec);margin-top:var(--w-ec)}
   #wcx .amb>*{margin:0}
   #wcx .amb .chip small{margin-left:6px;opacity:.7;font-size:var(--w-t)}

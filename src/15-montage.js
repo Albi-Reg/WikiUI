@@ -127,17 +127,17 @@
   })();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
   // chargement de la collection mémorisée (et reprise de l'ancien stockage)
-  (async () => {
+  let repris = false, lues = 0; (async () => {
     try {
-      const old = load("cards", null);
+      const old = load("cards", null); repris = !!old || Object.keys(DB).length > 0; // cartes captées avant la fin de la lecture : à enregistrer
       idbGet("font").then(x => { if (x && x.buf) return installFont(x.name, x.buf).then(() => { if ([...Object.values(D.look), ...Object.values(DR), ...D.fins.map(f => f.look), ...Object.values(FDR)].some(L => L.typo && L.typo.preset === "Ma police")) fontLooks("Ma police"); }); }).catch(() => {});
       if (DEV) idbGet("netlog").then(x => { if (Array.isArray(x)) NETLOG = x.concat(NETLOG).slice(-NET_MAX); }).catch(() => {});
       const saved = await idbGet("cards");
-      const base = saved || old || {};
+      const base = saved || old || {}; lues = Object.keys(saved || {}).length;
       for (const [id, e] of Object.entries(base)) if (!DB[id] && e && e.card) DB[id] = slim(e);
       if (old) { localStorage.removeItem(K + "cards"); idbSet("cards", DB); }
     } catch (e) { console.warn("[WikiUI] IndexedDB indisponible", e); }
-    dbReady = true; const mig = saleMigrate(); saleCap(); saveCards(); render(); rsvSoon();
+    dbReady = true; const mig = saleMigrate(); saleCap(); if (repris || mig || Object.keys(DB).length !== lues) saveCards(); else siteDirty(); render(); if (root && !document.hidden && !UI.open && sitePath()) { siteWatch(); WCSdirty = false; siteScan(true); } /* tout de suite, sans attendre le prochain passage */ setTimeout(() => { if (!UI.off && !document.getElementById("wcx-site")) siteStyle(); }, 300); /* prête avant la première page à habiller */ rsvSoon();
     if (mig && UI.open && all().length) setTimeout(() => sync(false), 1500);
     if (UI.open && !all().length) sync(true);
   })();
