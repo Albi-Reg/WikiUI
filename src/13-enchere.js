@@ -2,7 +2,7 @@
      Même structure que la fiche : colonnes, notre carte, barre d'action (la même que dans la fiche), puis les vrais blocs de prix et de mise du site, et la barre de retour (13-fiche-nav.js).
      data-wcs-ec sur <html> ; data-wcs-ep = rôle d'un élément : page, back, h1, wiki, vend, info, mise, hist. data-wcs-f = mk / wish / carte / vu, comme dans la fiche.
      0.57 : un seul bloc : Vendu par, Mise de départ s'il n'y a pas de mise, Temps restant, puis les mises lues dans l'historique du site (la plus haute = prix actuel).
-     « Miser » n'est jamais déplacé ni touché. Ce qui n'est pas reconnu reste tel quel (jamais vu : sa propre enchère, enchère où l'on mène, enchère terminée). */
+     0.66 : barre « vente » (vendeur, prix, temps restant ; dépliée = les mises) à la place de ce bloc, et vrai bouton Miser posé, invisible, sur le nôtre (jamais touché par le script). Ce qui n'est pas reconnu reste tel quel (jamais vu : sa propre enchère, enchère où l'on mène, enchère terminée). */
   /* historique des mises, lu dans la page ; null si une seule ligne n'est pas comprise : la page garde alors ses deux blocs */
   function enchMises(m, evite) {
     const tx = x => x.textContent.replace(/\s+/g, " ").trim(), D = /\d{1,2}(?:er)? \S+ (?:\d{4} )?à \d{1,2}[:h]\d{2}/, h = [...m.querySelectorAll("h2,h3,h4,p,div")].filter(x => !x.closest(".wcx-in") && /^Historique des mises ?\(\d+\)$/.test(tx(x))).pop(); if (!h) return null;
@@ -19,20 +19,31 @@
     for (const x of R) { pose(x, "col"); for (let e = x.parentNode; e !== info; e = e.parentNode) pose(e, "plat"); }
     for (const e of [info, ...info.querySelectorAll("*")]) if (e === info || M.get(e) === "plat") for (const x of e.children) if (!M.has(x) && !x.classList.contains("wcx-in")) pose(x, "cache");
     pose(H.B, "hist"); M.set(vend, "cache"); const a = vend.querySelector('a[href^="/profile/"]'), lien = (n, u) => u ? `<a href="${esc(u)}">${esc(n)}</a>` : esc(n), met = (X, c, h) => { X.className = "wcx-in " + c; if (X._h !== h) { X._h = h; X.innerHTML = h; } if (X.parentNode !== info) info.appendChild(X); };
-    met(V, "wcx-ev", `<span>Vendu par</span><b>${lien(v[1], a && a.getAttribute("href"))}</b>`); if (!H.L.length) { if (E.isConnected) E.remove(); return; }
+    met(V, "wcx-ev", `<span>Vendu par</span><b>${lien(v[1], a && a.getAttribute("href"))}</b>`);
+    const dep = H.L.length ? null : R[0].textContent.replace(/\D/g, ""); ENCH.vt = { nom: v[1], L: H.L, px: H.L.length ? H.L[0].p : dep ? +dep : null, r: R[R.length - 1], h: `<div><span class="n">Vendu par</span><b>${lien(v[1], a && a.getAttribute("href"))}</b></div>` + H.L.map((x, i) => `<div${i ? "" : ' class="on"'}><span class="n">${lien(x.nom, x.u)}</span><small>${esc(x.d)}</small><b>${nf(x.p)} W</b></div>`).join("") }; if (!H.L.length) { if (E.isConnected) E.remove(); return; }
     met(E, "wcx-eh", H.L.map((x, i) => `<div${i ? "" : ' class="on"'}><span class="n">${lien(x.nom, x.u)}</span><small>${esc(x.d)}</small><b>${nf(x.p)} W</b></div>`).join(""));
   }
   /* « Se termine dans 2h 52m » → « 2h 52m » : le texte du site reste dans la page, la durée est recopiée à chaque changement */
   let EFIN = null;
   function enchFin(r) {
     if (EFIN && EFIN.r === r && r) return; if (EFIN) { EFIN.o.disconnect(); for (const x of EFIN.r.querySelectorAll("[data-wcs-fn]")) x.removeAttribute("data-wcs-fn"); EFIN = null; } if (!r) return;
-    const lit = () => { const L = [...r.querySelectorAll("*")].filter(x => /^Se termine dans\s+\S/.test(x.textContent.trim())), el = L.pop(); for (const x of r.querySelectorAll("[data-wcs-fn]")) if (x !== el) x.removeAttribute("data-wcs-fn"); if (el) topAttr(el, "data-wcs-fn", el.textContent.replace(/\s+/g, " ").trim().slice(16)); };
+    const lit = () => { const L = [...r.querySelectorAll("*")].filter(x => /^Se termine dans\s+\S/.test(x.textContent.trim())), el = L.pop(); for (const x of r.querySelectorAll("[data-wcs-fn]")) if (x !== el) x.removeAttribute("data-wcs-fn"); if (el) topAttr(el, "data-wcs-fn", el.textContent.replace(/\s+/g, " ").trim().slice(16)); venteTps(); };
     const o = new MutationObserver(lit); o.observe(r, { childList: true, characterData: true, subtree: true }); EFIN = { r, o }; lit();
   }
-  let ENCH = null; // { P : conteneur commun, w : colonne de la carte, el : la carte, id }
+  /* barre « vente » de l'enchère : lue par enchBloc, null si la page n'est pas comprise en entier (le bloc du site reste alors affiché) */
+  function venteHTML(ed) {
+    const V = ENCH && ENCH.vt; if (!V) return ed ? `<div class="finfo"><span class="fc"><small>le bloc de WikiMasters reste affiché ici</small></span></div>` : "";
+    const n = V.L.length, o = ENCH.dep && !ed;
+    return `<button class="finfo n3 fvt${o ? " open" : ""}" data-a="vdep" aria-expanded="${!!o}"><span class="fl"><small>${n ? n + (n > 1 ? " mises" : " mise") : "Vendu par"}</small><u>${esc(V.nom)}</u></span><span class="fc av"><b>${V.px == null ? "—" : nf(V.px) + " W"}</b><small>${n ? "prix actuel" : "mise de départ"} ${o ? "▴" : "▾"}</small></span><span class="fr"><small>Reste</small><u class="tps"></u></span></button>` + (o ? `<div class="fvl">${V.h}</div>` : "");
+  }
+  function venteTps() { const t = FBAR && FBAR.querySelector(".fvt .tps"), V = ENCH && ENCH.vt; if (!t || !V) return; const f = V.r.querySelector("[data-wcs-fn]"), x = f ? f.getAttribute("data-wcs-fn") : V.r.textContent.replace(/\s+/g, " ").replace("Temps restant", "").trim(); if (t.textContent !== x) t.textContent = x; }
+  /* montant affiché sur « Miser » = toujours celui du champ du site */
+  function bidLu() { if (!ENCH || !ENCH.mi) return; const b = ENCH.P.querySelector("[data-wcs-f=bid]"), i = ENCH.mi.querySelector('input[aria-label="Montant de la mise"],input'), v = i ? +String(i.value).replace(/\D/g, "") : 0, o = b ? { v, no: b.disabled } : null; if (JSON.stringify(o) !== JSON.stringify(ENCH.bid || null)) { ENCH.bid = o; if (FBAR && FBAR.isConnected) ficheBarre(); } }
+  for (const n of ["input", "change", "click", "pointerdown"]) document.addEventListener(n, ev => { if (ENCH && ENCH.mi && ENCH.mi.contains(ev.target)) { bidLu(); setTimeout(bidLu, 0); setTimeout(bidLu, 80); } }, true);
+  let ENCH = null; // { P : conteneur commun, w : colonne de la carte, el : la carte, id, vt : vente lue, mi : bloc de mise, bid : montant, dep : vente dépliée }
   const enchId = () => (location.pathname.match(/^\/marketplace\/([^/]+)\/?$/) || [])[1] || "";
   function enchOff() {
-    const de = document.documentElement; if (!ENCH && !de.hasAttribute("data-wcs-ec")) return; de.removeAttribute("data-wcs-ec"); const el = ENCH && ENCH.el; ENCH = null; for (const c of ["eh", "ev", "ep"]) siteHost("wcx-" + c).remove(); enchFin(null);
+    const de = document.documentElement; if (!ENCH && !de.hasAttribute("data-wcs-ec")) return; de.removeAttribute("data-wcs-ec"); de.removeAttribute("data-wcs-vt"); de.removeAttribute("data-wcs-bn"); const el = ENCH && ENCH.el; ENCH = null; for (const c of ["eh", "ev", "ep"]) siteHost("wcx-" + c).remove(); enchFin(null);
     for (const x of document.querySelectorAll('[data-wcs-ep="info"],[data-wcs-ep="mise"]')) x.style.removeProperty("--ecg");
     for (const a of ["ep", "ew"]) for (const x of document.querySelectorAll(`[data-wcs-${a}]`)) x.removeAttribute("data-wcs-" + a);
     if (!WCSF) { for (const x of document.querySelectorAll("[data-wcs-f]")) x.removeAttribute("data-wcs-f"); if (PKP && PKP.fi) pkFiche(null); ficheBarreOff(); }
@@ -49,7 +60,7 @@
     if (!document.getElementById("wcx-site")) siteStyle(); if (full) WCSix = null;
     let P = el.parentNode; while (P !== m && !P.contains(h1)) P = P.parentNode;
     let c = el; while (c.parentNode !== P && [...c.parentNode.children].filter(x => !x.classList.contains("wcx-in")).length < 2) c = c.parentNode;
-    if (ENCH && (ENCH.el !== el || ENCH.id !== id)) enchOff(); ENCH = { P, w: c.parentNode, el, id };
+    if (ENCH && (ENCH.el !== el || ENCH.id !== id)) enchOff(); ENCH = Object.assign(ENCH || {}, { P, w: c.parentNode, el, id, vt: null });
     const tx = x => x.textContent.replace(/\s+/g, " ").trim(), hors = x => !x.closest(".wcx-in,[data-wcs-card]"), Q = q => [...m.querySelectorAll(q)].filter(hors), M = new Map(), F = new Map(), pose = (x, v, N) => { if (x && !(N || M).has(x)) (N || M).set(x, v); };
     pose(P, "page"); pose(Q("a,button").find(x => /^←?\s*Retour au marché$/.test(tx(x))), "back"); pose(Q("a,button").find(x => /^Signaler l.image$/.test(tx(x))), "sig", F); pose(h1, "h1");
     const wk = Q('a[href*="wikipedia.org"]').find(x => /\/wiki\//.test(x.href)); if (wk && !tx(wk)) pose(wk, "wiki");
@@ -57,15 +68,18 @@
     for (const f of Q(".card-frame")) { if (f.parentElement.closest(".card-frame") || f.contains(el)) continue; const t = tx(f); if (f.querySelector('input[aria-label="Montant de la mise"]') || /Votre solde/.test(t)) pose(f, "mise"); else if (/Temps restant/.test(t)) pose(f, "info"); }
     const mk = Q("button,a").find(x => x.querySelector("svg.lucide-chart-line") || /Vue du marché/.test((x.getAttribute("aria-label") || "") + x.title + tx(x))), ws = wishSite(m), cr = credSite(m); pose(mk, "mk", F); pose(ws, "wish", F); if (cr) pose(cr.el, "vu", F); pose(el.parentNode, "carte", F);
     const tp = Q("p,span,div").filter(x => tx(x) === "Temps restant").pop(); enchFin(tp && tp.closest(".card-frame")); if (tp) siteMark(tp.parentNode, "fin"); // compte à rebours : ne relance pas l'habillage chaque seconde
-    { const el = k => ([...M].find(([, v]) => v === k) || [])[0], mi = el("mise"), b = mi && [...mi.querySelectorAll("button")].find(x => /^Miser/.test(tx(x))); enchBloc(m, el("info"), el("vend"), mi, M, pose, tp); if (b && b.parentNode !== mi && b.parentNode.querySelector("input")) pose(b.parentNode, "mrow"); }
+    { const el = k => ([...M].find(([, v]) => v === k) || [])[0], mi = el("mise"), b = mi && [...mi.querySelectorAll("button")].find(x => /^Miser/.test(tx(x))); enchBloc(m, el("info"), el("vend"), mi, M, pose, tp); ENCH.mi = mi; pose(b, "bid", F); if (b && b.parentNode !== mi && b.parentNode.querySelector("input")) pose(b.parentNode, "mrow"); }
     for (const [a, N] of [["ep", M], ["f", F]]) { for (const x of m.querySelectorAll(`[data-wcs-${a}]`)) if (!N.has(x)) x.removeAttribute("data-wcs-" + a); for (const [x, k] of N) topAttr(x, "data-wcs-" + a, k); }
     for (const x of m.querySelectorAll("[data-wcs-ew]")) if (x !== ENCH.w) x.removeAttribute("data-wcs-ew"); topAttr(ENCH.w, "data-wcs-ew", ""); topAttr(document.documentElement, "data-wcs-ec", lefty() ? "g" : "");
     FCR = cr ? cr.u : "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"; siteDress(el, full, { big: true, other: true });
     const o = all().find(x => x.card.wikipedia_title === s.t && rarOf(x) === s.r); // déjà à soi, même rareté : les étiquettes de la colonne sont celles de son propre exemplaire
     if (o) pkFiche(o.id, el); else pkFiche("ench", el, entSite(s, m, id));
-    if (innerWidth < 500 && FBAR && FBAR.isConnected) { // vides laissés par le site sous la carte et sous la ligne du crédit : ce qui suit remonte
-      const colle = (x, haut) => { const y = parseFloat(x.style.getPropertyValue("--ecg")) || 0, d = Math.round(x.getBoundingClientRect().top - y - haut.getBoundingClientRect().bottom) - 6; topVar(x, "--ecg", (d > 2 && d < 200 ? -d : 0) + "px"); }, nf = m.querySelector('[data-wcs-ep="info"]'), mi = m.querySelector('[data-wcs-ep="mise"]');
-      colle(FBAR, el); if (nf && FBAR.compareDocumentPosition(nf) & 4) colle(nf, FBAR); if (nf && mi && nf.compareDocumentPosition(mi) & 4) colle(mi, nf); ficheCale(); }
+    bidLu(); enchCale();
+  }
+  function enchCale() { // vides laissés par le site sous la carte et sous la ligne du crédit : ce qui suit remonte
+    if (!ENCH || innerWidth >= 500 || !FBAR || !FBAR.isConnected) return; const m = ENCH.P, vu = x => x && x.getBoundingClientRect().height ? x : null;
+    const colle = (x, haut) => { const y = parseFloat(x.style.getPropertyValue("--ecg")) || 0, d = Math.round(x.getBoundingClientRect().top - y - haut.getBoundingClientRect().bottom) - 6; topVar(x, "--ecg", (d > 2 && d < 200 ? -d : 0) + "px"); }, nf = vu(m.querySelector('[data-wcs-ep="info"]')), mi = vu(m.querySelector('[data-wcs-ep="mise"]'));
+    colle(FBAR, ENCH.el); let h = FBAR; for (const x of [nf, mi]) if (x && h.compareDocumentPosition(x) & 4) { colle(x, h); h = x; } ficheCale();
   }
   /* boutons sans objet sur cette carte : retirés de la barre (l'agencement choisi reste enregistré) */
   const enchBtn = (h, e) => { const non = c => { h = h.replace(new RegExp(`<(button|a) class="ib ${c}[" ][^>]*>.*?</\\1>`), ""); }; if (!e.card.wikipedia_url) non("art"); if (!e.card.id) non("pw"); return h; };

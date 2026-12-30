@@ -590,7 +590,11 @@
   #wcx .ib.star.on{color:var(--w-or);box-shadow:inset 0 0 0 1.5px var(--w-or)}
   #wcx .ib.tgb{background:var(--w-panneau);color:var(--w-texte);border:1.5px solid transparent;background:linear-gradient(var(--w-panneau),var(--w-panneau)) padding-box,linear-gradient(135deg,var(--w-rouge),var(--w-or),var(--w-vert),#6FB7FF,#C49BFF) border-box}
   #wcx .ib.tgb svg{width:22px;height:22px}
-  #wcx .ib.pnext{flex:2.2;background:var(--w-or);color:var(--w-fond);font:700 14px Inter,sans-serif}
+  #wcx .facts .ib.pnext{flex:3 1 0;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;background:var(--w-or);color:var(--w-fond);font:700 15px Inter,sans-serif;white-space:nowrap}
+  #wcx .facts.fv .ib.pnext{flex:1 1 0}
+  #wcx .facts.fv .ib.pnext span{display:none}
+  #wcx .facts .eb:has(.pnext){flex:3 1 0}
+  #wcx .facts .ib.pnext.no{opacity:.4}
   #wcx .qbar.pk{background:var(--w-vert-14);color:var(--w-vert)}
   #wcx .fcol>.ib{flex:none;width:100%}
   #wcx .finfo{position:relative;overflow:hidden;flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:var(--w-ec-bar);width:100%;margin-top:10px;padding:8px 12px;border:0;border-radius:var(--w-r-bande);background:var(--w-panneau);text-align:left}
@@ -618,10 +622,10 @@
   #wcx .fmore .uid{font-size:var(--w-t);color:var(--w-doux)}
   #wcx .fmore>div>b{font:700 var(--w-t) var(--w-f-num);white-space:nowrap;display:flex;align-items:center;gap:var(--w-ec-pil)}
   #wcx .fmore .bdg{font-size:var(--w-t)}
-  #wcx .fbar{flex:none;display:flex;gap:var(--w-ec-bar);padding:8px 0 calc(10px + env(safe-area-inset-bottom))}
-  #wcx .fbar button{height:48px;border:0;border-radius:var(--w-r-act);background:var(--w-panneau);font-size:22px;width:56px}
-  #wcx .fbar .back{flex:1;font-size:15px;font-weight:700}
-  #wcx .fbar small{color:var(--w-doux);font-weight:500;margin-left:6px}
+  #wcx .fbar{flex:none;display:flex;gap:var(--w-ec-bar);margin:10px 0 calc(10px + env(safe-area-inset-bottom));padding:8px;border:1px solid var(--w-trait);border-radius:var(--w-r-bloc);background:var(--w-panneau)}
+  #wcx .fbar button{height:var(--cible-toucher);border:0;border-radius:var(--w-r-btn);background:var(--w-bouton);font:400 24px/1 Inter,sans-serif;width:56px}
+  #wcx .fbar .back{flex:1;font:600 15px Inter,sans-serif}
+  #wcx .fbar small{color:var(--w-doux);font:500 var(--w-t) Inter,sans-serif;margin-left:6px}
   #wcx .fbar button:disabled{opacity:.3}
   /* --- 0.26 : ventes récentes (fiche) --- */
   #wcx .fsales{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}
@@ -632,6 +636,13 @@
   #wcx .fmain>.fcard{align-self:stretch;min-height:0}
   #wcx .fmain>.fcol{width:64px}
   #wcx .fmain>.fcol.c2{width:84px}
+  /* file de prix (0.66) : colonne de la même hauteur que la carte, comme sur les autres écrans carte */
+  #wcx .fiche.qm:not(.ed) .fmain:not(:has(>:nth-child(3))){container-type:size;align-items:center;--qc:0px}
+  #wcx .fiche.qm:not(.ed) .fmain:has(>.fcol){--qc:72px}
+  #wcx .fiche.qm:not(.ed) .fmain:has(>.fcol.c2){--qc:92px}
+  #wcx .fiche.qm:not(.ed) .fmain:not(:has(>:nth-child(3)))>:is(.fcard,.fcol){align-self:center;height:calc(min(100cqw - var(--qc),(100cqh - 80px) * 5 / 7) * 1.4)}
+  #wcx .fiche.qm:not(.ed) .fmain:not(:has(>:nth-child(3)))>.fcard>.fcw{--fw:min(100cqw,calc(100cqh * 5 / 7));top:0}
+  #wcx .fiche.qm:not(.ed) .fmain>.fcol{box-sizing:border-box;padding:10px 0;border-radius:29px;background:var(--w-panneau)}
   #wcx .fcol.c2 .ftags{display:grid;align-content:start;grid-template-columns:repeat(2,38px);justify-content:center;gap:6px 6px}
   #wcx .facts.fb{margin-top:10px}
   #wcx .facts .ib.tgb{flex:1}
@@ -771,6 +782,8 @@
   #wcx .chip.cpr i{width:18px;height:18px;border-radius:var(--w-r-rond);flex:none}
   /* fiche personnalisable sur place (0.35) : crayon, barres et blocs en édition */
   #wcx .fpen{position:absolute;top:0;left:0;z-index:7;display:flex;gap:var(--w-ec)}
+  #wcx .fiche>.fpen{top:calc(10px + env(safe-area-inset-top));left:12px}
+  #wcx.lefty .fiche>.fpen{right:12px}
   #wcx.lefty .fpen{left:auto;right:0;flex-direction:row-reverse}
   #wcx .finfo.n2{grid-template-columns:1fr 1fr}
   #wcx .finfo.n1{grid-template-columns:1fr}
@@ -1565,15 +1578,12 @@
   /* barre de retour */
   #wcx.wcx-nv.wcx-in{position:fixed;inset:auto 12px var(--nvb,14px);z-index:60;display:flex;gap:var(--w-ec-bar);height:60px;box-sizing:border-box;padding:8px;border:1px solid var(--w-trait);border-radius:var(--w-r-bloc);background:var(--w-verre-plein);box-shadow:var(--w-ombre);pointer-events:none;transition:opacity .16s;animation:wcxfade .16s ease}
   #wcx.wcx-nv :is(.nvb,.nvr){box-sizing:border-box;height:var(--cible-toucher);border-radius:var(--w-r-btn);background:var(--w-bouton);color:var(--w-texte);display:flex;align-items:center;justify-content:center;text-decoration:none}
-  #wcx.wcx-nv .nvg{flex:1;min-width:0;display:flex;align-items:center}
-  #wcx.wcx-nv .nvb{flex:none;width:var(--cible-toucher);font:400 24px/1 Inter,sans-serif}
-  #wcx.wcx-nv .nvn{flex:1;text-align:center;font:600 14px Inter,sans-serif}
-  #wcx.wcx-nv .nvn small{margin-left:4px;font:500 var(--w-t) Inter,sans-serif;color:var(--w-doux)}
-  #wcx.wcx-nv.lefty{flex-direction:row-reverse}
+  #wcx.wcx-nv .nvb{flex:none;width:56px;font:400 24px/1 Inter,sans-serif}
   #wcx.wcx-nv a.nvb{pointer-events:auto;-webkit-tap-highlight-color:transparent}
   #wcx.wcx-nv a.nvb:active{filter:brightness(1.35)}
   #wcx.wcx-nv .nvb.no{color:color-mix(in srgb,var(--w-doux) 45%,var(--w-bouton))}
-  #wcx.wcx-nv .nvr{flex:none;width:var(--cible-toucher)}
+  #wcx.wcx-nv .nvr{flex:1;min-width:0;font:600 15px Inter,sans-serif}
+  #wcx.wcx-nv .nvr small{margin-left:6px;font:500 var(--w-t) Inter,sans-serif;color:var(--w-doux)}
   [data-wcs-nt0]{-webkit-clip-path:var(--nvt);clip-path:var(--nvt)}
   [data-wcs-no]{pointer-events:none!important}
   [data-wcs-nc]{box-sizing:border-box;min-width:var(--ncw);min-height:var(--nch)}
@@ -1591,6 +1601,19 @@
   html[data-wcs-ec] [data-wcs-ep=vend]{color:var(--w-doux);font-size:13px;text-align:center}
   html[data-wcs-ec=g] [data-wcs-ep=mrow]{flex-direction:row-reverse} /* Miser côté pouce ; − montant + garde son sens */
   html[data-wcs-ec] [data-wcs-ep=mise] p{color:var(--w-doux)}
+  html[data-wcs-ec][data-wcs-vt] [data-wcs-ep=info][data-wcs-ep]{display:none} /* remplacé par la barre « vente » */
+  html[data-wcs-ec] [data-wcs-ep=mise]:has([data-wcs-f=bid][data-wcs-pose]),html[data-wcs-ec] [data-wcs-ep=mise] :has([data-wcs-f=bid][data-wcs-pose]){position:static;overflow:visible}
+  #wcx .finfo.fprec{display:flex;gap:10px;min-height:var(--cible-toucher);text-align:left}
+  #wcx .finfo.fprec b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 14px Inter,sans-serif;color:var(--w-texte)}
+  #wcx .finfo.fprec i{font:700 17px var(--w-f-num);font-style:normal;color:var(--w-or);white-space:nowrap}
+  #wcx .finfo.fvt u{text-decoration:none;font:600 13px Inter,sans-serif;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  #wcx .fvl{display:flex;flex-direction:column;margin-top:6px;padding:2px 14px;border-radius:var(--w-r-bande);background:var(--w-panneau)}
+  #wcx .fvl>div{display:flex;align-items:center;gap:10px;min-height:36px;font:500 14px Inter,sans-serif;color:var(--w-texte)}
+  #wcx .fvl>div+div{border-top:1px solid var(--w-trait)}
+  #wcx .fvl .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #wcx .fvl small{font-size:var(--w-t);color:var(--w-doux)}
+  #wcx .fvl a{color:inherit;text-decoration:none}
+  #wcx .fvl .on b{color:var(--w-or)}
   html[data-wcs-ec] :is([data-wcs-ep=hist],[data-wcs-ep=cache]){display:none}
   html[data-wcs-ec] [data-wcs-ep=info]:has(>.wcx-ev){display:grid;grid-template-columns:minmax(0,1fr);grid-auto-columns:max-content;gap:0 16px;padding:10px 14px}
   html[data-wcs-ec] [data-wcs-ep=plat]{display:contents}
@@ -1643,8 +1666,6 @@
   #wcx .pkb.star{color:var(--w-or)}
   #wcx .pkb.rcy{color:var(--w-rouge);background:color-mix(in srgb,var(--w-rouge) 14%,var(--w-panneau))}
   #wcx .pkb.rcy:disabled{opacity:.4}
-  #wcx.wcx-nv.solo{left:auto;padding:8px}
-  #wcx.wcx-nv.solo.lefty{left:12px;right:auto}
   html:is([data-wcs-fi],[data-wcs-ec]) [data-wcs-f=nul]{border:0;margin:0;padding:0;min-height:0}
   #wcx .fcr{display:flex;align-items:center;justify-content:space-between;gap:var(--w-ec-bar);min-height:32px;margin-top:8px;font:500 var(--w-t) Inter,sans-serif;color:var(--w-doux)}
   #wcx .fcr .fsg{display:flex;align-items:center;gap:5px;min-height:32px;white-space:nowrap}

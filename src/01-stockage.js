@@ -22,7 +22,7 @@
   const DEV = true;
   let PAGE = {}, SELALL = false;
   for (const v of VIEWS) { if (v.per === 0) v.per = 500; if (v.per === 25) v.per = 50; if (v.group === "category") v.group = "scat"; } // 0.9 : plus de mode infini ; 0.14 : plus de catégorie exacte
-  let QUEUE = load("pq", []), qMode = false; const saveQ = () => store("pq", QUEUE);
+  let QUEUE = load("pq", []), qMode = false, QPREV = null, QAT = null; /* QPREV : dernière carte vérifiée ; QAT : carte de la file à reprendre après l'avoir revue */ const saveQ = () => store("pq", QUEUE);
   let CS = load("cardstyle", {}); const saveCS = () => store("cardstyle", CS);
   for (const k of Object.keys(CS)) { const o = CS[k]; if (o && o.frame) { delete o.frame; if (!Object.keys(o).length) delete CS[k]; } } // 0.7 : plus de cadre par carte // style propre à une carte (clé : id de la carte) // page affichée par vue (non mémorisée) ; nombre de cartes déjà dévoilées en mode infini
 
