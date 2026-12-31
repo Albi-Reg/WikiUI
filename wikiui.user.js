@@ -5403,6 +5403,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   .wkp.k{color:var(--w-vert)}
   .wkp.p{display:grid;justify-items:center;padding:3px 9px;border-radius:var(--w-r-bande);color:var(--w-texte);font-weight:500}
   .wkp.p.v b{color:var(--w-texte)}
+  .wkp.p.v~.tile{opacity:.5} /* en vente : estompée dans À lancer (0.69, validé par Gabriel le 31/12) */
   .wkp.p:not(.v) b{font-weight:700;color:var(--w-or)} /* vue À lancer : mise et durée notées */
   html[data-wcs-dk] #wcx.wcx-dk{order:10;flex:none;width:var(--cible-toucher);margin:0;justify-content:flex-end}
   html[data-wcs-dk] #wcx.wcx-dk[data-sel]{width:96px}
