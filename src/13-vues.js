@@ -9,17 +9,23 @@
   /* changer de vue sans recharger (essai, 0.68, accord de Gabriel, 31/12) : on demande à la navigation interne du site (Next.js, window.next.router) de quitter la Collection puis d'y revenir ; elle la reconstruit et redemande ses cartes, auxquelles wvFetch répond.
      Aucun geste simulé, aucune action de jeu. Pendant ce temps, un écran d'attente garde l'en-tête en place. Si une étape manque (navigation absente, page gardée en mémoire, pas de demande), rechargement classique, et plus d'essai pendant 24 h (wcx:doux).
      WVD = 0 au repos, 1 en train de quitter, 2 en train de revenir ; WVQ = dernière demande de cartes du site */
-  let WVD = 0, WVQ = 0;
+  let WVD = 0, WVQ = 0, WVA = 0; // WVA : dernière réponse du site lui-même (vue « Toutes »)
   const wvDur = () => { if (/^\/collection\/?$/.test(location.pathname)) location.reload(); else location.assign("/collection"); };
   async function wvDoux() {
     if (WVD) return; const R = window.next && window.next.router, main = document.querySelector("main"), old = (DOCK && DOCK.P) || (main && main.firstElementChild); if (!R || typeof R.replace !== "function" || !old || LARG >= 500 || Date.now() - load("doux", 0) < 864e5) return wvDur();
     const att = async (f, ms) => { for (const t = performance.now(); performance.now() - t < ms;) { if (f()) return true; await new Promise(r => setTimeout(r, 30)); } return false; };
     const V = document.querySelector(".wcx-vw"), C = hote(); C.className = "wcx-in wcx-tr"; C.innerHTML = '<i class="los"></i>'; if (V) { const r = V.getBoundingClientRect(), k = V.cloneNode(true); k.style.cssText = `position:absolute;inset:0 0 auto;height:${Math.round(r.bottom)}px;margin:0;box-sizing:border-box;padding-top:${getComputedStyle(V).paddingTop}`; k.classList.add("att"); C.prepend(k); const a = V.querySelector(".views"), b = k.querySelector(".views"); document.body.appendChild(C); if (a && b) b.scrollLeft = a.scrollLeft; } else document.body.appendChild(C);
-    const fin = () => { WVD = 0; for (const h of WVH) h.classList.remove("att"); C.remove(); };
+    const fin = () => { WVD = 0; document.documentElement.removeAttribute("data-wcs-vr"); for (const h of WVH) h.classList.remove("att"); C.remove(); };
     try {
       WVD = 1; WVS = []; WVF = null; WVC = null; WVE = null; WVT = 0; R.replace("/pulls"); if (!await att(() => !old.isConnected && !/^\/collection/.test(location.pathname), 3000)) throw 0;
       WVD = 2; const t = Date.now(); WVQ = 0; R.replace("/collection"); if (!await att(() => WVQ >= t && /^\/collection/.test(location.pathname), 4000)) throw 0;
-      WCSdirty = true; await att(() => document.querySelector("main [data-wcs-card]>.wcx-in"), wvOn() ? 2500 : 6000); siteScan(true); fin(); return true; // vue vide : pas de carte à attendre
+      // le site peut remontrer un instant ses anciennes cartes (0.68.1) : on attend celles qu'on vient de servir, ou sa propre réponse pour « Toutes »
+      const v = !!wvOn(), vues = () => [...document.querySelectorAll("main [data-wcs-card]")].filter(x => x.querySelector(":scope>.wcx-in")), tit = x => { const h = [...x.querySelectorAll("h3")].find(y => !y.closest(".wcx-in")); return h ? h.textContent.trim() : ""; };
+      const bon = () => { const E = vues(); return v ? !!WVS.length && (WVS[0].t.length ? E.length === WVS[0].t.length && E.every((x, i) => tit(x) === WVS[0].t[i]) : !E.length) : WVA >= t && E.length > 0; };
+      WCSdirty = true; if (!await att(bon, 6000)) throw 0; siteScan(true); fin();
+      // filet : si la page se vide ou si les cartes restent masquées juste après, rechargement classique, et plus d'essai pendant 24 h
+      const n = v ? WVS[0].t.length : 1; if (n) (async () => { let mal = 0; for (let i = 0; i < 12; i++) { await new Promise(r => setTimeout(r, 250)); if (WVD || UI.off || UI.open || !/^\/collection/.test(location.pathname)) return; const x = document.querySelector("main [data-wcs-card]"); mal = x && x.offsetHeight && getComputedStyle(x).visibility === "visible" ? 0 : mal + 1; if (mal >= 3) { store("doux", Date.now()); return wvDur(); } } })();
+      return true;
     } catch (_) { store("doux", Date.now()); wvDur(); }
   }
   const wvPer = () => UI.wvper === 50 ? 50 : 100; let WVS = [], WVE = null, WVP = load("wvpend", []), WVT = 0;
@@ -112,7 +118,7 @@
     const lg = wvLarge(), tl = k === "collection" && lg && z.querySelector('[data-wcs-el="titre"]'), P = k === "collection" && wvPage() && dbReady && (DOCK ? DOCK.P : tl && tl.parentNode); if (!P) { if (WVH.some(h => h.isConnected) || WVE) wvOff(); return; }
     wvSync(); const C = wvCalc(), v = C && C.v, de = document.documentElement; if (de.hasAttribute("data-wcs-wv") !== !!C) de.toggleAttribute("data-wcs-wv", !!C);
     // exemplaire exact de chaque carte : la page servie qui a les mêmes titres, dans le même ordre
-    const E = [...S], T = E.map(x => { const h = [...x.querySelectorAll("h3")].find(y => !y.closest(".wcx-in")); return h ? h.textContent.trim() : ""; }), pg = C && WVS.find(s => s.t.length === T.length && s.t.every((t, i) => t === T[i])); WVE = new Map(); const rate = !!C && E.length > 0 && !WVS.length && wvRate();
+    const E = [...S], T = E.map(x => { const h = [...x.querySelectorAll("h3")].find(y => !y.closest(".wcx-in")); return h ? h.textContent.trim() : ""; }), pg = C && WVS.find(s => s.t.length === T.length && s.t.every((t, i) => t === T[i])); WVE = new Map(); const rate = !!C && E.length > 0 && !WVS.length && !WVD && wvRate();
     if (pg) E.forEach((el, i) => WVE.set(el, pg.ids[i])); else if (!C) E.forEach(el => { const s = siteRead(el), e = s && siteEntry(s); if (e && e.id) WVE.set(el, e.id); });
     de.toggleAttribute("data-wcs-en", true); if (de.hasAttribute("data-wcs-lg") !== lg) de.toggleAttribute("data-wcs-lg", lg); if (lg) { if (!P.hasAttribute("data-wcs-vp")) P.setAttribute("data-wcs-vp", ""); lgFiltres(P); } de.toggleAttribute("data-wcs-ow", !!all().length); const GR = !!(C && C.G); if (de.hasAttribute("data-wcs-wg") !== GR) de.toggleAttribute("data-wcs-wg", GR);
     // bandeaux de groupe : posés à la fin de la grille, mis à leur place par « order » ; un groupe commencé avant cette page y est rappelé

@@ -81,7 +81,7 @@
         p.then(r => { if (!r.ok) return; let n = 0; for (const id of ids) if (DB[id]) { n++; if ((DB[id].count || 1) > 1) DB[id].count--; else delete DB[id]; } if (n) { saveCards(); render(); } }).catch(() => {});
       }
       if (/\/api\/my-collection(\?|$)/.test(url)) {
-        p.then(r => r.clone().json()).then(j => { absorbCollection(j, false); absorbWish(url, j); wvPend(j); if (UI.open) render(); }).catch(() => {});
+        p.then(r => r.clone().json()).then(j => { absorbCollection(j, false); absorbWish(url, j); wvPend(j); if (j && Array.isArray(j.collection)) setTimeout(() => { WVA = Date.now(); }, 60); if (UI.open) render(); }).catch(() => {});
       }
       const m = url.match(/\/api\/marketplace\/cards\/([0-9a-f-]{36})\/price-history/);
       if (m) p.then(r => r.clone().json()).then(j => { absorbPrice(m[1], j); apresLu(); }).catch(() => {});
