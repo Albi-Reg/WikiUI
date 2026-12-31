@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.68.1
+// @version      0.68.2
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -1666,7 +1666,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.68.1";
+  const APPV = "0.68.2";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -3323,6 +3323,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       const s = [...document.querySelectorAll(".card-frame.fixed")].find(x => /cartes? sélectionnée/.test(x.textContent)); siteMark(s, "selbar");
       for (const b of z.querySelectorAll("button")) { const t = b.textContent.trim(); if (t === "← Précédent" || t === "Suivant →") { siteMark(b, t[0] === "←" ? "prev" : "next"); siteMark(b.parentNode, b.parentNode.nextElementSibling ? "pager" : "pagerb"); } } // seulement si le texte est exactement celui-là : on le remplace par une flèche
       const H1 = z.querySelector("h1"), gl = k === "globale", T1 = H1 && (gl ? H1.parentNode.parentNode : H1.parentNode), sb = T1 && T1.children.length === 2 && T1.querySelector(":scope>button"); if (sb && sb.querySelector("svg") && /^(Sélectionner|Quitter la sélection)$/.test(sb.textContent.trim())) { siteMark(T1, "titre"); if (gl) siteMark(H1.parentNode, "titre2"); siteMark(sb, "sel"); siteFloat(z, sb, s); }
+      else if (!gl && T1) { const i = z.querySelector('input[placeholder^="Rechercher"]'); if (i) siteMark(T1.contains(i) ? H1 : T1, "titre"); } // aucune carte : le site retire « Sélectionner » ; sans titre reconnu, plus de vues ni de barre pour sortir (0.68.2)
       if (gl) for (const b of z.querySelectorAll("button")) if (b.textContent.trim() === "Liste de souhaits") siteMark(b, "wish");
       return;
     }
@@ -3710,7 +3711,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const wvPut = (h, html) => { const c = "wcx-in " + h._c + (lefty() ? " lefty" : ""); if (h.className.replace(" att", "") !== c) h.className = c; if (h._h === html) return; const X = [...h.querySelectorAll(".views")].map(x => x.scrollLeft); h._h = html; h.innerHTML = html; h.querySelectorAll(".views").forEach((x, i) => { if (X[i] != null) x.scrollLeft = X[i]; else { const o = x.querySelector(".chip.on"); if (o) x.scrollLeft = Math.max(0, o.offsetLeft - 60); } }); };
   /* cartes cochées avec Sélectionner */
   const wvSel = () => WVE ? [...WVE].filter(([el]) => el.isConnected && el.parentNode.querySelector(':scope>[class*="ring-4"]')).map(([, id]) => id).filter(id => DB[id]) : [];
-  function wvOff() { for (const h of WVH) h.remove(); WVE = null; const de = document.documentElement; for (const x of document.querySelectorAll("[data-wcs-vp],[data-wcs-vf]")) { x.removeAttribute("data-wcs-vp"); x.removeAttribute("data-wcs-vf"); } for (const a of ["wv", "en", "ow", "wg", "lg"]) de.removeAttribute("data-wcs-" + a); for (const x of document.querySelectorAll("[data-wcs-gf]")) x.removeAttribute("data-wcs-gf"); for (const x of document.querySelectorAll("[data-wcs-go]")) { x.removeAttribute("data-wcs-go"); x.style.removeProperty("order"); } const s = document.getElementById("wcx-wvbg"); if (s) s.remove(); }
+  function wvOff() { for (const h of WVH) h.remove(); WVE = null; const de = document.documentElement; for (const x of document.querySelectorAll("[data-wcs-vp],[data-wcs-vf]")) { x.removeAttribute("data-wcs-vp"); x.removeAttribute("data-wcs-vf"); } for (const a of ["wv", "en", "ow", "wg", "lg"]) de.removeAttribute("data-wcs-" + a); for (const x of document.querySelectorAll("[data-wcs-vd]")) x.removeAttribute("data-wcs-vd"); for (const x of document.querySelectorAll("[data-wcs-gf]")) x.removeAttribute("data-wcs-gf"); for (const x of document.querySelectorAll("[data-wcs-go]")) { x.removeAttribute("data-wcs-go"); x.style.removeProperty("order"); } const s = document.getElementById("wcx-wvbg"); if (s) s.remove(); }
   /* en-tête (titre, compte, vues) d'un seul bloc uni, collé en haut ; groupes en bandeaux dans la grille ; « Aller à » dans la barre */
   /* Vue choisie mais page servie par le site (0.67.1, Gabriel, 31/12) : sur iPhone, l'app Userscripts peut lancer WikiUI après la demande de cartes du site, qui affiche alors toute la collection à son tri.
      On recharge une fois à sa place, cartes masquées ; deux essais au plus en 30 s, puis bouton Actualiser. Rend vrai si la page est ratée. */
@@ -3736,6 +3737,9 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     }
     const id = v ? v.id : "tous", mod = UI.wv && UI.wv.d, sel = de.hasAttribute("data-wcs-sb") ? [] : wvSel(), stale = rate || pg && pg.tot !== C.L.length;
     const chips = `${sel.length ? `<button class="chip qchip" data-a="wvq">₩ Ajouter à la file de prix · ${sel.length}</button>` : ""}${sel.some(x => PREP[x]) ? `<button class="chip qchip" data-a="prepout">Retirer de À lancer</button>` : ""}${stale ? revBtn("wvre", "Actualiser", "La liste a changé : actualiser la page") : ""}${QUEUE.length ? `<button class="chip qchip" data-a="wvqo">₩ File de prix · ${QUEUE.length}</button><button class="chip" data-a="qclear" aria-label="Vider la file de prix" title="Vider la file de prix">✕</button>` : ""}${prepPill(id === PREPV)}${VIEWS.map(x => viewChip(x, x.id === id, x.id === id && mod).replace('data-a="view"', 'data-a="wvset"').replace("</button>", (x.id === id && C && !rate ? `<small>${nf(C.n)}</small>` : "") + "</button>") + (x.id === id && mod ? revBtn("wvrev", "Revenir", "Revenir aux réglages enregistrés") : "")).join("")}`;
+    // vue sans aucune carte : notre message à la place de « Ouvrez un paquet ! »
+    const N = wvHost("wcx-vide"), vd = !!C && !E.length && !WVD && WVS.length > 0 && !WVS[0].t.length && [...P.children].find(x => !x.contains(DOCK && DOCK.D) && /^Aucune carte/.test(x.textContent.trim())); for (const x of document.querySelectorAll("[data-wcs-vd]")) if (x !== vd) x.removeAttribute("data-wcs-vd");
+    if (!vd) N.remove(); else { topAttr(vd, "data-wcs-vd", ""); wvPut(N, `<div class="empty"><p>${v.id === PREPV ? "Plus rien à lancer" : WVS[0].tot ? "Aucune carte trouvée" : "Aucune carte dans cette vue"}</p><p class="sm">${WVS[0].tot ? "Change la recherche." : v.id === PREPV ? "Choisis une autre vue en haut." : "Choisis une autre vue en haut, ou change les filtres."}</p></div>`); if (N.parentNode !== P) P.appendChild(N); }
     const V = wvHost("wcx-vw"), tot = all().length; wvPut(V, `<div class="hd"><div class="tt"><b>Collection</b>${tot ? "" : "<small>pas encore synchronisée</small>"}</div></div>${lg ? `<div class="vrow"><div class="views">${chips}</div><button class="btn ghost" data-a="wvpan">${IC.menu}Filtres</button></div>` : `<div class="views">${chips}</div>`}`); if (V.parentNode !== P) P.appendChild(V);
     if (lg) lgCale(V, P); else topCale(V, P, DOCK.S);
     const A = wvHost("wcx-al"); if (!GR || lg) A.remove(); else { wvPut(A, `<div class="hrow"><h4>Aller à</h4><button class="ic" data-a="wval" aria-label="Fermer">${IC.x}</button></div><div class="row"><button class="chip${C.g == null ? " on" : ""}" data-a="wvg">Tous les groupes</button>${C.G.slice(0, 200).map(([t, a, x]) => `<button class="chip${C.g === x ? " on" : ""}" data-a="wvg" data-k="${esc(x)}">${esc(t)}<small>${nf(a.length)}</small></button>`).join("")}</div><p class="sm">Pour une page précise : <b>Page…</b>, dans la barre.</p>`); if (A.parentNode !== DOCK.D) DOCK.D.appendChild(A); }
@@ -5854,6 +5858,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   html[data-wcs-mg] nav[data-wcs-mn]::before{content:"";position:absolute;z-index:-1;inset:0;border-top:1px solid var(--w-trait);background:var(--w-verre-plein)}
   html[data-wcs-mg=c] nav[data-wcs-mn]::before{background:var(--w-fond)}
   html[data-wcs-mg=""] [data-wcs-ms][data-wcs-ms]{padding-bottom:calc(var(--wcs-mp,0px) + var(--wcs-mh,0px))}
+  [data-wcs-vd]{display:none} #wcx.wcx-vide.wcx-in{position:static;pointer-events:none} /* vue vide (0.68.2) */
+  html[data-wcs-en][data-wcs=collection] h1[data-wcs-el=titre]{display:block;position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
   #wcx.wcx-tr.wcx-in{position:fixed;inset:0;z-index:47;display:grid;place-items:center;background:var(--w-fond);pointer-events:auto} /* sous le menu du site (48) */
   #wcx.wcx-tr .wcx-vw{opacity:1;box-shadow:none}
   #wcx.wcx-tr .wcx-vw .views{opacity:.45}

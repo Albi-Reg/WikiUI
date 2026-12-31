@@ -1718,6 +1718,8 @@
   html[data-wcs-mg] nav[data-wcs-mn]::before{content:"";position:absolute;z-index:-1;inset:0;border-top:1px solid var(--w-trait);background:var(--w-verre-plein)}
   html[data-wcs-mg=c] nav[data-wcs-mn]::before{background:var(--w-fond)}
   html[data-wcs-mg=""] [data-wcs-ms][data-wcs-ms]{padding-bottom:calc(var(--wcs-mp,0px) + var(--wcs-mh,0px))}
+  [data-wcs-vd]{display:none} #wcx.wcx-vide.wcx-in{position:static;pointer-events:none} /* vue vide (0.68.2) */
+  html[data-wcs-en][data-wcs=collection] h1[data-wcs-el=titre]{display:block;position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
   #wcx.wcx-tr.wcx-in{position:fixed;inset:0;z-index:47;display:grid;place-items:center;background:var(--w-fond);pointer-events:auto} /* sous le menu du site (48) */
   #wcx.wcx-tr .wcx-vw{opacity:1;box-shadow:none}
   #wcx.wcx-tr .wcx-vw .views{opacity:.45}

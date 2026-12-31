@@ -125,6 +125,7 @@
       const s = [...document.querySelectorAll(".card-frame.fixed")].find(x => /cartes? sélectionnée/.test(x.textContent)); siteMark(s, "selbar");
       for (const b of z.querySelectorAll("button")) { const t = b.textContent.trim(); if (t === "← Précédent" || t === "Suivant →") { siteMark(b, t[0] === "←" ? "prev" : "next"); siteMark(b.parentNode, b.parentNode.nextElementSibling ? "pager" : "pagerb"); } } // seulement si le texte est exactement celui-là : on le remplace par une flèche
       const H1 = z.querySelector("h1"), gl = k === "globale", T1 = H1 && (gl ? H1.parentNode.parentNode : H1.parentNode), sb = T1 && T1.children.length === 2 && T1.querySelector(":scope>button"); if (sb && sb.querySelector("svg") && /^(Sélectionner|Quitter la sélection)$/.test(sb.textContent.trim())) { siteMark(T1, "titre"); if (gl) siteMark(H1.parentNode, "titre2"); siteMark(sb, "sel"); siteFloat(z, sb, s); }
+      else if (!gl && T1) { const i = z.querySelector('input[placeholder^="Rechercher"]'); if (i) siteMark(T1.contains(i) ? H1 : T1, "titre"); } // aucune carte : le site retire « Sélectionner » ; sans titre reconnu, plus de vues ni de barre pour sortir (0.68.2)
       if (gl) for (const b of z.querySelectorAll("button")) if (b.textContent.trim() === "Liste de souhaits") siteMark(b, "wish");
       return;
     }
