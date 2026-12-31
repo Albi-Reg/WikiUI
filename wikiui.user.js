@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.69.0
+// @version      0.70.0
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -1207,6 +1207,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const rarOf = e => e.snapshot_rarity || e.card.rarity;
   const checkedAt = e => { const p = PRICES[e.card.id]; return p ? ((p[rarOf(e)] && p[rarOf(e)].at) || p._checked || 0) : 0; }; // 0 = jamais vérifié
   const priceOf = e => { if (e._price) return { avg: e._price, n: 1 }; const p = PRICES[e.card.id]; return p && p[rarOf(e)] ? p[rarOf(e)] : null; };
+  const sansVente = e => !priceOf(e) && !!checkedAt(e); // prix vérifié, aucune vente : filtre « Vérifié, aucune vente » et « — W » sur la carte (0.70)
   const all = () => Object.values(DB);
   const hasImg = e => !!(e.card.image_url && !e.card.hide_image);
   function allTags() {
@@ -1215,7 +1216,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     return [...m.values()].sort((a, b) => b.n - a.n);
   }
   const saved = () => VIEWS.find(v => v.id === UI.view) || VIEWS[0];
-  { const t = VIEWS.find(v => v.id === "tous"); if (t) Object.assign(t, { rar: [], tags: [], fav: false, nofav: false, notag: false, tagx: false, thex: false, priced: false, noprice: false, pmin: false, dup: false, th: [], wi: [], img: "all", qt: [], vt: [], q: "" }); }
+  { const t = VIEWS.find(v => v.id === "tous"); if (t) Object.assign(t, { rar: [], tags: [], fav: false, nofav: false, notag: false, tagx: false, thex: false, priced: false, noprice: false, nosale: false, pmin: false, dup: false, th: [], wi: [], img: "all", qt: [], vt: [], q: "" }); }
   /* brouillon : les filtres touchés s'appliquent à l'écran sans modifier la vue enregistrée */
   let DRAFT = null;
   const cur = () => DRAFT && DRAFT.id === saved().id ? DRAFT.v : saved();
@@ -1223,10 +1224,10 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const vcore = v => { const o = {}; for (const k of Object.keys(v).sort()) if (!VMETA.includes(k)) o[k] = v[k]; return JSON.stringify(o); };
   const dirty = () => !!(DRAFT && DRAFT.id === saved().id && vcore(DRAFT.v) !== vcore(saved()));
   /* « Toutes » contient toujours toute la collection : on y enregistre l'affichage, jamais les filtres */
-  const FILTK = ["rar", "rarx", "tags", "fav", "nofav", "notag", "tagx", "priced", "noprice", "pmin", "dup", "th", "noth", "thex", "wi", "img", "qt", "vt", "q"];
+  const FILTK = ["rar", "rarx", "tags", "fav", "nofav", "notag", "tagx", "priced", "noprice", "nosale", "pmin", "dup", "th", "noth", "thex", "wi", "img", "qt", "vt", "q"];
   /* filtres en colonnes du panneau Affichage : [clé, titre, choix [valeur, texte de la case fermée, texte de la liste]] ; hors « img », la valeur est la clé du filtre dans la vue */
   const FCOLS = [["img", "Image", [["all", "Toutes", "Toutes"], ["with", "Avec", "Avec image"], ["without", "Sans", "Sans image"]]],
-    ["price", "Prix", [["", "Tous", "Tous"], ["priced", "Connu", "Avec prix connu"], ["pmin", "Plus de", "Au-dessus d'une valeur…"], ["noprice", "Sans", "Sans prix connu"]]],
+    ["price", "Prix", [["", "Tous", "Tous"], ["priced", "Connu", "Avec prix connu"], ["pmin", "Plus de", "Au-dessus d'une valeur…"], ["noprice", "Sans", "Sans prix connu"], ["nosale", "0 vente", "Vérifié, aucune vente"]]],
     ["star", "Favoris", [["", "Toutes", "Toutes"], ["fav", "Favoris", "Favoris"], ["nofav", "Non fav.", "Non favoris"]]],
     ["dups", "X", [["", "Toutes", "Toutes"], ["dup", "Doubles", "Doublons"]]]];
   const fcolVal = (v, k, o) => k === "img" ? v.img || "all" : (o.find(x => x[0] && v[x[0]]) || o[0])[0];
@@ -1240,7 +1241,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     let L = all().filter(e =>
       (!v.rar.length || v.rar.includes(rarOf(e)) !== !!v.rarx) &&
       (!(v.tags.length || v.notag) || ((e.tags || []).some(t => v.tags.includes(t.id)) || !!v.notag && !(e.tags || []).length) !== !!v.tagx) &&
-      (!v.fav || e.starred) && (!v.nofav || !e.starred) && (!v.priced || priceOf(e)) && (!v.pmin || (priceOf(e) || { avg: 0 }).avg > v.pmin) && (!v.noprice || !checkedAt(e)) && (!v.dup || DUP.members.has(e.id) || DUP.multi.has(e.id)) && (!((v.th || []).length || v.noth) || (T => T.some(t => (v.th || []).includes(t.id)) || !!v.noth && !T.length)(themesOf(e.card)) !== !!v.thex) &&
+      (!v.fav || e.starred) && (!v.nofav || !e.starred) && (!v.priced || priceOf(e)) && (!v.pmin || (priceOf(e) || { avg: 0 }).avg > v.pmin) && (!v.noprice || !checkedAt(e)) && (!v.nosale || sansVente(e)) && (!v.dup || DUP.members.has(e.id) || DUP.multi.has(e.id)) && (!((v.th || []).length || v.noth) || (T => T.some(t => (v.th || []).includes(t.id)) || !!v.noth && !T.length)(themesOf(e.card)) !== !!v.thex) &&
       (!(v.wi || []).length || v.wi.some(n => SOUH[n] && SOUH[n].c[e.card.id])) &&
       (!v.img || v.img === "all" || (v.img === "with") === hasImg(e)) &&
       (!(v.qt || []).length || v.qt.includes(tierOf("q", e.card.q_score))) && (!(v.vt || []).length || v.vt.includes(tierOf("v", e.card.pageviews))) &&
@@ -1570,7 +1571,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     const bl = sensOf(c), z = mini ? lk.mini : lk.big, hi = hasImg(e);
     let fm = (cs && cs.img) || z.img || "auto"; if (!["auto", "half", "full"].includes(fm)) fm = "auto"; const zc = mini && cs && (cs.zoom || cs.fit || cs.anc) ? lk.big : z, fit = (cs && cs.fit) || zc.fit || "auto", anc = (cs && cs.anc) || zc.anc || "center"; // image réglée dans la fiche : la vignette reprend le cadrage de la grande carte
     const ic = hi ? ` i-${fm} fit-${fit} an-${anc}${fm === "full" ? " sc-" + (z.scrim || "1") : ""}` : " i-auto";
-    const LY = cardLayout(e, z, mini), bq = bmode(z, "bq", bon), bv = bmode(z, "bv", bon), vr = !!p && z.price !== false, fv = k => e.starred && favHas(mini, k), sts = z.sts || "all";
+    const LY = cardLayout(e, z, mini), bq = bmode(z, "bq", bon), bv = bmode(z, "bv", bon), sv = !p && sansVente(e), vr = (!!p || sv) && z.price !== false, fv = k => e.starred && favHas(mini, k), sts = z.sts || "all";
     return `<div class="cd${bl ? " bl" : ""} r-${r} f-${fin}${lum(lk.fond.ink) > 0.5 ? " dk" : ""}${mini ? " mini" : ""}${cs && cs.fin && fi ? " cust" : ""}${fv("frame") ? " fvf" : ""}${fv("dia") && sts === "off" ? " dlo" : ""}${ic}"><div class="pp">
       ${hasImg(e) ? `<div class="im${cs && cs.zoom < 1 ? " zo" : ""}${fit === "auto" ? imgAuto(c.image_url) : ""}"${fit === "contain" || (cs && cs.zoom) ? ` style="${fit === "contain" || cs.zoom < 1 ? `--bg:url('${esc(prox(c.image_url))}');` : ""}${cs && cs.zoom ? `--zm:${cs.zoom};--zo:${fit === "auto" ? "8%" : anc === "top" ? "0%" : anc === "bottom" ? "100%" : "50%"}` : ""}"` : ""}><img loading="lazy" decoding="async" alt="" src="${esc(prox(c.image_url))}" data-raw="${esc(c.image_url)}"></div>` : (T => `<div class="im ta" style="--tc:${T[1]}" title="${T[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${T[3]}</svg></div>`)(typeOf(c))}
       ${hi && fm === "full" && String(z.scrim || "1") !== "0" ? `<i class="scr s${z.scrim || "1"}"></i>` : ""}<div class="nm${LY.ns !== 1 ? " ns" : ""}"${LY.ns !== 1 ? ` style="font-size:${(z.nsz * LY.ns).toFixed(3)}em"` : ""}>${esc(c.wikipedia_title)}</div>
@@ -1578,7 +1579,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       ${tagLine(e.tags || [], mini, z.tstyle)}
       ${sts === "off" ? "" : `<div class="sb${sts === "num" ? " num" : ""}${fv("dia") ? " dia" : ""}"><b title="Attaque"><span${c.atk >= 10000 ? ' class="w5"' : ""}>${nf(c.atk)}</span>${sts === "num" ? "" : `<u>${IC_ATK}</u>`}</b><b title="Défense">${sts === "num" ? "" : `<u>${IC_DEF}</u>`}<span${c.def >= 10000 ? ' class="w5"' : ""}>${nf(c.def)}</span></b>${fv("dia") ? `<i class="fvd" title="Favori"><em></em></i>` : ""}</div>`}
     </div><div class="sh"></div>${fv("dia") && sts === "off" ? `<i class="fvd lo" title="Favori"><em></em></i>` : ""}
-      <div class="tw"><div class="top"><span class="rb bdg bt-${r}${z.rbk ? " bk" : ""}">${r}${e.is_shiny ? '<i class="shy">✦</i>' : ""}</span>${bq !== "off" ? badgeHTML("q", c.q_score, bq, z.qbk) : ""}${bv !== "off" && !vr ? badgeHTML("v", c.pageviews, bv, z.vbk) : ""}${p ? `<span class="pr">${nf(p.avg)} W</span>` : ""}<span class="trt">${e.count > 1 ? `<span class="nb">×${e.count}</span>` : ""}${bv !== "off" && vr ? badgeHTML("v", c.pageviews, bv, z.vbk) : ""}${fv("star") ? '<span class="st" title="Favori">★</span>' : ""}</span></div></div></div>`;
+      <div class="tw"><div class="top"><span class="rb bdg bt-${r}${z.rbk ? " bk" : ""}">${r}${e.is_shiny ? '<i class="shy">✦</i>' : ""}</span>${bq !== "off" ? badgeHTML("q", c.q_score, bq, z.qbk) : ""}${bv !== "off" && !vr ? badgeHTML("v", c.pageviews, bv, z.vbk) : ""}${p ? `<span class="pr">${nf(p.avg)} W</span>` : sv ? '<span class="pr" title="Aucune vente récente">— W</span>' : ""}<span class="trt">${e.count > 1 ? `<span class="nb">×${e.count}</span>` : ""}${bv !== "off" && vr ? badgeHTML("v", c.pageviews, bv, z.vbk) : ""}${fv("star") ? '<span class="st" title="Favori">★</span>' : ""}</span></div></div></div>`;
   }
   const $ = s => root.querySelector(s);
   let root, sheet = null, ficheId = null, toastT, tagSheet = null, SEL = null, busy = false, actSheet = null, designOpen = false, dTab = "img", dRar = "SR", dSize = "big";
@@ -1673,7 +1674,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.69.0";
+  const APPV = "0.70.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */

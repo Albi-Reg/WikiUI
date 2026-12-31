@@ -9,6 +9,7 @@
   const rarOf = e => e.snapshot_rarity || e.card.rarity;
   const checkedAt = e => { const p = PRICES[e.card.id]; return p ? ((p[rarOf(e)] && p[rarOf(e)].at) || p._checked || 0) : 0; }; // 0 = jamais vérifié
   const priceOf = e => { if (e._price) return { avg: e._price, n: 1 }; const p = PRICES[e.card.id]; return p && p[rarOf(e)] ? p[rarOf(e)] : null; };
+  const sansVente = e => !priceOf(e) && !!checkedAt(e); // prix vérifié, aucune vente : filtre « Vérifié, aucune vente » et « — W » sur la carte (0.70)
   const all = () => Object.values(DB);
   const hasImg = e => !!(e.card.image_url && !e.card.hide_image);
   function allTags() {
@@ -17,7 +18,7 @@
     return [...m.values()].sort((a, b) => b.n - a.n);
   }
   const saved = () => VIEWS.find(v => v.id === UI.view) || VIEWS[0];
-  { const t = VIEWS.find(v => v.id === "tous"); if (t) Object.assign(t, { rar: [], tags: [], fav: false, nofav: false, notag: false, tagx: false, thex: false, priced: false, noprice: false, pmin: false, dup: false, th: [], wi: [], img: "all", qt: [], vt: [], q: "" }); }
+  { const t = VIEWS.find(v => v.id === "tous"); if (t) Object.assign(t, { rar: [], tags: [], fav: false, nofav: false, notag: false, tagx: false, thex: false, priced: false, noprice: false, nosale: false, pmin: false, dup: false, th: [], wi: [], img: "all", qt: [], vt: [], q: "" }); }
   /* brouillon : les filtres touchés s'appliquent à l'écran sans modifier la vue enregistrée */
   let DRAFT = null;
   const cur = () => DRAFT && DRAFT.id === saved().id ? DRAFT.v : saved();
@@ -25,10 +26,10 @@
   const vcore = v => { const o = {}; for (const k of Object.keys(v).sort()) if (!VMETA.includes(k)) o[k] = v[k]; return JSON.stringify(o); };
   const dirty = () => !!(DRAFT && DRAFT.id === saved().id && vcore(DRAFT.v) !== vcore(saved()));
   /* « Toutes » contient toujours toute la collection : on y enregistre l'affichage, jamais les filtres */
-  const FILTK = ["rar", "rarx", "tags", "fav", "nofav", "notag", "tagx", "priced", "noprice", "pmin", "dup", "th", "noth", "thex", "wi", "img", "qt", "vt", "q"];
+  const FILTK = ["rar", "rarx", "tags", "fav", "nofav", "notag", "tagx", "priced", "noprice", "nosale", "pmin", "dup", "th", "noth", "thex", "wi", "img", "qt", "vt", "q"];
   /* filtres en colonnes du panneau Affichage : [clé, titre, choix [valeur, texte de la case fermée, texte de la liste]] ; hors « img », la valeur est la clé du filtre dans la vue */
   const FCOLS = [["img", "Image", [["all", "Toutes", "Toutes"], ["with", "Avec", "Avec image"], ["without", "Sans", "Sans image"]]],
-    ["price", "Prix", [["", "Tous", "Tous"], ["priced", "Connu", "Avec prix connu"], ["pmin", "Plus de", "Au-dessus d'une valeur…"], ["noprice", "Sans", "Sans prix connu"]]],
+    ["price", "Prix", [["", "Tous", "Tous"], ["priced", "Connu", "Avec prix connu"], ["pmin", "Plus de", "Au-dessus d'une valeur…"], ["noprice", "Sans", "Sans prix connu"], ["nosale", "0 vente", "Vérifié, aucune vente"]]],
     ["star", "Favoris", [["", "Toutes", "Toutes"], ["fav", "Favoris", "Favoris"], ["nofav", "Non fav.", "Non favoris"]]],
     ["dups", "X", [["", "Toutes", "Toutes"], ["dup", "Doubles", "Doublons"]]]];
   const fcolVal = (v, k, o) => k === "img" ? v.img || "all" : (o.find(x => x[0] && v[x[0]]) || o[0])[0];
@@ -42,7 +43,7 @@
     let L = all().filter(e =>
       (!v.rar.length || v.rar.includes(rarOf(e)) !== !!v.rarx) &&
       (!(v.tags.length || v.notag) || ((e.tags || []).some(t => v.tags.includes(t.id)) || !!v.notag && !(e.tags || []).length) !== !!v.tagx) &&
-      (!v.fav || e.starred) && (!v.nofav || !e.starred) && (!v.priced || priceOf(e)) && (!v.pmin || (priceOf(e) || { avg: 0 }).avg > v.pmin) && (!v.noprice || !checkedAt(e)) && (!v.dup || DUP.members.has(e.id) || DUP.multi.has(e.id)) && (!((v.th || []).length || v.noth) || (T => T.some(t => (v.th || []).includes(t.id)) || !!v.noth && !T.length)(themesOf(e.card)) !== !!v.thex) &&
+      (!v.fav || e.starred) && (!v.nofav || !e.starred) && (!v.priced || priceOf(e)) && (!v.pmin || (priceOf(e) || { avg: 0 }).avg > v.pmin) && (!v.noprice || !checkedAt(e)) && (!v.nosale || sansVente(e)) && (!v.dup || DUP.members.has(e.id) || DUP.multi.has(e.id)) && (!((v.th || []).length || v.noth) || (T => T.some(t => (v.th || []).includes(t.id)) || !!v.noth && !T.length)(themesOf(e.card)) !== !!v.thex) &&
       (!(v.wi || []).length || v.wi.some(n => SOUH[n] && SOUH[n].c[e.card.id])) &&
       (!v.img || v.img === "all" || (v.img === "with") === hasImg(e)) &&
       (!(v.qt || []).length || v.qt.includes(tierOf("q", e.card.q_score))) && (!(v.vt || []).length || v.vt.includes(tierOf("v", e.card.pageviews))) &&
