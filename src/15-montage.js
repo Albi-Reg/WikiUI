@@ -141,7 +141,7 @@
     if (mig && UI.open && all().length) setTimeout(() => sync(false), 1500);
     if (UI.open && !all().length) sync(true);
   })();
-  setInterval(sellWatch, 700); // fenêtre « Mettre aux enchères » du site : lecture seule
+  vendObs(); setInterval(sellWatch, 700); // fenêtre « Mettre aux enchères » du site : lecture seule
   // le site est une application d'une seule page : si son code retire notre bloc, on le remet
   setInterval(() => { if (document.body && !document.getElementById("wcx")) { root = null; mount(); } }, 2000);
 })();

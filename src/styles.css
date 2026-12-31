@@ -1735,6 +1735,8 @@
   html[data-wcs-ve][data-wcs-g] [data-wcs-v~=panel][data-wcs-v]{--va:64px 44px 44px 44px minmax(0,1fr) 44px}
   html[data-wcs-ve] [data-wcs-v~=dep][data-wcs-v]{grid-template-rows:18px minmax(78px,1fr) auto auto auto 48px}
   html[data-wcs-ve] [data-wcs-v=nul][data-wcs-v]{display:none}
+  html[data-wcs-ve] [data-wcs-v~=att]>:not([data-wcs-v=poignee]),html[data-wcs-ve] [data-wcs-v~=att] [data-wcs-v]:not([data-wcs-v=poignee]){visibility:hidden} /* ouverture : rien tant que nos styles ne sont pas là */
+  html[data-wcs-ve] [data-wcs-v] :is([data-wcs-v~=du],[data-wcs-v=mo],[data-wcs-v=pl],[data-wcs-v=an],[data-wcs-v=la],[data-wcs-v=inp]){transition:none}
   html[data-wcs-ve] [data-wcs-v=cont][data-wcs-v]{display:contents}
   html[data-wcs-ve] [data-wcs-v=poignee][data-wcs-v]{grid-area:1/1/2/-1}
   html[data-wcs-ve] [data-wcs-v=dz][data-wcs-v]{grid-area:4/1/5/-1;display:flex;flex-wrap:nowrap;gap:6px;margin:0}
@@ -1761,6 +1763,7 @@
   #wcx.wcx-ve .fcv{padding-top:4px}
   #wcx.wcx-ve .fcv li{min-height:28px}
   #wcx.wcx-ve .vn{grid-area:5/1/6/-1;margin:0;text-align:center;font:500 12px/1.35 Inter,sans-serif;color:var(--w-doux)}
+  #wcx.wcx-ve .vn{min-height:17px}
   #wcx.wcx-ve .vn b{color:var(--w-texte)}
   #wcx.wcx-ve .vn.lim,#wcx.wcx-ve .vn.lim b{color:var(--w-or)}
   #wcx.wcx-ve .vi{grid-row:6;z-index:1;display:grid;place-items:center;pointer-events:none;font-style:normal;color:var(--w-texte)}

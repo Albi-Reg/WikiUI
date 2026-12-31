@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.71.0
+// @version      0.72.0
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -1674,7 +1674,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.71.0";
+  const APPV = "0.72.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -3558,10 +3558,10 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   function vendScan() {
     if (!root || !dbReady) return; if (UI.off || UI.open || innerWidth >= 500) return vendOff();
-    if (!vendOK(VEND)) { const v = vendLit(), s = v && sellRead(), id = s && s.id; if (VEND && !(v && id)) return vendOff(); if (!v || !id) return; if (VEND && VEND.id === id) v.dep = VEND.dep; VEND = Object.assign(v, { id }); SELLW = s; }
+    if (!vendOK(VEND)) { const v = vendLit(), s = v && sellRead(), id = s && s.id; if (VEND && !(v && id)) return vendOff(); if (!v || !id) return; if (VEND && VEND.id === id) { v.dep = VEND.dep; v.att = VEND.att; } else v.att = 1; VEND = Object.assign(v, { id }); SELLW = s; }
     if (!document.getElementById("wcx-site")) siteStyle(); const { P, R, id, dep } = VEND, e = DB[id] || (ASIDE[id] || {}).e; if (!e) return vendOff();
     const set = (el, v) => { if (el && el.getAttribute("data-wcs-v") !== v) el.setAttribute("data-wcs-v", v); }, de = document.documentElement; de.toggleAttribute("data-wcs-ve", true); de.toggleAttribute("data-wcs-g", lefty());
-    set(P, dep ? "panel dep" : "panel"); set(P.parentNode, "ov"); set(R.g, "poignee"); for (const k of ["x", "h", "c", "w"]) set(R[k], "nul"); for (const k of ["f", "mg", "fr", "du", "a"]) set(R[k], "cont");
+    set(P, "panel" + (dep ? " dep" : "") + (VEND.att ? " att" : "")); set(P.parentNode, "ov"); set(R.g, "poignee"); for (const k of ["x", "h", "c", "w"]) set(R[k], "nul"); for (const k of ["f", "mg", "fr", "du", "a"]) set(R[k], "cont");
     for (const z of [R.mg, R.du]) for (const l of z.children) if (l.tagName === "LABEL") set(l, "nul");
     set(R.dz, "dz"); for (const b of R.dz.children) set(b, /bg-\[var\(--color-accent\)\]/.test(b.className) ? "du on" : "du"); set(R.mo, "mo"); set(R.pl, "pl"); set(R.inp, "inp"); set(R.an, "an"); set(R.la, "la");
     /* enchères en cours et limite : une seule info ; tout autre message du site reste affiché à sa place */
@@ -3569,10 +3569,21 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     for (const k of M) { const n = li.includes(k) && m; set(k, n ? "nul" : "msg"); if (!n) msg = true; }
     const T = ficheMkt(e, { pm: true }), D = T.b.pdate.s, A = T.b.avg.s, G = T.b.got.s, ok = sellSame(), box = p => ico('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="' + p + '"/>', 22);
     const com = dep ? comHTML(e, T, { mkt: [] }).replace('data-a="info"', 'data-a="vinfo"') : `<button class="finfo n3" data-a="vinfo" aria-expanded="false"><span class="fl"><small>${D[0]}</small>${D[1]}</span><span class="fc av">${A[1]}<small>${A[0]} ▾</small></span><span class="fr"><small>${G[0]}</small>${G[1]}</span></button>`;
-    const html = `<div class="vz"><div class="vcd">${card(e, false)}</div>${dep ? `<b class="vt">${esc(e.card.wikipedia_title)}</b>` : ""}</div><div class="vc">${com}</div>${m && !msg ? `<p class="vn${lim ? " lim" : ""}"><b>${m[1]} / ${m[2]}</b> enchère${+m[1] > 1 ? "s" : ""}${lim ? ", limite atteinte" : " en cours"}</p>` : ""}<i class="vi vw">W</i><i class="vi va">${IC.undo}</i><i class="vi vg${R.la.disabled ? " no" : ""}">${IC.gavel}</i><button class="vp${ok ? " ok" : ""}" data-a="prepadd" aria-pressed="${ok}" aria-label="${ok ? "Notée dans la liste À lancer, retirer" : "Noter dans la liste À lancer"}">${box(ok ? "M8.5 12l2.5 2.5 4.5-5" : "M12 8.5v7M8.5 12h7")}</button>`;
-    const H = siteHost("wcx-ve"); if (H.className !== "wcx-in wcx-ve") H.className = "wcx-in wcx-ve"; if (H._h !== html) { H._h = html; const t = document.createElement("div"); t.innerHTML = html; morph(H, t); }
-    if (H.parentNode !== P) { P.appendChild(H); fabX(); }
+    const html = `<div class="vz"><div class="vcd">${card(e, false)}</div>${dep ? `<b class="vt">${esc(e.card.wikipedia_title)}</b>` : ""}</div><div class="vc">${com}</div>${m && !msg ? `<p class="vn${lim ? " lim" : ""}"><b>${m[1]} / ${m[2]}</b> enchère${+m[1] > 1 ? "s" : ""}${lim ? ", limite atteinte" : " en cours"}</p>` : msg ? "" : '<p class="vn"> </p>'}<i class="vi vw">W</i><i class="vi va">${IC.undo}</i><i class="vi vg${R.la.disabled ? " no" : ""}">${IC.gavel}</i><button class="vp${ok ? " ok" : ""}" data-a="prepadd" aria-pressed="${ok}" aria-label="${ok ? "Notée dans la liste À lancer, retirer" : "Noter dans la liste À lancer"}">${box(ok ? "M8.5 12l2.5 2.5 4.5-5" : "M12 8.5v7M8.5 12h7")}</button>`;
+    const H = siteHost("wcx-ve"); if (H.className !== "wcx-in wcx-ve") H.className = "wcx-in wcx-ve"; if (H._h !== html) { H._h = html; const t = document.createElement("div"); t.className = H.className; t.innerHTML = html; morph(H, t); /* morph recopie aussi les attributs : sans cette classe, le bloc perdait tous ses styles (0.72) */ }
+    if (H.parentNode !== P) { P.appendChild(H); fabX(); } if (VEND.att === 1) { VEND.att = 2; vendMontre(H); }
   }
+  /* Ouverture sans saut (0.72, Gabriel, 31/12 : sur iPhone, la carte apparaissait un instant en texte brut). Le contenu reste caché (« att », règle de la feuille principale) tant que les styles de notre bloc ne sont pas appliqués, deux images de suite, et que l'image de la carte n'est pas chargée. 1,2 s au plus. */
+  function vendMontre(H) {
+    const t0 = performance.now(); let n = 0;
+    const suite = () => {
+      if (!VEND || !VEND.att) return; const c = H.isConnected && H.querySelector(".vcd"), z = H.querySelector(".vz"), ok = c && getComputedStyle(H).display === "contents" && getComputedStyle(z).display === "grid" && c.offsetWidth > 60 && [...c.querySelectorAll("img")].every(i => i.complete); n = ok ? n + 1 : 0;
+      if (n < 2 && performance.now() - t0 < 1200) return document.hidden ? setTimeout(suite, 200) : requestAnimationFrame(suite);
+      VEND.att = 0; try { vendScan(); } catch (e) { vendOff(); }
+    }; requestAnimationFrame(suite);
+  }
+  /* habillée dans la même image que son ouverture : le site l'ajoute d'un bloc */
+  const vendObs = () => new MutationObserver(M => { if (UI.off || UI.open || vendOK(VEND) || !M.some(m => [...m.addedNodes].some(x => x.nodeType === 1 && !x.closest("#wcx,.wcx-in"))) || !document.querySelector('input[aria-label="Mise de départ"]')) return; try { vendScan(); } catch (e) { vendOff(); } }).observe(document, { childList: true, subtree: true });
   /* Enchère acceptée par WikiMasters : retour direct à la Collection, sans le panneau « Enchère lancée » (Gabriel, 29/12). Le site ignore les gestes simulés : la page est donc RECHARGÉE, puis remise à la même hauteur.
      Sans dépendre de VEND (0.66.1) : réseau lent, le site redessine sa fenêtre pendant l'envoi et elle n'est plus reconnue. Rechargement seulement sur /collection et en page 1 ; partout ailleurs (paquet, page 2 ou plus, Marché), ghPose. */
   const VRET = "wcx:vendu", vendDefil = () => { const g = document.querySelector("main [data-wcs-card]"); return g && (topScroll(g.parentNode) || document.scrollingElement); };
@@ -5910,6 +5921,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   html[data-wcs-ve][data-wcs-g] [data-wcs-v~=panel][data-wcs-v]{--va:64px 44px 44px 44px minmax(0,1fr) 44px}
   html[data-wcs-ve] [data-wcs-v~=dep][data-wcs-v]{grid-template-rows:18px minmax(78px,1fr) auto auto auto 48px}
   html[data-wcs-ve] [data-wcs-v=nul][data-wcs-v]{display:none}
+  html[data-wcs-ve] [data-wcs-v~=att]>:not([data-wcs-v=poignee]),html[data-wcs-ve] [data-wcs-v~=att] [data-wcs-v]:not([data-wcs-v=poignee]){visibility:hidden} /* ouverture : rien tant que nos styles ne sont pas là */
+  html[data-wcs-ve] [data-wcs-v] :is([data-wcs-v~=du],[data-wcs-v=mo],[data-wcs-v=pl],[data-wcs-v=an],[data-wcs-v=la],[data-wcs-v=inp]){transition:none}
   html[data-wcs-ve] [data-wcs-v=cont][data-wcs-v]{display:contents}
   html[data-wcs-ve] [data-wcs-v=poignee][data-wcs-v]{grid-area:1/1/2/-1}
   html[data-wcs-ve] [data-wcs-v=dz][data-wcs-v]{grid-area:4/1/5/-1;display:flex;flex-wrap:nowrap;gap:6px;margin:0}
@@ -5936,6 +5949,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx.wcx-ve .fcv{padding-top:4px}
   #wcx.wcx-ve .fcv li{min-height:28px}
   #wcx.wcx-ve .vn{grid-area:5/1/6/-1;margin:0;text-align:center;font:500 12px/1.35 Inter,sans-serif;color:var(--w-doux)}
+  #wcx.wcx-ve .vn{min-height:17px}
   #wcx.wcx-ve .vn b{color:var(--w-texte)}
   #wcx.wcx-ve .vn.lim,#wcx.wcx-ve .vn.lim b{color:var(--w-or)}
   #wcx.wcx-ve .vi{grid-row:6;z-index:1;display:grid;place-items:center;pointer-events:none;font-style:normal;color:var(--w-texte)}
@@ -6092,7 +6106,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (mig && UI.open && all().length) setTimeout(() => sync(false), 1500);
     if (UI.open && !all().length) sync(true);
   })();
-  setInterval(sellWatch, 700); // fenêtre « Mettre aux enchères » du site : lecture seule
+  vendObs(); setInterval(sellWatch, 700); // fenêtre « Mettre aux enchères » du site : lecture seule
   // le site est une application d'une seule page : si son code retire notre bloc, on le remet
   setInterval(() => { if (document.body && !document.getElementById("wcx")) { root = null; mount(); } }, 2000);
 })();
