@@ -1246,6 +1246,7 @@
   #wcx.wcx-vw .chip small{margin-left:6px;font-size:var(--w-t);color:var(--w-doux)}
   #wcx.wcx-vw .chip.on small{color:inherit}
   #wcx.att{opacity:.45;pointer-events:none}
+  #wcx.wcx-vw.att{opacity:1}
   #wcx .app.solo{background:none}
   .wkp{position:absolute;z-index:2;left:0;right:0;top:30%;margin:0 auto;width:max-content;max-width:100%;padding:2px 7px;border-radius:var(--w-r-pil);background:color-mix(in srgb,var(--w-fond) 86%,transparent);color:var(--w-rouge);font:700 var(--w-t)/16px Inter,sans-serif;white-space:nowrap;overflow:hidden}
   .wkp.k{color:var(--w-vert)}
@@ -1724,8 +1725,10 @@
   html[data-wcs-en][data-wcs=collection] h1[data-wcs-el=titre]{display:block;position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
   #wcx.wcx-tr.wcx-in{position:fixed;inset:0;z-index:47;display:grid;place-items:center;background:var(--w-fond);pointer-events:auto} /* sous le menu du site (48) */
   #wcx.wcx-tr .wcx-vw{opacity:1;box-shadow:none}
-  #wcx.wcx-tr .wcx-vw .views{opacity:.45}
-  html[data-wcs-vr][data-wcs=collection] :is([data-wcs-card],.wcx-gb){visibility:hidden} html[data-wcs-vr] .wcx-vw .views{opacity:.45} /* vue à recharger : ne pas montrer les mauvaises cartes */
+  #wcx.wcx-tr .wcx-vw{pointer-events:none}
+  #wcx.wcx-tr .fige{position:absolute;inset:0;pointer-events:none}
+  #wcx.wcx-tr.fin{opacity:0;pointer-events:none;transition:opacity .16s ease}
+  html[data-wcs-vr][data-wcs=collection] :is([data-wcs-card],.wcx-gb){visibility:hidden} /* vue à recharger : ne pas montrer les mauvaises cartes */
   html[data-wcs-vl] .sheet-overlay{opacity:0;pointer-events:none;transition:opacity .15s} /* enchère partie : la page se recharge */
   html[data-wcs-ve] [data-wcs-v=ov][data-wcs-v]{align-items:flex-end;padding:0}
   html[data-wcs-ve] [data-wcs-v~=panel][data-wcs-v]{--va:44px minmax(0,1fr) 44px 44px 44px 64px;box-sizing:border-box;display:grid;grid-template:18px minmax(0,1fr) auto auto auto 48px/var(--va);gap:10px 6px;width:100%;max-width:none;height:calc(100dvh - 56px);max-height:none;margin:0;padding:0 12px max(14px,env(safe-area-inset-bottom));border:1px solid var(--w-trait);border-width:1px 0 0;border-radius:24px 24px 0 0;background:var(--w-fond);overflow:hidden auto}

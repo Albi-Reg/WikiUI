@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.70.0
+// @version      0.71.0
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -1674,7 +1674,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.70.0";
+  const APPV = "0.71.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -3626,26 +3626,48 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
      WVS = pages servies depuis le chargement ; WVE = exemplaire exact de chaque carte affichée ; WBACK = écran de WikiUI ouvert depuis cette page (panneau Affichage, file de prix), on y revient en le fermant. */
   let WVF = null;
   /* changer de vue sans recharger (essai, 0.68, accord de Gabriel, 31/12) : on demande à la navigation interne du site (Next.js, window.next.router) de quitter la Collection puis d'y revenir ; elle la reconstruit et redemande ses cartes, auxquelles wvFetch répond.
-     Aucun geste simulé, aucune action de jeu. Pendant ce temps, un écran d'attente garde l'en-tête en place. Si une étape manque (navigation absente, page gardée en mémoire, pas de demande), rechargement classique, et plus d'essai pendant 24 h (wcx:doux).
+     Aucun geste simulé, aucune action de jeu. Pendant ce temps, un écran d'attente garde l'en-tête en place. Si une étape manque (navigation absente, page gardée en mémoire, pas de demande), rechargement classique, et pause avant le prochain essai (wcx:doux = { at, n } : 10 min, puis 1 h, puis 24 h ; oubliée au premier succès).
+     0.71 (Gabriel, 31/12) : en-tête et Navbar restent à l'écran, inchangés (l'en-tête est une copie, la Navbar une copie figée, wvFige) ; le menu et la barre du haut du site ne sont jamais couverts. L'attente dure au moins WVMIN, et ne finit que si tout est en place : bonnes cartes, stables, premières images chargées.
      WVD = 0 au repos, 1 en train de quitter, 2 en train de revenir ; WVQ = dernière demande de cartes du site */
   let WVD = 0, WVQ = 0, WVA = 0; // WVA : dernière réponse du site lui-même (vue « Toutes »)
   const wvDur = () => { if (/^\/collection\/?$/.test(location.pathname)) location.reload(); else location.assign("/collection"); };
+  const WVMIN = 1000, douxNon = () => { const x = load("doux", null); return !!(x && x.at) && Date.now() - x.at < Math.min(864e5, 6e5 * 6 ** (x.n - 1)); }, douxRate = () => { const x = load("doux", null); store("doux", { at: Date.now(), n: ((x && x.at && x.n) || 0) + 1 }); };
+  /* pilule choisie allumée tout de suite, sans attendre les cartes */
+  const wvMarque = h => { const id = UI.wv ? UI.wv.id : "tous"; for (const c of h.querySelectorAll('.views [data-a="wvset"],.views [data-a="prepgo"]')) c.classList.toggle("on", c.dataset.a === "prepgo" ? id === PREPV : c.dataset.id === id); };
+  /* copie figée d'éléments du site, à la même place : styles calculés recopiés, dans un shadow root, donc insensible à ce que la page devient */
+  const FIGP = "display position top right bottom left box-sizing width height min-width min-height padding-top padding-right padding-bottom padding-left margin-top margin-right margin-bottom margin-left flex-direction flex-wrap flex-grow flex-shrink flex-basis align-items align-content align-self justify-content justify-items justify-self grid-template-columns grid-template-rows row-gap column-gap order overflow-x overflow-y opacity visibility z-index color background-color background-image background-position background-size background-repeat border-top-width border-right-width border-bottom-width border-left-width border-top-style border-right-style border-bottom-style border-left-style border-top-color border-right-color border-bottom-color border-left-color border-top-left-radius border-top-right-radius border-bottom-right-radius border-bottom-left-radius box-shadow font-family font-size font-weight font-style line-height letter-spacing text-align text-transform white-space text-overflow transform transform-origin clip-path mask-image mask-position mask-size mask-repeat -webkit-mask-image -webkit-mask-position -webkit-mask-size -webkit-mask-repeat -webkit-backdrop-filter backdrop-filter filter fill stroke stroke-width stroke-linecap stroke-linejoin".split(" ");
+  function wvFige(L) {
+    const H = document.createElement("div"), R = H.attachShadow({ mode: "open" }), sty = (e, c) => { let t = ""; for (const k of FIGP) { const v = c.getPropertyValue(k); if (v) t += k + ":" + v + ";"; } e.style.cssText = t + "transition:none;animation:none"; };
+    const psd = (x, q, par) => { const c = getComputedStyle(x, q), k = c.content; if (!k || k === "none" || k === "normal" || c.display === "none") return; const s = document.createElement("span"); sty(s, c); s.textContent = k.replace(/attr\(([\w-]+)\)/g, (_, a) => '"' + (x.getAttribute(a) || "") + '"').replace(/^"|"$/g, ""); par.appendChild(s); };
+    const cop = x => {
+      const c = getComputedStyle(x); if (c.display === "none") return null; if (x.namespaceURI === "http://www.w3.org/2000/svg") { const s = x.cloneNode(true); sty(s, c); return s; }
+      const d = document.createElement("div"); sty(d, c);
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(x.tagName)) { const vide = x.tagName === "INPUT" && !x.value; d.textContent = x.tagName === "SELECT" ? (x.selectedOptions[0] || {}).text || "" : x.value || x.placeholder || ""; d.style.display = "block"; d.style.overflow = "hidden"; d.style.whiteSpace = "nowrap"; d.style.lineHeight = x.clientHeight + "px"; if (vide) { const q = getComputedStyle(x, "::placeholder"); d.style.color = q.color; d.style.fontSize = q.fontSize; } return d; }
+      psd(x, "::before", d); for (const n of x.childNodes) { if (n.nodeType === 3) d.appendChild(document.createTextNode(n.nodeValue)); else if (n.nodeType === 1) { const y = cop(n); if (y) d.appendChild(y); } } psd(x, "::after", d); return d;
+    };
+    for (const x of L) { if (!x || !x.isConnected) continue; try { for (const a of x.getAnimations({ subtree: true })) try { a.finish(); } catch (e) {} } catch (e) {} const r = x.getBoundingClientRect(); if (!r.width || !r.height) continue; const d = cop(x); if (!d) continue; d.style.cssText += `;position:fixed;left:${r.left}px;top:${r.top}px;right:auto;bottom:auto;width:${r.width}px;height:${r.height}px;min-width:0;min-height:0;box-sizing:border-box;margin:0;transform:none`; R.appendChild(d); }
+    return H;
+  }
   async function wvDoux() {
-    if (WVD) return; const R = window.next && window.next.router, main = document.querySelector("main"), old = (DOCK && DOCK.P) || (main && main.firstElementChild); if (!R || typeof R.replace !== "function" || !old || LARG >= 500 || Date.now() - load("doux", 0) < 864e5) return wvDur();
+    if (WVD) return; const R = window.next && window.next.router, main = document.querySelector("main"), old = (DOCK && DOCK.P) || (main && main.firstElementChild); if (!R || typeof R.replace !== "function" || !old || LARG >= 500 || douxNon()) return wvDur(); const t0 = performance.now(), avait = !!DOCK;
     const att = async (f, ms) => { for (const t = performance.now(); performance.now() - t < ms;) { if (f()) return true; await new Promise(r => setTimeout(r, 30)); } return false; };
-    const V = document.querySelector(".wcx-vw"), C = hote(); C.className = "wcx-in wcx-tr"; C.innerHTML = '<i class="los"></i>'; if (V) { const r = V.getBoundingClientRect(), k = V.cloneNode(true); k.style.cssText = `position:absolute;inset:0 0 auto;height:${Math.round(r.bottom)}px;margin:0;box-sizing:border-box;padding-top:${getComputedStyle(V).paddingTop}`; k.classList.add("att"); C.prepend(k); const a = V.querySelector(".views"), b = k.querySelector(".views"); document.body.appendChild(C); if (a && b) b.scrollLeft = a.scrollLeft; } else document.body.appendChild(C);
-    const fin = () => { WVD = 0; document.documentElement.removeAttribute("data-wcs-vr"); for (const h of WVH) h.classList.remove("att"); C.remove(); };
+    const V = document.querySelector(".wcx-vw"), C = hote(); C.className = "wcx-in wcx-tr"; C.innerHTML = '<i class="los"></i>'; if (V) { const r = V.getBoundingClientRect(), k = V.cloneNode(true); k.style.cssText = `position:absolute;inset:0 0 auto;height:${Math.round(r.bottom)}px;margin:0;box-sizing:border-box;padding-top:${getComputedStyle(V).paddingTop}`; k.classList.remove("att"); k.classList.add("fig"); wvMarque(k); C.prepend(k); const a = V.querySelector(".views"), b = k.querySelector(".views"); document.body.appendChild(C); if (a && b) b.scrollLeft = a.scrollLeft; } else document.body.appendChild(C);
+    const bg = vbgStyle((wvView() || {}).bg); if (bg) C.style.cssText = bg; try { if (DOCK) { const F = wvFige([DOCK.D, document.querySelector('[data-wcs-pp="bas"]'), document.querySelector('main [data-wcs-d="sel"]')]); F.className = "fige"; C.appendChild(F); } } catch (e) {}
+    const fin = () => { WVD = 0; document.documentElement.removeAttribute("data-wcs-vr"); for (const h of WVH) h.classList.remove("att"); C.classList.add("fin"); setTimeout(() => C.remove(), 180); };
     try {
       WVD = 1; WVS = []; WVF = null; WVC = null; WVE = null; WVT = 0; R.replace("/pulls"); if (!await att(() => !old.isConnected && !/^\/collection/.test(location.pathname), 3000)) throw 0;
       WVD = 2; const t = Date.now(); WVQ = 0; R.replace("/collection"); if (!await att(() => WVQ >= t && /^\/collection/.test(location.pathname), 4000)) throw 0;
       // le site peut remontrer un instant ses anciennes cartes (0.68.1) : on attend celles qu'on vient de servir, ou sa propre réponse pour « Toutes »
       const v = !!wvOn(), vues = () => [...document.querySelectorAll("main [data-wcs-card]")].filter(x => x.querySelector(":scope>.wcx-in")), tit = x => { const h = [...x.querySelectorAll("h3")].find(y => !y.closest(".wcx-in")); return h ? h.textContent.trim() : ""; };
       const bon = () => { const E = vues(); return v ? !!WVS.length && (WVS[0].t.length ? E.length === WVS[0].t.length && E.every((x, i) => tit(x) === WVS[0].t[i]) : !E.length) : WVA >= t && E.length > 0; };
-      WCSdirty = true; if (!await att(bon, 6000)) throw 0; siteScan(true); fin();
-      // filet : si la page se vide ou si les cartes restent masquées juste après, rechargement classique, et plus d'essai pendant 24 h
-      const n = v ? WVS[0].t.length : 1; if (n) (async () => { let mal = 0; for (let i = 0; i < 12; i++) { await new Promise(r => setTimeout(r, 250)); if (WVD || UI.off || UI.open || !/^\/collection/.test(location.pathname)) return; const x = document.querySelector("main [data-wcs-card]"); mal = x && x.offsetHeight && getComputedStyle(x).visibility === "visible" ? 0 : mal + 1; if (mal >= 3) { store("doux", Date.now()); return wvDur(); } } })();
+      // prêt = bonnes cartes depuis 150 ms, en-tête et Navbar revenus, images visibles chargées (2 s au plus pour ces deux points)
+      let s = 0; const pret = () => { const h = WVH.find(x => x._c === "wcx-vw"); return (!V || h && h.isConnected) && (!avait || DOCK && DOCK.D.isConnected) && vues().every(x => { const r = x.getBoundingClientRect(); return r.top > innerHeight || [...x.querySelectorAll(":scope>.wcx-in img")].every(i => i.complete); }); };
+      WCSdirty = true; if (!await att(() => { const n = performance.now(); s = bon() ? s || n : 0; return s && n - s >= 150 && n - t0 >= WVMIN && (pret() || n - s > 2000); }, 7000)) throw 0;
+      siteScan(true); { const a = C.querySelector(".views"), h = WVH.find(x => x._c === "wcx-vw"), b = h && h.querySelector(".views"); if (a && b) b.scrollLeft = a.scrollLeft; } await new Promise(r => setTimeout(r, 50)); try { localStorage.removeItem(K + "doux"); } catch (e) {} fin();
+      // filet : si la page se vide ou si les cartes restent masquées juste après, rechargement classique, et pause avant le prochain essai
+      const n = v ? WVS[0].t.length : 1; if (n) (async () => { let mal = 0; for (let i = 0; i < 12; i++) { await new Promise(r => setTimeout(r, 250)); if (WVD || UI.off || UI.open || !/^\/collection/.test(location.pathname)) return; const x = document.querySelector("main [data-wcs-card]"); mal = x && x.offsetHeight && getComputedStyle(x).visibility === "visible" ? 0 : mal + 1; if (mal >= 3) { douxRate(); return wvDur(); } } })();
       return true;
-    } catch (_) { store("doux", Date.now()); wvDur(); }
+    } catch (_) { douxRate(); wvDur(); }
   }
   const wvPer = () => UI.wvper === 50 ? 50 : 100; let WVS = [], WVE = null, WVP = load("wvpend", []), WVT = 0;
   const wvLarge = () => LARG >= 500, wvPage = () => !UI.off && (WVD === 2 || /^\/collection\/?$/.test(location.pathname));
@@ -3707,7 +3729,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   function wvGo(w, sig0) {
     const a = sig0 != null ? sig0 : wvSig(UI.wv); if (w && !wvView(w)) w = null; if (w) UI.wv = w; else delete UI.wv; saveUI(); WVC = null;
     if (a === wvSig(UI.wv)) { siteScan(true); return; }
-    for (const h of WVH) h.classList.add("att"); const go = () => wvDoux(); Promise.race([SAVEP ? idbSet("cards", DB) : Promise.resolve(), new Promise(r => setTimeout(r, 900))]).then(go, go); // SAVEP : copie pas encore enregistrée
+    for (const h of WVH) { h.classList.add("att"); if (h._c === "wcx-vw") wvMarque(h); } const go = () => wvDoux(); Promise.race([SAVEP ? idbSet("cards", DB) : Promise.resolve(), new Promise(r => setTimeout(r, 900))]).then(go, go); // SAVEP : copie pas encore enregistrée
   }
   /* écrans de WikiUI ouverts par-dessus la page */
   function wvOpen(f) { WBACK = { sig: wvSig(UI.wv), w: clone(UI.wv || null), cols: UI.site && UI.site.collection }; PFL = null; UI.view = UI.wv && VIEWS.some(x => x.id === UI.wv.id) ? UI.wv.id : "tous"; DRAFT = UI.wv && UI.wv.d ? { id: UI.view, v: clone(UI.wv.d) } : null; designOpen = false; ficheId = null; sheet = null; f(); UI.open = true; render(); }
@@ -5399,6 +5421,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx.wcx-vw .chip small{margin-left:6px;font-size:var(--w-t);color:var(--w-doux)}
   #wcx.wcx-vw .chip.on small{color:inherit}
   #wcx.att{opacity:.45;pointer-events:none}
+  #wcx.wcx-vw.att{opacity:1}
   #wcx .app.solo{background:none}
   .wkp{position:absolute;z-index:2;left:0;right:0;top:30%;margin:0 auto;width:max-content;max-width:100%;padding:2px 7px;border-radius:var(--w-r-pil);background:color-mix(in srgb,var(--w-fond) 86%,transparent);color:var(--w-rouge);font:700 var(--w-t)/16px Inter,sans-serif;white-space:nowrap;overflow:hidden}
   .wkp.k{color:var(--w-vert)}
@@ -5877,8 +5900,10 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   html[data-wcs-en][data-wcs=collection] h1[data-wcs-el=titre]{display:block;position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
   #wcx.wcx-tr.wcx-in{position:fixed;inset:0;z-index:47;display:grid;place-items:center;background:var(--w-fond);pointer-events:auto} /* sous le menu du site (48) */
   #wcx.wcx-tr .wcx-vw{opacity:1;box-shadow:none}
-  #wcx.wcx-tr .wcx-vw .views{opacity:.45}
-  html[data-wcs-vr][data-wcs=collection] :is([data-wcs-card],.wcx-gb){visibility:hidden} html[data-wcs-vr] .wcx-vw .views{opacity:.45} /* vue à recharger : ne pas montrer les mauvaises cartes */
+  #wcx.wcx-tr .wcx-vw{pointer-events:none}
+  #wcx.wcx-tr .fige{position:absolute;inset:0;pointer-events:none}
+  #wcx.wcx-tr.fin{opacity:0;pointer-events:none;transition:opacity .16s ease}
+  html[data-wcs-vr][data-wcs=collection] :is([data-wcs-card],.wcx-gb){visibility:hidden} /* vue à recharger : ne pas montrer les mauvaises cartes */
   html[data-wcs-vl] .sheet-overlay{opacity:0;pointer-events:none;transition:opacity .15s} /* enchère partie : la page se recharge */
   html[data-wcs-ve] [data-wcs-v=ov][data-wcs-v]{align-items:flex-end;padding:0}
   html[data-wcs-ve] [data-wcs-v~=panel][data-wcs-v]{--va:44px minmax(0,1fr) 44px 44px 44px 64px;box-sizing:border-box;display:grid;grid-template:18px minmax(0,1fr) auto auto auto 48px/var(--va);gap:10px 6px;width:100%;max-width:none;height:calc(100dvh - 56px);max-height:none;margin:0;padding:0 12px max(14px,env(safe-area-inset-bottom));border:1px solid var(--w-trait);border-width:1px 0 0;border-radius:24px 24px 0 0;background:var(--w-fond);overflow:hidden auto}
