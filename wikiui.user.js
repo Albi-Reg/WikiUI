@@ -3439,7 +3439,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     PMK = k + (lefty() ? "g" : "") + LARG; const m = PM.get(PMK), de = document.documentElement, t = z.querySelector("h1"); if (!m || !t) return; for (const [a, v] of m.a) topAttr(de, a, v); for (const [n, v] of m.v) topVar(de, n, v);
     const i = z.querySelector('input[placeholder^="Rechercher"]'); let P = i; while (P && P !== z && !P.contains(t)) P = P.parentElement; if (!P || P === z) return; for (const [n, v] of m.c[0]) topVar(P, n, v); for (const [n, v] of m.c[1]) topVar(z, n, v);
   }
-  function siteScan(full) { LARG = innerWidth; try { menuScan(); } catch (e) { menuOff(); } try { ghSuit(); } catch (e) { ghFin(); } zoneScan(full); try { ficheScan(full); } catch (e) { ficheOff(); } try { enchScan(full); } catch (e) { enchOff(); } try { navScan(); } catch (e) { navOff(); } try { profScan(full); } catch (e) { profOff(); } try { topScan(); actScan(); } catch (e) { topOff(); actOff(); } try { pmGarde(); } catch (e) {} }
+  function siteScan(full) { if (WVD && !/^\/collection/.test(location.pathname)) return; LARG = innerWidth; try { menuScan(); } catch (e) { menuOff(); } try { ghSuit(); } catch (e) { ghFin(); } zoneScan(full); try { ficheScan(full); } catch (e) { ficheOff(); } try { enchScan(full); } catch (e) { enchOff(); } try { navScan(); } catch (e) { navOff(); } try { profScan(full); } catch (e) { profOff(); } try { topScan(); actScan(); } catch (e) { topOff(); actOff(); } try { pmGarde(); } catch (e) {} }
   function zoneScan(full) {
     if (!sensLocal.vu) { sensLocal.vu = 1; sensLocal(); } // « Contenu sensible » du site, une fois par chargement
     sitePage();
@@ -3504,7 +3504,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const siteGold = () => document.documentElement.toggleAttribute("data-wcs-or", !UI.off);
   function siteOff() {
     if (!WCS) return; WCS = null; dockOff(); wvOff();
-    for (const x of document.querySelectorAll(".wcx-in")) { delete x.parentNode._wcs; x.remove(); }
+    for (const x of document.querySelectorAll(".wcx-in")) { if (x.closest(".wcx-tr")) continue; delete x.parentNode._wcs; x.remove(); } // .wcx-tr : attente pendant un changement de vue
     for (const a of ["data-wcs-card", "data-wcs-el", "data-wcs-r"]) for (const x of document.querySelectorAll(`[${a}]`)) { x.removeAttribute(a); x.style.removeProperty("--wcs-pt"); }
     for (const m of document.querySelectorAll("main")) m.style.removeProperty("--wcs-fb");
     document.documentElement.removeAttribute("data-wcs"); if (!WCSP) document.documentElement.removeAttribute("data-wcs-g"); document.documentElement.style.removeProperty("--wcs-n"); fabX();
@@ -3611,8 +3611,24 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
      Choisir une vue recharge la page : le site redemande alors ses cartes tout seul. Recherche, rareté et étiquette du site s'appliquent par-dessus la vue ; le tri est celui de la vue.
      WVS = pages servies depuis le chargement ; WVE = exemplaire exact de chaque carte affichée ; WBACK = écran de WikiUI ouvert depuis cette page (panneau Affichage, file de prix), on y revient en le fermant. */
   let WVF = null;
+  /* changer de vue sans recharger (essai, 0.68, accord de Gabriel, 31/12) : on demande à la navigation interne du site (Next.js, window.next.router) de quitter la Collection puis d'y revenir ; elle la reconstruit et redemande ses cartes, auxquelles wvFetch répond.
+     Aucun geste simulé, aucune action de jeu. Pendant ce temps, un écran d'attente garde l'en-tête en place. Si une étape manque (navigation absente, page gardée en mémoire, pas de demande), rechargement classique, et plus d'essai pendant 24 h (wcx:doux).
+     WVD = 0 au repos, 1 en train de quitter, 2 en train de revenir ; WVQ = dernière demande de cartes du site */
+  let WVD = 0, WVQ = 0;
+  const wvDur = () => { if (/^\/collection\/?$/.test(location.pathname)) location.reload(); else location.assign("/collection"); };
+  async function wvDoux() {
+    if (WVD) return; const R = window.next && window.next.router, main = document.querySelector("main"), old = (DOCK && DOCK.P) || (main && main.firstElementChild); if (!R || typeof R.replace !== "function" || !old || LARG >= 500 || Date.now() - load("doux", 0) < 864e5) return wvDur();
+    const att = async (f, ms) => { for (const t = performance.now(); performance.now() - t < ms;) { if (f()) return true; await new Promise(r => setTimeout(r, 30)); } return false; };
+    const V = document.querySelector(".wcx-vw"), C = hote(); C.className = "wcx-in wcx-tr"; C.innerHTML = '<i class="los"></i>'; if (V) { const r = V.getBoundingClientRect(), k = V.cloneNode(true); k.style.cssText = `position:absolute;inset:0 0 auto;height:${Math.round(r.bottom)}px;margin:0;box-sizing:border-box;padding-top:${getComputedStyle(V).paddingTop}`; k.classList.add("att"); C.prepend(k); const a = V.querySelector(".views"), b = k.querySelector(".views"); document.body.appendChild(C); if (a && b) b.scrollLeft = a.scrollLeft; } else document.body.appendChild(C);
+    const fin = () => { WVD = 0; for (const h of WVH) h.classList.remove("att"); C.remove(); };
+    try {
+      WVD = 1; WVS = []; WVF = null; WVC = null; WVE = null; WVT = 0; R.replace("/pulls"); if (!await att(() => !old.isConnected && !/^\/collection/.test(location.pathname), 3000)) throw 0;
+      WVD = 2; const t = Date.now(); WVQ = 0; R.replace("/collection"); if (!await att(() => WVQ >= t && /^\/collection/.test(location.pathname), 4000)) throw 0;
+      WCSdirty = true; await att(() => document.querySelector("main [data-wcs-card]>.wcx-in"), wvOn() ? 2500 : 6000); siteScan(true); fin(); return true; // vue vide : pas de carte à attendre
+    } catch (_) { store("doux", Date.now()); wvDur(); }
+  }
   const wvPer = () => UI.wvper === 50 ? 50 : 100; let WVS = [], WVE = null, WVP = load("wvpend", []), WVT = 0;
-  const wvLarge = () => LARG >= 500, wvPage = () => !UI.off && /^\/collection\/?$/.test(location.pathname);
+  const wvLarge = () => LARG >= 500, wvPage = () => !UI.off && (WVD === 2 || /^\/collection\/?$/.test(location.pathname));
   /* la vue à montrer, ou null (Collection normale) */
   function wvView(w) { w = w || UI.wv; if (!w) return null; if (w.id === PREPV) return Object.keys(PREP).length || WVS.length ? { id: PREPV, name: "À lancer", group: "none", cols: (UI.site || {}).collection || 4 } : null; /* vidée pendant la visite : gardée jusqu'au rechargement */ const s = VIEWS.find(x => x.id === w.id); return !s || (s.id === "tous" && !w.d) ? null : w.d ? Object.assign({}, w.d, { id: s.id, name: s.name, icon: s.icon, disp: s.disp }) : s; }
   const wvOn = () => wvPage() ? wvView() : null;
@@ -3635,7 +3651,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   function wvSync() { if (WVT) return; WVT = Date.now(); if (!all().length) setTimeout(() => sync(true), 3000); else if (saleDue() || Date.now() - (META.syncedAt || 0) > 15 * 60e3) setTimeout(() => sync(false), 3000); }
   /* appelé par notre window.fetch ; null = la demande part normalement */
   function wvFetch(url, input, init) {
-    const m = url.match(/^(?:https?:\/\/[^/]+)?\/api\/my-collection(\/stats)?(?:\?|$)/); if (!m || String((init && init.method) || (input && input.method) || "GET").toUpperCase() !== "GET") return null; if (!wvOn()) return xvFetch(m, url, input, init);
+    const m = url.match(/^(?:https?:\/\/[^/]+)?\/api\/my-collection(\/stats)?(?:\?|$)/); if (!m || String((init && init.method) || (input && input.method) || "GET").toUpperCase() !== "GET") return null; if (!m[1]) WVQ = Date.now(); if (!wvOn()) return xvFetch(m, url, input, init);
     const q = new URL(url, location.href).searchParams; if (q.get("owned_by") || q.get("wishlisted_by")) return null;
     const sg = (init && init.signal) || (input && typeof input === "object" && input.signal) || null;
     return (async () => {
@@ -3671,7 +3687,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   function wvGo(w, sig0) {
     const a = sig0 != null ? sig0 : wvSig(UI.wv); if (w && !wvView(w)) w = null; if (w) UI.wv = w; else delete UI.wv; saveUI(); WVC = null;
     if (a === wvSig(UI.wv)) { siteScan(true); return; }
-    for (const h of WVH) h.classList.add("att"); const go = () => location.reload(); Promise.race([SAVEP ? idbSet("cards", DB) : Promise.resolve(), new Promise(r => setTimeout(r, 900))]).then(go, go); // SAVEP : copie pas encore enregistrée
+    for (const h of WVH) h.classList.add("att"); const go = () => wvDoux(); Promise.race([SAVEP ? idbSet("cards", DB) : Promise.resolve(), new Promise(r => setTimeout(r, 900))]).then(go, go); // SAVEP : copie pas encore enregistrée
   }
   /* écrans de WikiUI ouverts par-dessus la page */
   function wvOpen(f) { WBACK = { sig: wvSig(UI.wv), w: clone(UI.wv || null), cols: UI.site && UI.site.collection }; PFL = null; UI.view = UI.wv && VIEWS.some(x => x.id === UI.wv.id) ? UI.wv.id : "tous"; DRAFT = UI.wv && UI.wv.d ? { id: UI.view, v: clone(UI.wv.d) } : null; designOpen = false; ficheId = null; sheet = null; f(); UI.open = true; render(); }
@@ -3695,7 +3711,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   function wvRate() {
     let t = null; try { t = JSON.parse(sessionStorage.getItem("wcx:rate") || "null"); } catch (_) {} if (!t || Date.now() - t.at > 3e4) t = { n: 0, at: Date.now() };
     if (wvRate.on) return true; if (t.n >= 2) return true; t.n++; try { sessionStorage.setItem("wcx:rate", JSON.stringify(t)); } catch (_) { return true; }
-    wvRate.on = true; document.documentElement.setAttribute("data-wcs-vr", ""); location.reload(); return true;
+    wvRate.on = true; document.documentElement.setAttribute("data-wcs-vr", ""); wvDoux().then(ok => { if (!ok) return; wvRate.on = false; document.documentElement.removeAttribute("data-wcs-vr"); }); return true;
   }
   function wvScan(k, z, S) {
     const lg = wvLarge(), tl = k === "collection" && lg && z.querySelector('[data-wcs-el="titre"]'), P = k === "collection" && wvPage() && dbReady && (DOCK ? DOCK.P : tl && tl.parentNode); if (!P) { if (WVH.some(h => h.isConnected) || WVE) wvOff(); return; }
@@ -3770,7 +3786,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (a === "wvset") { const id = el.dataset.id; wvGo(id === "tous" ? null : { id, d: null, g: null }); }
     if (a === "wvrev") { toast("Réglages enregistrés de la vue rétablis"); wvGo(Object.assign({}, UI.wv, { d: null })); }
     if (a === "wvg") wvGo(Object.assign({}, UI.wv, { g: el.dataset.k == null ? null : el.dataset.k }));
-    if (a === "wvre") location.reload();
+    if (a === "wvre") wvDoux();
     if (a === "wval") alSet(false);
     if (a === "wvf") { const k = el.dataset.k, C = wvCalc(); if (!C) return; if (C.g != null) return wvGo(Object.assign({}, UI.wv, { g: null })); const F = new Set(UI.wv.f || []); F.has(k) ? F.delete(k) : F.add(k); UI.wv.f = [...F]; saveUI(); if (WVF && WVF.includes(k) && !F.has(k) && (C.pl.includes(k) || !wvSel().length)) wvRe(); else siteScan(); } // groupe replié au chargement : la page redemande ses cartes, celles des groupes ouverts seulement
     if (a === "wvpan") { if (wvLarge() && el) { const r = el.getBoundingClientRect(); topVar(document.documentElement, "--wcs-px", Math.max(12, Math.round(innerWidth - r.right)) + "px"); topVar(document.documentElement, "--wcs-py", Math.round(r.bottom + 8) + "px"); } dockOpen(false); wvOpen(() => { sheet = true; WBACK.gr = JSON.stringify((wvView() || {}).group || ""); }); dockBtn(); }
@@ -5832,6 +5848,9 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   html[data-wcs-mg] nav[data-wcs-mn]::before{content:"";position:absolute;z-index:-1;inset:0;border-top:1px solid var(--w-trait);background:var(--w-verre-plein)}
   html[data-wcs-mg=c] nav[data-wcs-mn]::before{background:var(--w-fond)}
   html[data-wcs-mg=""] [data-wcs-ms][data-wcs-ms]{padding-bottom:calc(var(--wcs-mp,0px) + var(--wcs-mh,0px))}
+  #wcx.wcx-tr.wcx-in{position:fixed;inset:0;z-index:47;display:grid;place-items:center;background:var(--w-fond);pointer-events:auto} /* sous le menu du site (48) */
+  #wcx.wcx-tr .wcx-vw{opacity:1;box-shadow:none}
+  #wcx.wcx-tr .wcx-vw .views{opacity:.45}
   html[data-wcs-vr] :is([data-wcs-card],.wcx-gb){visibility:hidden} html[data-wcs-vr] .wcx-vw .views{opacity:.45} /* vue à recharger : ne pas montrer les mauvaises cartes */
   html[data-wcs-vl] .sheet-overlay{opacity:0;pointer-events:none;transition:opacity .15s} /* enchère partie : la page se recharge */
   html[data-wcs-ve] [data-wcs-v=ov][data-wcs-v]{align-items:flex-end;padding:0}

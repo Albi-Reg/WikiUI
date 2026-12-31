@@ -1718,6 +1718,9 @@
   html[data-wcs-mg] nav[data-wcs-mn]::before{content:"";position:absolute;z-index:-1;inset:0;border-top:1px solid var(--w-trait);background:var(--w-verre-plein)}
   html[data-wcs-mg=c] nav[data-wcs-mn]::before{background:var(--w-fond)}
   html[data-wcs-mg=""] [data-wcs-ms][data-wcs-ms]{padding-bottom:calc(var(--wcs-mp,0px) + var(--wcs-mh,0px))}
+  #wcx.wcx-tr.wcx-in{position:fixed;inset:0;z-index:47;display:grid;place-items:center;background:var(--w-fond);pointer-events:auto} /* sous le menu du site (48) */
+  #wcx.wcx-tr .wcx-vw{opacity:1;box-shadow:none}
+  #wcx.wcx-tr .wcx-vw .views{opacity:.45}
   html[data-wcs-vr] :is([data-wcs-card],.wcx-gb){visibility:hidden} html[data-wcs-vr] .wcx-vw .views{opacity:.45} /* vue à recharger : ne pas montrer les mauvaises cartes */
   html[data-wcs-vl] .sheet-overlay{opacity:0;pointer-events:none;transition:opacity .15s} /* enchère partie : la page se recharge */
   html[data-wcs-ve] [data-wcs-v=ov][data-wcs-v]{align-items:flex-end;padding:0}
