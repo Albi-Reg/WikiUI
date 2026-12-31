@@ -1250,7 +1250,8 @@
   .wkp{position:absolute;z-index:2;left:0;right:0;top:30%;margin:0 auto;width:max-content;max-width:100%;padding:2px 7px;border-radius:var(--w-r-pil);background:color-mix(in srgb,var(--w-fond) 86%,transparent);color:var(--w-rouge);font:700 var(--w-t)/16px Inter,sans-serif;white-space:nowrap;overflow:hidden}
   .wkp.k{color:var(--w-vert)}
   .wkp.p{display:grid;justify-items:center;padding:3px 9px;border-radius:var(--w-r-bande);color:var(--w-texte);font-weight:500}
-  .wkp.p b{font-weight:700;color:var(--w-or)} /* vue À lancer : mise et durée notées */
+  .wkp.p.v b{color:var(--w-texte)}
+  .wkp.p:not(.v) b{font-weight:700;color:var(--w-or)} /* vue À lancer : mise et durée notées */
   html[data-wcs-dk] #wcx.wcx-dk{order:10;flex:none;width:var(--cible-toucher);margin:0;justify-content:flex-end}
   html[data-wcs-dk] #wcx.wcx-dk[data-sel]{width:96px}
   html[data-wcs-dk] #wcx.wcx-dk{transition:width .24s ease}

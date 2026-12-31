@@ -36,7 +36,7 @@
   /* cartes de la vue, dans l'ordre ; groupes à la suite, une carte présente dans plusieurs groupes n'y est qu'une fois (le site n'accepte pas deux fois la même) */
   function wvCalc() {
     const v = wvOn(); if (!v) return null; if (!WVF) WVF = (UI.wv.f || []).slice(); const key = JSON.stringify([UI.wv.id, UI.wv.g, v, WVF]); if (WVC && WVC.key === key) return WVC;
-    const L = v.id === PREPV ? preps().map(([id]) => DB[id]) : listFor(Object.assign({}, v, { q: "" })), D2 = LASTDUP, G = v.group && v.group !== "none" ? groupsFor(v, L) : null, g = G && UI.wv.g != null ? G.find(x => x[2] === UI.wv.g) : null, lab = new Map(), out = [], ST = [];
+    const L = v.id === PREPV ? preps().map(([id]) => prepE(id)) : listFor(Object.assign({}, v, { q: "" })), D2 = LASTDUP, G = v.group && v.group !== "none" ? groupsFor(v, L) : null, g = G && UI.wv.g != null ? G.find(x => x[2] === UI.wv.g) : null, lab = new Map(), out = [], ST = [];
     const pl = G && !g && G.some(x => !WVF.includes(x[2])) ? WVF : []; // tout replié : on sert tout, caché dans la page
     if (g) { out.push(...g[1]); ST.push([g, 0]); for (const e of g[1]) lab.set(e.id, g[2]); } else if (G) { for (const x of G) { ST.push([x, out.length]); if (!pl.includes(x[2])) for (const e of x[1]) if (!lab.has(e.id)) { lab.set(e.id, x[2]); out.push(e); } } } else out.push(...L);
     return WVC = { key, v, L: out, n: L.length, G, g: g ? g[2] : null, lab, ST, pl, dup: D2 };

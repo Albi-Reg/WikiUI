@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.68.2
+// @version      0.69.0
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -930,6 +930,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       if (price == null) { const m = msg.match(/(\d[\d\s\u202f\u00a0]*)\s*wikibidou/i); if (m) price = +m[1].replace(/\D/g, ""); }
       MKT[key] = { t, cid: d.card_id || n.card_id || d.user_card_id || null, price: price == null ? null : +price, at, ti: d.card_title || d.title || null };
       ch = true;
+      if (/sold/.test(t) && !/unsold/.test(t)) prepVendue(MKT[key].cid, at);
       if (/auction_unsold/.test(t)) { const cid = MKT[key].cid; let u = false; for (const [id, x] of sales()) if ((id === cid || x.e.card.id === cid) && at > x.at) { saleBack(id); u = true; } if (u) { saveCards(); saveAside(); } } // carte rendue : de retour dans la collection
     }
     if (!ch) return;
@@ -982,7 +983,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       { const ms = url.match(/\/api\/marketplace\/cards\/([0-9a-f-]{36})\/sales(?:\?.*rarity=([A-Z]+))?/); if (ms) p.then(r => r.clone().json()).then(j => { absorbSales(ms[1], ms[2], j); apresLu(); }).catch(() => {}); }
       if (/\/api\/marketplace(\?|$)/.test(url) && String((init && init.method) || (input && input.method) || "GET").toUpperCase() === "POST") { // mise aux enchères faite sur le site : exemplaire verrouillé tout de suite
         let cid = null, dur = 0, px = 0; try { const b = JSON.parse(init && init.body || "{}"); cid = b.card_id; dur = +b.duration_minutes || 0; px = +b.base_amount || 0; } catch (e) {}
-        p.then(r => { if (r.ok && cid) { const ok = saleStart(cid, dur ? Date.now() + dur * 6e4 : null, px, dur); if (ACC && ACC.auc) { ACC.auc.n++; store("acct", ACC); } if (ok) toast("🔒 " + mB("En vente") + (dur ? "\n" + saleTime(ASIDE[cid]) : "")); if (ok) vendRetour(cid); if (UI.open) render(); } }).catch(() => {});
+        p.then(r => { if (r.ok && cid) { const ok = saleStart(cid, dur ? Date.now() + dur * 6e4 : null, px, dur); if (ok) r.clone().json().then(j => { if (j && j.auction_id && ASIDE[cid]) { ASIDE[cid].auc = j.auction_id; saveAside(); } }).catch(() => {}); /* adresse de l'enchère */ if (ACC && ACC.auc) { ACC.auc.n++; store("acct", ACC); } if (ok) toast("🔒 " + mB("En vente") + (dur ? "\n" + saleTime(ASIDE[cid]) : "")); if (ok) vendRetour(cid); if (UI.open) render(); } }).catch(() => {});
       }
       if (/\/api\/packs\/open(\?|$)/.test(url)) {
         p.then(r => r.clone().json()).then(absorbPack).catch(() => {});
@@ -1035,9 +1036,15 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   function saleStart(id, fin, px, dur) {
     const e = DB[id] || (ASIDE[id] && ASIDE[id].e); if (!e) return false;
     const part = (e.count || 1) > 1; ASIDE[id] = { e, at: Date.now(), k: "sale", fin: fin || null }; if (px) ASIDE[id].px = px; if (dur) ASIDE[id].dur = dur; if (part) ASIDE[id].part = true; else delete DB[id];
-    let pd = false; for (const [i, y] of Object.entries(PREP)) { const z = DB[i]; if (i === id || (z && z.card.id === e.card.id && rarOf(z) === rarOf(e))) { delete PREP[i]; pd = true; } } if (pd) savePrep(); // lancée : elle quitte « À lancer »
+    // notée dans « À lancer » : elle y reste, en vente (0.69, Gabriel, 31/12) ; elle n'en sort que vendue. Autre exemplaire de la même carte lancé à sa place : la note le suit
+    const i0 = PREP[id] ? id : Object.keys(PREP).find(i => { const z = DB[i]; return z && !prepSale(i) && z.card.id === e.card.id && rarOf(z) === rarOf(e); }); if (i0) { const y = PREP[i0]; delete PREP[i0]; PREP[id] = Object.assign({}, y, px ? { px } : {}, dur ? { dur } : {}); savePrep(); }
     saveCards(); saveAside(); saleCap(); return true;
   }
+  /* carte notée et mise en vente : sa vente (en cours, ou finie mais pas encore triée par la synchro), sinon null */
+  const prepSale = id => { const x = ASIDE[id]; return x && x.k === "sale" && (x.part ? Date.now() < saleEnd(x) : true) ? x : null; };
+  const prepE = id => { const x = prepSale(id); return DB[id] || (x && x.e) || null; };
+  /* vendue, annoncée par une notification du site : elle quitte la liste sans attendre la synchro */
+  function prepVendue(cid, at) { let n = 0; for (const id of Object.keys(PREP)) { const x = prepSale(id); if (x && (id === cid || x.e.card.id === cid) && at > x.at) { delete PREP[id]; n++; } } if (n) savePrep(); }
   function saleBack(id) {
     const x = ASIDE[id]; if (!x) return; delete ASIDE[id]; if (x.part || DB[id]) return;
     if (TAGS.length) x.e.tags = (x.e.tags || []).filter(t => TAGS.some(g => g.id === t.id)); // étiquettes supprimées entre-temps
@@ -1053,7 +1060,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       else if (have.has(id)) { saleBack(id); r.back++; }
       else if (x.k === "sale") { x.k = "gone"; x.at = now; r.sold++; }
     }
-    let pd = false; for (const id of Object.keys(PREP)) if (!DB[id] && !onSale(id)) { delete PREP[id]; pd = true; } if (pd) savePrep();
+    let pd = false; for (const id of Object.keys(PREP)) if (!prepE(id)) { delete PREP[id]; pd = true; } if (pd) savePrep();
     saveAside(); return r;
   }
   const saleTime = x => {
@@ -1063,15 +1070,15 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     return t < Date.now() ? "Se termine" : "Fin " + (d.toDateString() === new Date().toDateString() ? "" : `le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} `) + "à " + h;
   };
   const durTxt = m => m ? (m < 60 ? m + " min" : m / 60 + " h") : "durée non lue";
-  /* « À lancer » (0.61) : une vue de la Collection du site, réservée (PREPV), avec les seules ventes préparées. Toucher une carte ouvre sa vraie fiche, d'où l'on lance l'enchère.
+  /* « À lancer » (0.61) : une vue de la Collection du site, réservée (PREPV), avec les seules ventes préparées, et celles qui sont en cours (0.69). Toucher une carte ouvre sa vraie fiche, d'où l'on lance l'enchère.
      L'ancienne fenêtre (En vente, Terminées) est retirée : l'onglet Ventes et l'Historique du Marché la valent, et la synchro range toute seule les ventes finies. */
-  const PREPV = "_prep", prepTxt = x => `<b>${x.px ? nf(x.px) + " W" : "mise ?"}</b><span>${x.dur ? durTxt(x.dur) : "durée ?"}</span>`; // mise et durée notées, sur deux lignes : tient à 4 cartes par ligne
-  const prepPill = on => { const m = preps().length; return m || on ? `<button class="chip${on ? " on" : ""}" data-a="prepgo">À lancer · ${m}</button>` : ""; };
+  const PREPV = "_prep", prepTxt = (x, v) => v ? `<b>En vente</b><span>${saleOn(v) && v.fin ? "fin " + new Date(v.fin).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : saleOn(v) ? "en cours" : "terminée"}</span>` : `<b>${x.px ? nf(x.px) + " W" : "mise ?"}</b><span>${x.dur ? durTxt(x.dur) : "durée ?"}</span>`; // mise et durée notées, sur deux lignes : tient à 4 cartes par ligne
+  const prepPill = on => { const m = preps().filter(([id]) => !prepSale(id)).length; return m || on || preps().length ? `<button class="chip${on ? " on" : ""}" data-a="prepgo">À lancer · ${m}</button>` : ""; };
   /* ---------- ventes préparées (0.39) : PREP[id] = { px : mise de départ, dur : minutes, at } ----------
      La fenêtre « Mettre aux enchères » du site est LUE (titre, rareté, mise, durée) quand elle est ouverte ; un petit bouton à côté de
      ◈ WikiUI garde ces valeurs. WikiUI ne remplit rien et ne lance rien. La structure du site n'est pas connue : tout se repère au texte. */
   let PREP = load("prep", {}), SELLW = null; // SELLW : fenêtre du site lue, null si fermée
-  const savePrep = () => { store("prep", PREP); siteDirty(); }, preps = () => Object.entries(PREP).filter(([id]) => DB[id] && !onSale(id)).sort((a, b) => a[1].at - b[1].at);
+  const savePrep = () => { store("prep", PREP); siteDirty(); }, preps = () => Object.entries(PREP).filter(([id]) => prepE(id)).sort((a, b) => { const v = prepSale(a[0]), w = prepSale(b[0]); return !!v - !!w || (v ? saleEnd(v) - saleEnd(w) : a[1].at - b[1].at); }); // à lancer d'abord, puis en vente, la première finie devant
   function sellRead() {
     let w = null; for (const b of document.querySelectorAll("button")) if (!root.contains(b) && /^Lancer l.ench/i.test(b.textContent.trim())) { w = b; break; }
     while (w && w !== document.documentElement && !(w.querySelector("input") && /Mettre aux ench/i.test(w.textContent))) w = w.parentElement;
@@ -1666,7 +1673,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.68.2";
+  const APPV = "0.69.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -3272,11 +3279,11 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   function siteDress(el, full, ctx, lu) { // ctx : { big, other } pour la fiche ; sinon d'après la page
     const o = el._wcs || (el._wcs = {}), ours = el.querySelector(":scope>.wcx-in"), { s, fl: fl0 } = lu || siteLit(el);
     if (!s) { if (ours) ours.remove(); el.removeAttribute("data-wcs-card"); o.k = null; return; }
-    const fl = fl0 || sensOf({ wikipedia_title: s.t, category: s.cat }), vid = !ctx && WVE && WVE.get(el), vd = vid && DB[vid], vk = WCS && WCS.k === "collection" && document.documentElement.hasAttribute("data-wcs-wv") ? WVC : null; if (!ctx && WCS && WCS.k === "collection") wvStar(el, o, s);
+    const fl = fl0 || sensOf({ wikipedia_title: s.t, category: s.cat }), vid = !ctx && WVE && WVE.get(el), vk = WCS && WCS.k === "collection" && document.documentElement.hasAttribute("data-wcs-wv") ? WVC : null, pv = vk && vk.v.id === PREPV && vid && PREP[vid] ? prepSale(vid) : null, vd = vid && (DB[vid] || (pv && pv.e)); if (!ctx && WCS && WCS.k === "collection") wvStar(el, o, s);
     const big = ctx ? ctx.big : WCS && (WCS.k === "paquet" || LARG < 500 && siteCols(WCS.k) === 1), mk = ctx ? ctx.other : WCS && (WCS.k === "marche" || WCS.k === "globale" || !!WCS.ami), own = s.own || !!(!ctx && WCS && (WCS.ami || WCS.k === "globale") && WCSix && WCSix.ti.has(s.t)), k = JSON.stringify([vid || "", big, mk, own, s.t, s.r, s.sh, s.a, s.d, s.star, s.lb, s.own, s.am, s.tags, !!s.src, fl, big ? s.cat : ""]);
     if (ours && o.k === k && !full) return;
     let E = vd && !mk && vd.card.wikipedia_title === s.t && rarOf(vd) === s.r ? (s.star == null || !!vd.starred === s.star ? vd : Object.assign({}, vd, { starred: s.star })) : siteEntry(s, mk); if (big && s.cat.length > (E.card.category || "").length) E = Object.assign({}, E, { card: Object.assign({}, E.card, { _tx: s.cat }) }); // grande carte : le même texte que le site (extrait de l'article)
-    const KD = vk && vk.dup && vk.v.dup && vd && vk.dup.members.has(vid) ? `<div class="wkp${vk.dup.keep.has(vid) ? " k" : ""}">${vk.dup.keep.has(vid) ? "Gardé" : "En trop"} · ${esc(dshort(vd.obtained_at))}</div>` : ""; const PN = vk && vk.v.id === PREPV && vid && PREP[vid] ? `<div class="wkp p">${prepTxt(PREP[vid])}</div>` : ""; let h = KD + PN + `<div class="tile">${card(E, !big)}${mk ? "" : wishPill(E, ctx || !WCS || WCS.k !== "echange" ? "" : amiName(WCS.z))}</div>${s.lb && !/favori/i.test(s.lb) ? `<div class="wlb">${esc(s.lb)}</div>` : ""}${mk && own ? `<div class="wown">${OWNI}<span>Possédée</span></div>` : ""}${ctx && !mk && s.star === false ? '<div class="wst0"><svg viewBox="0 0 24 24" width="22" height="22" fill="rgba(0,0,0,.25)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/></svg></div>' : ""}${s.am ? `<div class="wam">${AMII}<span>${esc(s.am.l)}</span></div>` : ""}`;
+    const KD = vk && vk.dup && vk.v.dup && vd && vk.dup.members.has(vid) ? `<div class="wkp${vk.dup.keep.has(vid) ? " k" : ""}">${vk.dup.keep.has(vid) ? "Gardé" : "En trop"} · ${esc(dshort(vd.obtained_at))}</div>` : ""; const PN = vk && vk.v.id === PREPV && vid && PREP[vid] ? `<div class="wkp p${pv ? " v" : ""}">${prepTxt(PREP[vid], pv)}</div>` : ""; let h = KD + PN + `<div class="tile">${card(E, !big)}${mk ? "" : wishPill(E, ctx || !WCS || WCS.k !== "echange" ? "" : amiName(WCS.z))}</div>${s.lb && !/favori/i.test(s.lb) ? `<div class="wlb">${esc(s.lb)}</div>` : ""}${mk && own ? `<div class="wown">${OWNI}<span>Possédée</span></div>` : ""}${ctx && !mk && s.star === false ? '<div class="wst0"><svg viewBox="0 0 24 24" width="22" height="22" fill="rgba(0,0,0,.25)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/></svg></div>' : ""}${s.am ? `<div class="wam">${AMII}<span>${esc(s.am.l)}</span></div>` : ""}`;
     if (s.src) h = h.replace(/(<img loading="lazy" decoding="async" alt="" src=")[^"]*"/, (m, a) => a + esc(s.src) + '"' + (s.im.crossOrigin != null ? ` crossorigin="${esc(s.im.crossOrigin)}"` : "")); // l'image que le site a déjà chargée
     if (fl && !/<div class="cd bl /.test(h)) h = h.replace('<div class="cd ', '<div class="cd bl ');
     o.k = k; if (ours && o.h === h) return; o.h = h;
@@ -3520,6 +3527,11 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const amiBtn = () => WCS && WCS.ami && AMIS[WCS.ami] ? `<button class="mt" data-a="amiopen" data-v="${esc(WCS.ami)}" aria-label="Créer un thème d'après les étiquettes de ${esc(WCS.ami)}">${IC.book}</button>` : "";
   const siteBtn = () => WCS && WCS.k !== "paquet" && !DOCK && innerWidth < 500 && WCS.z.querySelector("[data-wcs-card]") ? `<button class="mt" data-a="sitecols" aria-label="Cartes de large dans ${SITEP[WCS.k]} : ${siteCols(WCS.k)}, toucher pour ${siteCols(WCS.k) === 2 ? 4 : 2}">${IC.dens(siteCols(WCS.k))}</button>${amiBtn()}` : amiBtn();
+  /* À lancer : carte en vente touchée. Elle n'est plus dans la collection du site, sa fiche ne proposerait rien d'utile : on ouvre la page de son enchère (0.69) */
+  document.addEventListener("click", ev => {
+    const c = !UI.off && WVE && WVC && WVC.v.id === PREPV && ev.target.closest && ev.target.closest("[data-wcs-card]"), id = c && WVE.get(c), x = id && PREP[id] && !DB[id] && prepSale(id); if (!x) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); if (document.documentElement.hasAttribute("data-wcs-sm") || !x.auc) return toast("🔒 " + mB("En vente") + "\n" + saleTime(x)); const R = window.next && window.next.router, u = "/marketplace/" + encodeURIComponent(x.auc); if (R && typeof R.push === "function") R.push(u); else location.assign(u);
+  }, true);
   let WCSdirty = false; const siteDirty = () => { WCSdirty = true; WVC = null; }; // collection, prix, réglages ou design changés
   setInterval(() => { if (!root || !dbReady || document.hidden) return; if (edOn) edSync(); siteGold(); menuScan(); if (UI.open && !(WBACK && sheet)) { WCSdirty = true; return; } siteWatch(); if (!WCS && !WCSP && !WCSF && !GH && !sitePath()) return; const f = WCSdirty; WCSdirty = false; siteScan(f); pkReprend(); }, 500);
   /* ---------- fenêtre « Mettre aux enchères » du site (0.63) ----------
@@ -3642,7 +3654,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* cartes de la vue, dans l'ordre ; groupes à la suite, une carte présente dans plusieurs groupes n'y est qu'une fois (le site n'accepte pas deux fois la même) */
   function wvCalc() {
     const v = wvOn(); if (!v) return null; if (!WVF) WVF = (UI.wv.f || []).slice(); const key = JSON.stringify([UI.wv.id, UI.wv.g, v, WVF]); if (WVC && WVC.key === key) return WVC;
-    const L = v.id === PREPV ? preps().map(([id]) => DB[id]) : listFor(Object.assign({}, v, { q: "" })), D2 = LASTDUP, G = v.group && v.group !== "none" ? groupsFor(v, L) : null, g = G && UI.wv.g != null ? G.find(x => x[2] === UI.wv.g) : null, lab = new Map(), out = [], ST = [];
+    const L = v.id === PREPV ? preps().map(([id]) => prepE(id)) : listFor(Object.assign({}, v, { q: "" })), D2 = LASTDUP, G = v.group && v.group !== "none" ? groupsFor(v, L) : null, g = G && UI.wv.g != null ? G.find(x => x[2] === UI.wv.g) : null, lab = new Map(), out = [], ST = [];
     const pl = G && !g && G.some(x => !WVF.includes(x[2])) ? WVF : []; // tout replié : on sert tout, caché dans la page
     if (g) { out.push(...g[1]); ST.push([g, 0]); for (const e of g[1]) lab.set(e.id, g[2]); } else if (G) { for (const x of G) { ST.push([x, out.length]); if (!pl.includes(x[2])) for (const e of x[1]) if (!lab.has(e.id)) { lab.set(e.id, x[2]); out.push(e); } } } else out.push(...L);
     return WVC = { key, v, L: out, n: L.length, G, g: g ? g[2] : null, lab, ST, pl, dup: D2 };
@@ -5390,7 +5402,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   .wkp{position:absolute;z-index:2;left:0;right:0;top:30%;margin:0 auto;width:max-content;max-width:100%;padding:2px 7px;border-radius:var(--w-r-pil);background:color-mix(in srgb,var(--w-fond) 86%,transparent);color:var(--w-rouge);font:700 var(--w-t)/16px Inter,sans-serif;white-space:nowrap;overflow:hidden}
   .wkp.k{color:var(--w-vert)}
   .wkp.p{display:grid;justify-items:center;padding:3px 9px;border-radius:var(--w-r-bande);color:var(--w-texte);font-weight:500}
-  .wkp.p b{font-weight:700;color:var(--w-or)} /* vue À lancer : mise et durée notées */
+  .wkp.p.v b{color:var(--w-texte)}
+  .wkp.p:not(.v) b{font-weight:700;color:var(--w-or)} /* vue À lancer : mise et durée notées */
   html[data-wcs-dk] #wcx.wcx-dk{order:10;flex:none;width:var(--cible-toucher);margin:0;justify-content:flex-end}
   html[data-wcs-dk] #wcx.wcx-dk[data-sel]{width:96px}
   html[data-wcs-dk] #wcx.wcx-dk{transition:width .24s ease}

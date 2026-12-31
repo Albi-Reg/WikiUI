@@ -31,9 +31,15 @@
   function saleStart(id, fin, px, dur) {
     const e = DB[id] || (ASIDE[id] && ASIDE[id].e); if (!e) return false;
     const part = (e.count || 1) > 1; ASIDE[id] = { e, at: Date.now(), k: "sale", fin: fin || null }; if (px) ASIDE[id].px = px; if (dur) ASIDE[id].dur = dur; if (part) ASIDE[id].part = true; else delete DB[id];
-    let pd = false; for (const [i, y] of Object.entries(PREP)) { const z = DB[i]; if (i === id || (z && z.card.id === e.card.id && rarOf(z) === rarOf(e))) { delete PREP[i]; pd = true; } } if (pd) savePrep(); // lancée : elle quitte « À lancer »
+    // notée dans « À lancer » : elle y reste, en vente (0.69, Gabriel, 31/12) ; elle n'en sort que vendue. Autre exemplaire de la même carte lancé à sa place : la note le suit
+    const i0 = PREP[id] ? id : Object.keys(PREP).find(i => { const z = DB[i]; return z && !prepSale(i) && z.card.id === e.card.id && rarOf(z) === rarOf(e); }); if (i0) { const y = PREP[i0]; delete PREP[i0]; PREP[id] = Object.assign({}, y, px ? { px } : {}, dur ? { dur } : {}); savePrep(); }
     saveCards(); saveAside(); saleCap(); return true;
   }
+  /* carte notée et mise en vente : sa vente (en cours, ou finie mais pas encore triée par la synchro), sinon null */
+  const prepSale = id => { const x = ASIDE[id]; return x && x.k === "sale" && (x.part ? Date.now() < saleEnd(x) : true) ? x : null; };
+  const prepE = id => { const x = prepSale(id); return DB[id] || (x && x.e) || null; };
+  /* vendue, annoncée par une notification du site : elle quitte la liste sans attendre la synchro */
+  function prepVendue(cid, at) { let n = 0; for (const id of Object.keys(PREP)) { const x = prepSale(id); if (x && (id === cid || x.e.card.id === cid) && at > x.at) { delete PREP[id]; n++; } } if (n) savePrep(); }
   function saleBack(id) {
     const x = ASIDE[id]; if (!x) return; delete ASIDE[id]; if (x.part || DB[id]) return;
     if (TAGS.length) x.e.tags = (x.e.tags || []).filter(t => TAGS.some(g => g.id === t.id)); // étiquettes supprimées entre-temps
@@ -49,7 +55,7 @@
       else if (have.has(id)) { saleBack(id); r.back++; }
       else if (x.k === "sale") { x.k = "gone"; x.at = now; r.sold++; }
     }
-    let pd = false; for (const id of Object.keys(PREP)) if (!DB[id] && !onSale(id)) { delete PREP[id]; pd = true; } if (pd) savePrep();
+    let pd = false; for (const id of Object.keys(PREP)) if (!prepE(id)) { delete PREP[id]; pd = true; } if (pd) savePrep();
     saveAside(); return r;
   }
   const saleTime = x => {
@@ -59,15 +65,15 @@
     return t < Date.now() ? "Se termine" : "Fin " + (d.toDateString() === new Date().toDateString() ? "" : `le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} `) + "à " + h;
   };
   const durTxt = m => m ? (m < 60 ? m + " min" : m / 60 + " h") : "durée non lue";
-  /* « À lancer » (0.61) : une vue de la Collection du site, réservée (PREPV), avec les seules ventes préparées. Toucher une carte ouvre sa vraie fiche, d'où l'on lance l'enchère.
+  /* « À lancer » (0.61) : une vue de la Collection du site, réservée (PREPV), avec les seules ventes préparées, et celles qui sont en cours (0.69). Toucher une carte ouvre sa vraie fiche, d'où l'on lance l'enchère.
      L'ancienne fenêtre (En vente, Terminées) est retirée : l'onglet Ventes et l'Historique du Marché la valent, et la synchro range toute seule les ventes finies. */
-  const PREPV = "_prep", prepTxt = x => `<b>${x.px ? nf(x.px) + " W" : "mise ?"}</b><span>${x.dur ? durTxt(x.dur) : "durée ?"}</span>`; // mise et durée notées, sur deux lignes : tient à 4 cartes par ligne
-  const prepPill = on => { const m = preps().length; return m || on ? `<button class="chip${on ? " on" : ""}" data-a="prepgo">À lancer · ${m}</button>` : ""; };
+  const PREPV = "_prep", prepTxt = (x, v) => v ? `<b>En vente</b><span>${saleOn(v) && v.fin ? "fin " + new Date(v.fin).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : saleOn(v) ? "en cours" : "terminée"}</span>` : `<b>${x.px ? nf(x.px) + " W" : "mise ?"}</b><span>${x.dur ? durTxt(x.dur) : "durée ?"}</span>`; // mise et durée notées, sur deux lignes : tient à 4 cartes par ligne
+  const prepPill = on => { const m = preps().filter(([id]) => !prepSale(id)).length; return m || on || preps().length ? `<button class="chip${on ? " on" : ""}" data-a="prepgo">À lancer · ${m}</button>` : ""; };
   /* ---------- ventes préparées (0.39) : PREP[id] = { px : mise de départ, dur : minutes, at } ----------
      La fenêtre « Mettre aux enchères » du site est LUE (titre, rareté, mise, durée) quand elle est ouverte ; un petit bouton à côté de
      ◈ WikiUI garde ces valeurs. WikiUI ne remplit rien et ne lance rien. La structure du site n'est pas connue : tout se repère au texte. */
   let PREP = load("prep", {}), SELLW = null; // SELLW : fenêtre du site lue, null si fermée
-  const savePrep = () => { store("prep", PREP); siteDirty(); }, preps = () => Object.entries(PREP).filter(([id]) => DB[id] && !onSale(id)).sort((a, b) => a[1].at - b[1].at);
+  const savePrep = () => { store("prep", PREP); siteDirty(); }, preps = () => Object.entries(PREP).filter(([id]) => prepE(id)).sort((a, b) => { const v = prepSale(a[0]), w = prepSale(b[0]); return !!v - !!w || (v ? saleEnd(v) - saleEnd(w) : a[1].at - b[1].at); }); // à lancer d'abord, puis en vente, la première finie devant
   function sellRead() {
     let w = null; for (const b of document.querySelectorAll("button")) if (!root.contains(b) && /^Lancer l.ench/i.test(b.textContent.trim())) { w = b; break; }
     while (w && w !== document.documentElement && !(w.querySelector("input") && /Mettre aux ench/i.test(w.textContent))) w = w.parentElement;
