@@ -13,6 +13,8 @@
   const FEK = { ench: ["vente", "acts"], file: ["tags", "style", "prec", "acts", "mkt"] };
   const FEP = { ench: { order: ["vente", "acts"], hide: [], acts: ["art", "mk", "wish", "bid"] }, file: { order: ["tags", "style", "prec", "acts", "mkt"], hide: ["style", "mkt"], acts: ["star", "rcy", "price"] } };
   const fePre = () => qMode && UI.open ? "file" : !autrui() ? "moi" : ENCH && !WCSF ? "ench" : "autre";
+  /* nom de chaque réglage (0.73, Gabriel, 01/01) : affiché à la place de « WikiUI » pendant la personnalisation */
+  const FEN = { moi: "Ma carte", autre: "Carte d'un autre", ench: "Enchère", file: "File de prix", paquet: "Paquet" };
   let FED = null; // édition en cours : null (non), sinon { sel : "barre|bloc" choisi, add : barre dont on choisit un bloc à ajouter }
   /* colonnes : 2 au plus (sinon la carte devient minuscule), les dernières choisies ; le commerce, plus large, reste seul */
   const flCols = c => c[c.length - 1] === "mkt" ? ["mkt"] : c.filter(k => k !== "mkt").slice(-2);
@@ -30,7 +32,7 @@
     for (const k of ["acts", "mkt"]) if (!f[k].length) f[k] = [...FL0[k]];
     if (!enSite()) f.acts = f.acts.filter(b => !FSO.includes(b)); if (!f.acts.length) f.acts = [...FL0.acts];
     if (enSite()) { const L = agListe(UI.fsa || f.acts.map(b => b === "star" ? "sell" : b), FLB.acts); if (L.length) f.acts = L;
-      if (autrui()) { const ok = b => FEA.includes(b), X = agListe(UI.fsx, FLB.acts).filter(ok); if (X.length) f.acts = X; else { const A = f.acts.map(b => ({ rcy: "wish", sell: "mk" })[b] || b); f.acts = A.filter((b, i) => A.indexOf(b) === i && ok(b) && !(b !== f.acts[i] && f.acts.includes(b))); if (!f.acts.length) f.acts = ["art", "mk", "wish"]; } } }
+      if (autrui()) { const ok = b => FEA.includes(b), X = agListe(UI.fsx, FLB.acts).filter(feDispo); if (X.length) f.acts = X; else { const A = f.acts.map(b => ({ rcy: "wish", sell: "mk" })[b] || b); f.acts = A.filter((b, i) => A.indexOf(b) === i && ok(b) && !(b !== f.acts[i] && f.acts.includes(b))); if (!f.acts.length) f.acts = ["art", "mk", "wish"]; } } }
     const P = fePre(); if (FEP[P]) {
       const D = FEP[P], x = (UI.fe || {})[P] || D; f.order = uniq(x.order, FLK).filter(k => FEK[P].includes(k)); for (const k of FEK[P]) if (!f.order.includes(k)) f.order.push(k);
       f.hide = uniq(x.hide, FLK).filter(k => k !== "acts"); f.acts = uniq(x.acts, FLB.acts).filter(feDispo); if (P === "file" && !f.acts.includes("price")) f.acts.push("price"); if (!f.acts.length) f.acts = [...D.acts];
@@ -42,9 +44,10 @@
   const enSite = () => !!(PKP && PKP.fi && !UI.open);
   /* carte qui n'est pas à soi (enchère, carte d'un ami, 0.55) : sa propre barre d'action (UI.fsx, 0.56 : ce qui est réglé est ce qui s'affiche). Au départ, celle de ses cartes, où Recycler et Mettre aux enchères laissent leur place à Souhaits et Marché */
   const FEA = ["art", "mk", "wish", "price", "themes", "tags"], FSO = ["mk", "wish"]; // FSO : vrais boutons du site, donc absents de la fiche de WikiUI
-  const autrui = () => enSite() && (!!PKP.ent || !!ENCH && !WCSF), feDispo = b => b === "bid" ? fePre() === "ench" : autrui() ? FEA.includes(b) : enSite() || !FSO.includes(b);
-  /* bouton gardé dans l'agencement mais sans effet sur la carte affichée : grisé pendant le réglage, absent ensuite */
-  const feNa = (b, e) => !autrui() ? "" : b === "price" && !e.card.id ? "WikiMasters ne donne pas l'identifiant de cette carte" : b === "art" && !e.card.wikipedia_url ? "pas de lien vers l'article" : (b === "bid" || FSO.includes(b)) && !(WCSF || document).querySelector(`[data-wcs-f~="${b}"]`) ? "le site ne propose pas ce bouton ici" : "";
+  const autrui = () => enSite() && (!!PKP.ent || !!ENCH && !WCSF), feDispo = b => b === "bid" ? fePre() === "ench" : !FSO.includes(b) || enSite() || fePre() === "file"; // même catalogue partout (0.73)
+  /* bouton gardé dans l'agencement mais sans effet sur la carte affichée : grisé à sa place, pour que rien ne bouge d'un écran à l'autre (0.73) ; le toucher dit pourquoi. Miser, doré, s'efface */
+  const feNa = (b, e) => b === "art" && !e.card.wikipedia_url ? "Pas de lien vers l'article" : b === "price" && !e.card.id ? "WikiMasters ne donne pas l'identifiant de cette carte" : autrui() && ["rcy", "star", "sell"].includes(b) ? "Seulement sur tes cartes" : fePre() === "file" && FSO.includes(b) ? "Pas dans la file de prix" : enSite() && (b === "bid" || FSO.includes(b)) && !(WCSF || document).querySelector(`[data-wcs-f~="${b}"]`) ? "WikiMasters ne propose pas ce bouton ici" : "";
+  const feOff = (h, b) => h.replace(/^<(a|button)[^>]*?class="([^"]*)"[^>]*>([\s\S]*)<\/\1>$/, `<button class="$2 off" data-a="fena" data-b="${b}" aria-disabled="true" aria-label="${FLB.acts[b]}, indisponible ici">$3</button>`);
   const flSave = f => { const P = fePre(); if (FEP[P]) { UI.fe = Object.assign({}, UI.fe, { [P]: f }); saveUI(); return; } if (enSite()) { UI[autrui() ? "fsx" : "fsa"] = f.acts; const o = UI.fl || flOld(); f.acts = o.acts || [...FL0.acts]; } UI.fl = f; saveUI(); };
   const flBtn = () => fl().acts.find(k => k === "tags" || k === "themes") || "tags"; // panneau de paquet : bouton proposé au départ
   const feGroup = (f, k) => f.order.filter(x => !f.hide.includes(x) && f.col.includes(x) === f.col.includes(k)); // barres voisines : même orientation
@@ -113,7 +116,7 @@
     const prop = autoTags(e), alt = (UI.automode || "case") === "case" ? autoCands(e).filter(t => !prop.includes(t)) : []; // étiquettes auto proposées, comme au panneau de paquet
     const okb = prop.length ? `<button class="pkok fok" data-a="fautook" aria-label="Valider les étiquettes automatiques">Auto</button>` : "";
     const acts = v => { const A = ficheActs(e, { pm, last }), l = f.acts;
-      return `<div class="facts ${v ? "fv" : "fb"}">${l.map(b => ed && f.acts.includes(b) ? `<div ${at("acts", b, feNa(b, e) ? "na" : "")}><div class="ebi" inert>${A[b]}</div>${pst("acts", b, v)}</div>` : A[b]).join("")}</div>`; };
+      return `<div class="facts ${v ? "fv" : "fb"}">${l.map(b => ed && f.acts.includes(b) ? `<div ${at("acts", b, feNa(b, e) ? "na" : "")}><div class="ebi" inert>${A[b]}</div>${pst("acts", b, v)}</div>` : b !== "bid" && feNa(b, e) ? feOff(A[b], b) : A[b]).join("")}</div>`; };
     const tags = v => v ? `<div class="fcol${f.n > 1 ? " c2" : ""}">${okb}<div class="ftags">${ficheTags(e, prop, f.n > 1, alt)}</div></div>` : `<div class="ftags trow fb" style="--tn:${f.n}">${okb}${ficheTags(e, prop, false, alt)}</div>`;
     const style = v => `<section class="fstyle${v ? " fv" : ""}">
         ${hasImg(e) ? ficheImgCtl(e, cs) : ""}
@@ -152,7 +155,7 @@
       ${pm ? `<div class="qbar pk"><b>Pack${PACK.n > 1 ? " " + PACK.n : ""}</b><span>carte ${i + 1} / ${L.length}${PACK.left != null ? ` · ${PACK.left} pack${PACK.left > 1 ? "s" : ""} restant${PACK.left > 1 ? "s" : ""}` : ""}</span><button class="chip" data-a="packquit">Terminer</button></div>` : ""}
       ${(L => L.length ? `<div class="lkb">Souhaitée par ${L.map(esc).join(", ")}</div>` : "")(wishBy(e.card))}
       ${ASIDE[e.id] && ASIDE[e.id].part ? `<div class="lkb">🔒 Un de tes ${e.count} exemplaires est en vente. ${saleTime(ASIDE[e.id])}.</div>` : ""}
-      ${ed ? `<div class="fscr">${main}<p class="sm fhelp">Touche un bouton ou une info pour le déplacer ou le retirer.</p></div>` : main + (qMode ? pen : "")}
+      ${ed ? `<div class="fscr">${main}<p class="sm fhelp"><b>${FEN[fePre()]}</b> : ce réglage ne vaut que pour cet écran.<br>Touche un bouton ou une info pour le déplacer ou le retirer.</p></div>` : main + (qMode ? pen : "")}
       <nav class="fbar"><button data-a="nav" data-d="-1" ${i <= 0 ? "disabled" : ""} aria-label="Carte précédente">‹</button>
         <button class="back" data-a="${pm ? "packquit" : qMode ? "qquit" : "fichex"}">${pm ? "Collection" : qMode ? "Quitter la file" : "Retour"} <small>${i < 0 ? "" : i + 1 + "/"}${L.length}</small></button>
         <button data-a="nav" data-d="1" ${i >= L.length - 1 && !(qMode && i > 0) ? "disabled" : ""} aria-label="Carte suivante">›</button></nav></div>`;

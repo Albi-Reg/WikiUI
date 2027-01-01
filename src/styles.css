@@ -17,7 +17,7 @@
   #wcx .mt svg{width:15px;height:15px}
   #wcx .mt.on{background:var(--w-or);color:var(--w-fond)}
   /* pilule ◈ WikiUI : un toucher éteint ou allume ; éteinte, doré plein */
-  #wcx .fabs .fab{min-height:30px}
+  #wcx .fabs .fab{min-height:30px;white-space:nowrap}
   #wcx .fabs>.fab::after{content:"";position:absolute;inset:-7px 0}
   #wcx.off .fabs>.fab{background:var(--w-or);color:var(--w-fond)}
   #wcx .pban{position:relative;margin:-12px -14px 0;overflow:hidden;background:linear-gradient(135deg,var(--w-or-14),var(--w-fond));height:230px}
@@ -161,6 +161,8 @@
   #wcx .pka.ex>span,#wcx .pka.ex>svg{opacity:.45}
   #wcx .pka.ex::after{content:"";position:absolute;left:5px;right:5px;top:50%;height:2.5px;margin-top:-1px;border-radius:2px;background:var(--w-rouge);transform:rotate(-45deg)}
   #wcx .pkb.pkt{border-radius:var(--w-r-btn);background:var(--c);color:var(--ct,var(--w-fond));box-shadow:0 6px 18px rgba(0,0,0,.45)} /* pas d'étiquette à proposer : le thème de la carte, en carré (0.60) */
+  #wcx .pkduo{display:flex;gap:4px}
+  #wcx .pkduo>.pkb{position:relative}
   #wcx .pkv{background:color-mix(in srgb,var(--w-fond) 72%,transparent);border:1.5px dashed var(--w-doux);box-shadow:none;color:var(--w-doux)}
   #wcx .pkv:disabled{opacity:.35}
   #wcx .pk0{background:none;opacity:.6;pointer-events:none}
@@ -595,6 +597,7 @@
   #wcx .facts.fv .ib.pnext span{display:none}
   #wcx .facts .eb:has(.pnext){flex:3 1 0}
   #wcx .facts .ib.pnext.no{opacity:.4}
+  #wcx .facts .ib.off{opacity:.38} /* impossible ici : grisé à sa place (0.73) */
   #wcx .qbar.pk{background:var(--w-vert-14);color:var(--w-vert)}
   #wcx .fcol>.ib{flex:none;width:100%}
   #wcx .finfo{position:relative;overflow:hidden;flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:var(--w-ec-bar);width:100%;margin-top:10px;padding:8px 12px;border:0;border-radius:var(--w-r-bande);background:var(--w-panneau);text-align:left}

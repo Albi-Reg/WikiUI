@@ -57,7 +57,7 @@
      Écrit pour la main droite ; la main gauche retourne tout à l'affichage. Ajouter un bouton = PKB, puis pkBtn(). */
   let PKP = null, pkT = null;
   function siteText() { let t = ""; for (const n of document.body ? document.body.children : []) if (n !== root && n.tagName !== "SCRIPT" && n.tagName !== "STYLE") t += " " + n.textContent; return t; }
-  const PKS = ["lo", "lu", "ru", "ro"], PKB = { art: "Article Wikipédia", tags: "Étiquettes", themes: "Thèmes", auto: "Étiquette automatique", price: "Prix ₩", star: "Favori", rcy: "Recycler" }; // enchères, Marché et souhaits : le site n'a pas ces boutons pendant la révélation
+  const PKS = ["lo", "lu", "ru", "ro"], PKB = { art: "Article Wikipédia", tags: "Étiquettes", themes: "Thèmes", auto: "Étiquette et thème", price: "Prix ₩", star: "Favori", rcy: "Recycler" }; // enchères, Marché et souhaits : le site n'a pas ces boutons pendant la révélation
   /* le même panneau sert dans la fiche d'une carte du site (0.47) : PKP.fi = élément de la carte. PKP0 : paquet mis de côté pendant ce temps */
   let PKP0 = null;
   function pkFiche(id, el, ent) {
@@ -132,10 +132,10 @@
     if (b === "tags") return `<button class="pkb pktg" ${at} data-a="pkall" aria-label="Choisir une étiquette">${IC.tag}</button>`;
     if (b === "themes") return `<button class="pkb pktg" ${at} data-a="pkth" aria-label="Ranger la carte dans un thème">${IC.book}</button>`;
     if (b === "price") { const p = priceOf(e); return `<button class="pkb pw" ${at} data-a="pkprice" aria-label="Prix moyen">₩${p ? `<small>${nf(p.avg)}</small>` : ""}</button>`; }
-    const { L, x } = pkProp(e), t = L[0]; if (!t && !PKED && !PKP.fi) { const T = themesOf(e.card), h = T[0]; if (h) { const n = (h.name || "").trim(), em = (h.emo || "").trim(); return `<button class="pkb pka pkt" ${at} style="${tcol(h.color)}" data-a="pktheme" data-id="${h.id}" aria-label="Thème ${esc(n)}, ouvrir" title="${esc(n)}"><span>${esc(em || (n.match(/[\p{L}\p{N}]/u) || ["◆"])[0].toUpperCase())}</span>${T.length > 1 ? `<small>+${T.length - 1}</small>` : ""}</button>`; } } // pas d'étiquette : le thème de la carte, en carré (0.60)
+    const { L, x } = pkProp(e), t = L[0], duo = !!t && !PKED && !PKP.fi; let th = ""; if (!PKED && !PKP.fi) { const T = themesOf(e.card), h = T[0], at1 = duo ? "" : at; if (h) { const n = (h.name || "").trim(), em = (h.emo || "").trim(); th = `<button class="pkb pka pkt" ${at1} style="${tcol(h.color)}" data-a="pktheme" data-id="${h.id}" aria-label="Thème ${esc(n)}, ouvrir" title="${esc(n)}"><span>${esc(em || (n.match(/[\p{L}\p{N}]/u) || ["◆"])[0].toUpperCase())}</span>${T.length > 1 ? `<small>+${T.length - 1}</small>` : ""}</button>`; } if (!t && th) return th; } // le thème de la carte, en carré : seul s'il n'y a pas d'étiquette (0.60), sinon à côté d'elle (0.73)
     if (!t && !PKED) return PKP.fi ? "" : `<span class="pkb pkv pk0" ${at} aria-hidden="true"></span>`; // rien à proposer : la place reste marquée, les voisins ne bougent pas
     const ic = t ? tagFace(t.name)[0] : "", lb = !t ? "Étiquette automatique" : (x ? "Remettre " : pkSend() ? "Ne pas poser " : "Poser ") + L.map(y => y.name).join(", ");
-    return `<button class="pkb pka${x ? " ex" : ""}" ${at} style="--c:${esc(t && t.color || "#888")}" data-a="${pkSend() || x ? "pkexcl" : "pkautook"}" aria-pressed="${!!t && !x}" aria-label="${esc(lb)}" title="${esc(lb)}">${!t || ic === "#" ? IC.tag : `<span>${esc(ic)}</span>`}${L.length > 1 ? `<small>+${L.length - 1}</small>` : ""}${x ? "" : `<i>✓</i>`}</button>`;
+    const tg = `<button class="pkb pka${x ? " ex" : ""}" ${th ? "" : at} style="--c:${esc(t && t.color || "#888")}" data-a="${pkSend() || x ? "pkexcl" : "pkautook"}" aria-pressed="${!!t && !x}" aria-label="${esc(lb)}" title="${esc(lb)}">${!t || ic === "#" ? IC.tag : `<span>${esc(ic)}</span>`}${L.length > 1 ? `<small>+${L.length - 1}</small>` : ""}${x ? "" : `<i>✓</i>`}</button>`; return th ? `<div class="pkduo" ${at}>${tg}${th}</div>` : tg; // deux boutons : l'étiquette se pose ou s'exclut, le thème s'ouvre
   }
   function pkHTML() {
     const e = pkCard(); if (!e) return ["", ""];
@@ -169,6 +169,7 @@
   function fabX() {
     const f = root && root.querySelector(".fabx"); if (!f) return;
     const fi = PKP && PKP.fi && !UI.off && sellBtn(), h = UI.off ? "" : fi || (PKP && PKP.seen && pkCard() ? (PKP.fi ? penHTML(!!FED, "fe", "la fiche") : penHTML(!!PKED, "pk", "le panneau de paquet")) : sellBtn() || (WCSF ? "" : siteBtn()));
+    const B = f.previousElementSibling, nom = !UI.off && PKP && PKED ? FEN.paquet : !UI.off && FED && !UI.open ? FEN[fePre()] : "WikiUI", tx = LOGO + " " + nom; if (B && B.textContent !== tx) B.textContent = tx; // réglage en cours : son nom (0.73)
     if (f.dataset.h !== h) { f.dataset.h = h; f.innerHTML = h; }
   }
   /* PKN étiquettes dans la première colonne, la suite passe en haut de l'autre, qui défile. Icônes de 34 px, un peu moins si la colonne est trop basse pour PKN. Refait seulement si la hauteur ou le contenu change */
