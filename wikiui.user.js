@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.76.0
+// @version      0.77.0
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -808,8 +808,23 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   function fabX() {
     const f = root && root.querySelector(".fabx"); if (!f) return;
     const fi = PKP && PKP.fi && !UI.off && sellBtn(), h = UI.off || edCartes() ? "" : fi || (PKP && PKP.seen && pkCard() ? (PKP.fi ? penHTML(!!FED, "fe", "la fiche") : penHTML(!!PKED, "pk", "le panneau de paquet")) : sellBtn() || (WCSF ? "" : siteBtn()));
-    const C = root.querySelector(".fcar"), on = edCartes(); C.hidden = !!UI.off; C.classList.toggle("on", on); C.setAttribute("aria-pressed", String(on)); const B = root.querySelector(".fabs>.fab"), nom = !UI.off && PKP && PKED ? FEN.paquet : !UI.off && FED && !UI.open ? FEN[fePre()] : "WikiUI", tx = LOGO + " " + nom; if (B && B.textContent !== tx) B.textContent = tx; // réglage en cours : son nom (0.73)
-    if (f.dataset.h !== h) { f.dataset.h = h; f.innerHTML = h; }
+    const C = root.querySelector(".fcar"), H = root.querySelector(".fhan"), B = root.querySelector(".fabs>.fab"), on = edCartes(), off = !!UI.off, nom = !off && PKP && PKED ? FEN.paquet : !off && FED && !UI.open ? FEN[fePre()] : "WikiUI", tx = LOGO + " " + nom; // réglage en cours : son nom (0.73)
+    if (C.classList.contains("on") !== on) { C.classList.toggle("on", on); C.setAttribute("aria-pressed", String(on)); }
+    const hl = `Main ${lefty() ? "gauche" : "droite"}, toucher pour changer`; if (H.title !== hl) { H.title = hl; H.setAttribute("aria-label", hl); }
+    if (f.dataset.h === h && B.textContent === tx && C.hidden === off) return;
+    const P = f.parentNode, vus = () => [C, H, ...f.children].filter(x => !x.hidden), O = P.getBoundingClientRect(), av = new Map(vus().map(x => [x, x.getBoundingClientRect()])), anim = f.dataset.h != null && O.width > 0 && !document.hidden && !matchMedia("(prefers-reduced-motion:reduce)").matches;
+    C.hidden = H.hidden = off; if (B.textContent !== tx) B.textContent = tx;
+    if (f.dataset.h !== h) { // un bouton déjà là garde son élément : lui ne réapparaît pas
+      f.dataset.h = h; const t = document.createElement("div"), A = [...f.children]; t.innerHTML = h;
+      f.replaceChildren(...[...t.children].map(n => { const o = A.find(x => x.dataset.a === n.dataset.a); if (!o) return n; morph(o, n); return o; }));
+    }
+    if (anim) fabAnim(P, O, av, vus());
+  }
+  /* boutons à côté de ◈ (0.77) : l'arrivant grandit, le partant s'efface à sa place (copie inerte), les voisins glissent */
+  function fabAnim(P, O, av, ap) {
+    const E = "cubic-bezier(.3,.8,.3,1)"; for (const g of P.querySelectorAll(":scope>.fgo")) g.remove();
+    for (const [x, r] of av) if (!ap.includes(x)) { const g = x.cloneNode(true); g.hidden = false; g.classList.add("fgo"); for (const a of ["data-a", "data-long", "aria-label", "title"]) g.removeAttribute(a); g.setAttribute("aria-hidden", "true"); g.tabIndex = -1; g.style.left = r.left - O.left + "px"; g.style.top = r.top - O.top + "px"; P.appendChild(g); const a = g.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.5)" }], { duration: 160, easing: "ease-in", fill: "forwards" }); a.onfinish = a.oncancel = () => g.remove(); }
+    let n = 0; for (const x of ap) { const o = av.get(x); if (!o) { x.animate([{ opacity: 0, transform: "scale(.5)" }, { opacity: 1, transform: "none" }], { duration: 200, delay: 35 * n++, easing: E, fill: "backwards" }); continue; } const dx = o.left - x.getBoundingClientRect().left; if (Math.abs(dx) > 1) x.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 200, easing: E }); }
   }
   /* PKN étiquettes dans la première colonne, la suite passe en haut de l'autre, qui défile. Icônes de 34 px, un peu moins si la colonne est trop basse pour PKN. Refait seulement si la hauteur ou le contenu change */
   const PKN = 10, pstY = el => el.classList.contains("pkk") ? -15 : el.classList.contains("pkx") ? 29 : -59; // pastilles d'une colonne : masquer, contenu, défilement
@@ -1497,6 +1512,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   function badgeHTML(k, x, m, bk) { const t = tierOf(k, x); if (!t) return ""; return `<span class="bdg bt-${t}${m === "icon" ? " io" : ""}${bk ? " bk" : ""}" title="${BADGE_N[k]} ${RN[t]} (${k === "q" ? x : nf(x) + " vues/mois"})">${k === "q" ? IC.q : IC.v}<b>${t}</b></span>`; }
   const IC = {
     sliders: ico('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
+    eye: ico('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>'), user: ico('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'), help: ico('<circle cx="12" cy="12" r="9"/><path d="M9.3 9.3a2.8 2.8 0 0 1 5.4.9c0 1.9-2.7 2.3-2.7 3.8M12 17h.01"/>'), bag: ico('<path d="M5 8h14l1 13H4z"/><path d="M8.5 10V7a3.5 3.5 0 0 1 7 0v3"/>'),
+    hand: ico('<path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 0 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>'),
     cardi: ico('<rect x="5" y="3" width="14" height="18" rx="2.5"/><rect x="8" y="6" width="8" height="6" rx="1"/><path d="M8 15h8M8 18h5"/>'),
     atop: ico('<path d="M6 4h12M12 20V8M7 13l5-5 5 5"/>'), aup: ico('<path d="M12 20V5M6 11l6-6 6 6"/>'), adn: ico('<path d="M12 4v15M6 13l6 6 6-6"/>'), abot: ico('<path d="M6 20h12M12 4v12M7 11l5 5 5-5"/>'),
     tree: ico('<rect x="9" y="3" width="6" height="4.5" rx="1"/><rect x="3" y="16.5" width="6" height="4.5" rx="1"/><rect x="15" y="16.5" width="6" height="4.5" rx="1"/><path d="M12 7.5V12M6 16.5V12h12v4.5"/>'),
@@ -1687,7 +1704,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.76.0";
+  const APPV = "0.77.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -2316,7 +2333,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
         <button data-a="nav" data-d="1" ${i >= L.length - 1 && !(qMode && i > 0) ? "disabled" : ""} aria-label="Carte suivante">${ico('<path d="m9 6 6 6-6 6"/>', 20)}</button></nav></div>`;
   }
   /* ---------- Réglages de la surcouche (⚙) : sections repliables ---------- */
-  const RSI = { tags: () => IC.tag, themes: () => IC.book, ui: () => IC.sliders };
+  const RSI = { tags: () => IC.tag, themes: () => IC.book };
   function rsec(k, title, html) { const op = setOn() ? !!(UI.rset || {})[k] : (UI.rsec || {})[k] !== false; return `<button class="sec${op ? " op" : ""}" data-a="rsec" data-v="${k}" aria-expanded="${op}"><span>${RSI[k] ? `<i class="si">${RSI[k]()}</i>` : ""}${title}</span>${IC.group}</button>${op ? `<div class="secb">${html()}</div>` : ""}`; }
   // icône + libellé d'une étiquette : 1 emoji → dans le carré et retiré du texte ; plusieurs → le 1er dans le carré, nom complet en texte
   function tagFace(name) {
@@ -2460,11 +2477,6 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     return `<h4><i>${IC.img}</i>Fond de la vue</h4><div class="row">${Object.entries(VBG).map(([k, [l]]) => `<button class="chip vbgc${cur0 === k ? " on" : ""}" data-a="vbg" data-v="${k}" style="${k ? vbgStyle({ k }) + ";color:#F2EFE8;text-shadow:0 1px 3px #000" : ""}">${l}</button>`).join("")}</div>
       ${cols.length ? `<div class="row vbgcol">${cols.map((d, i) => { const c = (bg.c && bg.c[i]) || d; return `<label class="cp on" style="background:${esc(c)}" aria-label="Couleur ${i + 1}"><input type="color" data-c="vbgc" data-i="${i}" value="${esc(c)}"></label>`; }).join("")}<button class="chip" data-a="vbgreset">Couleurs d'origine</button></div>` : ""}`;
   }
-  function interfaceHTML() {
-    return `<h4>Main</h4><div class="row">${[["right", "Droitier"], ["left", "Gaucher"]].map(([k, l]) => `<button class="chip${(UI.hand || "right") === k ? " on" : ""}" data-a="hand" data-v="${k}">${l}</button>`).join("")}</div>
-      <p class="sm">Gaucher : colonne d'étiquettes et boutons à gauche, barres du bas inversées.</p>
-      <h4>Fiche carte</h4><p class="sm fnote">Elle se personnalise sur place : ouvre une carte, puis touche <i>${IC.edit}</i> en haut de la fiche.</p>`;
-  }
   /* icônes des pilules de l'éditeur (0.76) */
   const SVGP = (p, w) => `<svg viewBox="0 0 24 24" width="${w || 15}" height="${w || 15}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const PI = { A: '<path d="M6 19 12 5l6 14M8.2 14h7.6"/>', W: '<path d="M4 6l4 12 4-9 4 9 4-12M3 11h18"/>', star: '<path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8z"/>', dia: '<path d="M12 3l7 9-7 9-7-9z"/>', frame: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><rect x="8.5" y="6.5" width="7" height="11" rx="1"/>', l1: '<rect x="3" y="9" width="18" height="6" rx="3"/>', l2: '<rect x="3" y="4.5" width="18" height="6" rx="3"/><rect x="3" y="13.5" width="12" height="6" rx="3"/>', num: '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>', all: '<path d="M12 2.8 19.5 5.5V11c0 5-3.3 8.6-7.5 10.2C7.8 19.6 4.5 16 4.5 11V5.5Z"/>', v1: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5.5 17h13"/>', v2: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 12h14v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" fill="currentColor"/>', auto: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8.5 15.5l3.5-8 3.5 8M9.8 12.8h4.4"/>', cover: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/>', contain: '<rect x="3" y="5" width="18" height="14" rx="2" stroke-dasharray="2 2.5"/><rect x="8" y="8.5" width="8" height="7" rx="1"/>', font: '<path d="M4 19 9 6l5 13M5.7 15h6.6M19 9v8M15 13h8"/>', q: '<path d="M12 2.5l2.4 1.8 3-.2.9 2.9 2.4 1.8-1 2.8 1 2.8-2.4 1.8-.9 2.9-3-.2L12 20.7l-2.4-1.8-3 .2-.9-2.9-2.4-1.8 1-2.8-1-2.8L5.7 7l.9-2.9 3 .2z"/><path d="M8.5 11.8l2.4 2.4 4.6-4.8"/>', v: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>' };
@@ -2559,7 +2571,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   function playerDesignHTML() {
     return `<div class="design rg"><header class="hd"><button class="ic" data-a="dclose" aria-label="Fermer">${IC.x}</button><div class="tt"><b>Réglages</b><small>WikiUI</small></div></header>
-      <div class="dbody">${rsec("tags", "Étiquettes", tagsMgmtHTML)}${rsec("themes", "Thèmes", themesHTML)}${rsec("ui", "Interface", interfaceHTML)}</div></div>`;
+      <div class="dbody">${rsec("tags", "Étiquettes", tagsMgmtHTML)}${rsec("themes", "Thèmes", themesHTML)}</div></div>`;
   }
   /* ---------- thèmes d'après les étiquettes d'un ami (0.45) ----------
      Dans un échange, l'onglet de l'ami montre SES cartes avec SES étiquettes : WikiUI retient au passage ce qui est affiché (titre, catégorie, étiquettes), sans aucune requête.
@@ -2992,9 +3004,9 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (k === "marche" || k === "globale") { const t = Z[1].querySelector('[data-wcs-el="titre"]'); P = t && t.parentNode; T = P && k === "marche" ? [...P.children].find(x => x.getAttribute("data-wcs-el") === "tabs") : null; title = k === "marche" ? "Marché" : "Collection Globale"; }
     else if (WCSP === "trades" && (!Z || k === "detail")) { const m = document.querySelector("main"), h = m && m.querySelector('[data-wcs-t="h1"]'); T = m && m.querySelector('[data-wcs-t="tabs"]'); P = T && T.parentNode; if (!h || !P || !P.contains(h) || h.parentNode === P) P = null; title = "Échanges"; if (P) for (let e = h.parentNode; e !== P; e = e.parentNode) topAttr(e, "data-wcs-th", ""); }
     else if (WCSP === "profile" && !Z) { P = document.querySelector('[data-wcs-t="prof"]'); title = "Profil"; }
-    else if (WCSP === "settings" && !Z) { const h = document.querySelector('main [data-wcs-t="h1"]'); P = document.querySelector('main [data-wcs-t="sets"]'); if (!h || !P || !P.contains(h)) P = null; title = "Paramètres"; if (P) for (let e = h.parentNode; e !== P; e = e.parentNode) topAttr(e, "data-wcs-th", ""); }
+    else if (WCSP === "settings" && !Z) { const h = document.querySelector('main [data-wcs-t="h1"]'); P = h && SETH && SETH.isConnected ? SETH.parentNode : null; while (P && !P.contains(h)) P = P.parentElement; /* le titre peut être hors du bloc des sections */ title = ""; if (P) for (let e = h.parentNode; e !== P; e = e.parentNode) topAttr(e, "data-wcs-th", ""); }
     const S = P && topScroll(P); if (!S || P === S && k) return topOff();
-    const de = document.documentElement, V = siteHost("wcx-tt"), h = `<div class="hd"><div class="tt"><b>${title}</b></div></div>${T ? '<div class="rsv"></div>' : ""}`; if (V.className !== "wcx-in wcx-tt") V.className = "wcx-in wcx-tt"; V.setAttribute("aria-hidden", "true"); if (V._h !== h) { V._h = h; V.innerHTML = h; }
+    const de = document.documentElement, V = siteHost("wcx-tt"), h = `${title ? `<div class="hd"><div class="tt"><b>${title}</b></div></div>` : '<div class="hd vide"></div>'}${T ? '<div class="rsv"></div>' : ""}`; if (V.className !== "wcx-in wcx-tt") V.className = "wcx-in wcx-tt"; V.setAttribute("aria-hidden", "true"); if (V._h !== h) { V._h = h; V.innerHTML = h; }
     for (const [a, el] of [["tp", P], ["tb", T]]) for (const x of document.querySelectorAll(`[data-wcs-${a}]`)) if (x !== el) x.removeAttribute("data-wcs-" + a);
     topAttr(P, "data-wcs-tp", ""); if (T) { topAttr(T, "data-wcs-tb", ""); topLabels(T, true); } topAttr(de, "data-wcs-tt", ""); if (V.parentNode !== P) P.appendChild(V); TOPM = [P]; topCale(V, P, S); for (const v of ["--wcs-hl", "--wcs-hr"]) topVar(P, v, V.style.getPropertyValue(v));
     if (T) topVar(P, "--wcs-tt", Math.round(V.offsetHeight - T.offsetHeight - (parseFloat(getComputedStyle(S).paddingTop) || 0)) + "px");
@@ -3109,7 +3121,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (S.scrollTop !== y) S.scrollTop = y; dockCale();
   }
   /* ---------- rubriques de WikiUI dans la page Paramètres de WikiMasters (0.51) ----------
-     SETH : notre bloc, en tête de la page (Étiquettes, Thèmes par mots-clés, Interface, synchro ; les cartes se règlent dans leur écran, 0.75). Une rubrique se déplie sur place (UI.rset, repliées au départ).
+     SETH : notre bloc, en tête de la page (Étiquettes, Thèmes par mots-clés, synchro ; les cartes se règlent dans leur écran, 0.75). Une rubrique se déplie sur place (UI.rset, repliées au départ).
      Mêmes rubriques que le Profil de WikiUI, mêmes actions : $R(sélecteur) cherche dans ce bloc quand il est affiché, sinon dans #wcx.
      Sections du site : reconnues à leur aria-labelledby ; seul leur ordre change (CSS). Rien n'est déplacé dans la page. */
   let SETH = null; const SETS = { "preferences-heading": "pref", "sensitive-heading": "sens", "account-heading": "compte", "help-heading": "aide", "billing-heading": "boutique" };
@@ -3117,16 +3129,31 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const setSecs = m => [...m.querySelectorAll("section[aria-labelledby]")].filter(x => SETS[x.getAttribute("aria-labelledby")]);
   function setMarks(m, h1) {
     try { sensLire(m.querySelector('section[aria-labelledby="sensitive-heading"]')); } catch (_) {}
-    const S = setSecs(m), C = S[0].parentNode, un = S.every(x => x.parentNode === C), M = new Map([[h1, "h1"]]);
-    if (un) { M.set(C, "sets"); for (const x of S) M.set(x, SETS[x.getAttribute("aria-labelledby")]); let av = true; for (const x of C.children) { if (S.includes(x)) av = false; else if (!M.has(x) && x !== SETH) M.set(x, av ? "avant" : "apres"); } }
+    const S = setSecs(m), M = new Map([[h1, "h1"]]); let C = S[0].parentNode; while (C !== m && !S.every(x => C.contains(x))) C = C.parentNode;
+    const env = new Set(); let un = true; for (const x of S) for (let p = x.parentNode; p !== C && un; p = p.parentNode) { env.add(p); if ([...p.children].some(y => !y.classList.contains("wcx-in") && !S.some(z => y.contains(z)))) un = false; } // blocs qui ne contiennent que des sections : sans effet sur l'ordre
+    if (un) { M.set(C, "sets"); for (const p of env) M.set(p, "env"); let av = true; for (const x of C.children) { if (S.some(z => x.contains(z))) av = false; else if (!M.has(x) && !x.classList.contains("wcx-in")) M.set(x, av ? "avant" : "apres"); } } else C = S[0].parentNode;
+    for (const x of S) { M.set(x, SETS[x.getAttribute("aria-labelledby")]); const t = wmTit(x); if (t) { M.set(t, "stit"); if (M.get(x) === "pref" && t.nextElementSibling && t.nextElementSibling.tagName === "P") M.set(t.nextElementSibling, "sphr"); } }
     for (const x of document.querySelectorAll("[data-wcs-t]")) if (!M.has(x)) x.removeAttribute("data-wcs-t"); for (const [x, v] of M) if (x.getAttribute("data-wcs-t") !== v) x.setAttribute("data-wcs-t", v);
-    if (!SETH) SETH = siteHost("wcx-set"); if (SETH.isConnected && SETH.parentNode === C) return;
-    if (un) C.appendChild(SETH); else C.insertBefore(SETH, S[0]); if (!SETH.firstElementChild) setRender(); // retiré par le site : remis tel quel, avec la saisie en cours
+    if (!SETH) SETH = siteHost("wcx-set"); if (!SETH.isConnected || SETH.parentNode !== C) { if (un) C.appendChild(SETH); else C.insertBefore(SETH, S[0]); if (!SETH.firstElementChild) setRender(); } // retiré par le site : remis tel quel, avec la saisie en cours
+    wmMarks(S, C, un);
   }
-  function setOff() { if (!SETH || !SETH.isConnected) return; SETH.remove(); SETH.innerHTML = ""; TEDIT = THEDIT = null; edSync(); }
+  /* chapitres du site (0.77) : même menu repliable que le nôtre, en gris. WMO = chapitres ouverts (UI.wms, repliés au départ). Dans chaque section, une ligne à nous (.wcx-sr, dernier enfant, affichée en premier) ; le reste est caché en CSS tant que data-wcs-so manque. Le contenu n'est ni déplacé ni recréé */
+  const WMK = ["pref", "sens", "compte", "aide", "boutique"], WMI = { pref: () => IC.sliders, sens: () => IC.eye, compte: () => IC.user, aide: () => IC.help, boutique: () => IC.bag }; let WMH = "";
+  const wmTit = x => { const t = document.getElementById(x.getAttribute("aria-labelledby")); return t && x.contains(t) ? t : x.querySelector("h2,h3"); };
+  function wmMarks(S, C, un) {
+    const K = x => SETS[x.getAttribute("aria-labelledby")], W = siteHost("wcx-wm"), L = WMK.map(k => S.find(x => K(x) === k)).filter(Boolean);
+    if (location.hash !== WMH) { WMH = location.hash; const h = WMH.length > 1 && document.getElementById(decodeURIComponent(WMH.slice(1))), x = h && S.find(y => y === h || y.contains(h)); if (x) UI.wms = Object.assign({}, UI.wms, { [K(x)]: true }); } // lien direct vers un chapitre : il s'ouvre
+    if (W.className !== "wcx-in wcx-wm") W.className = "wcx-in wcx-wm"; if (!W.firstChild) W.innerHTML = "<h2>WikiMasters</h2>"; if (W.parentNode !== C) { if (un) C.appendChild(W); else C.insertBefore(W, S[0]); }
+    for (const x of S) {
+      const k = K(x), op = !!(UI.wms || {})[k], H = siteHost("wcx-sr-" + k), t = wmTit(x), h = `<button class="sec${op ? " op" : ""}" data-a="wmsec" data-v="${k}" aria-expanded="${op}"><span><i class="si">${WMI[k]()}</i>${esc(((t && t.textContent) || "").trim() || "Réglages")}</span>${IC.group}</button>`;
+      if (H.className !== "wcx-in wcx-sr") H.className = "wcx-in wcx-sr"; if (H._h !== h) { H._h = h; H.innerHTML = h; } topAttr(x, "data-wcs-sr", un ? "" : "s"); topAttr(x, "data-wcs-so", op ? "" : null); topAttr(x, "data-wcs-sd", x === L[L.length - 1] ? "" : null); if (H.parentNode !== x) x.appendChild(H);
+    }
+  }
+  function wmOff() { for (const h of SITEH) if (/^wcx-(wm|sr-)/.test(h._c)) h.remove(); for (const a of ["sr", "so", "sd"]) for (const x of document.querySelectorAll(`[data-wcs-${a}]`)) x.removeAttribute("data-wcs-" + a); WMH = ""; }
+  function setOff() { if (!SETH || !SETH.isConnected) return; wmOff(); SETH.remove(); SETH.innerHTML = ""; TEDIT = THEDIT = null; edSync(); }
   function setRender() {
     if (!setOn() || !dbReady) return; edSync(); SETH.className = "wcx-in wcx-set" + (lefty() ? " lefty" : "");
-    const t = document.createElement("div"); t.innerHTML = `<div class="design prof rg"><div class="dbody"><h2 class="seth">Réglages de WikiUI</h2>${rubsHTML()}${psyncHTML()}</div></div>`;
+    const t = document.createElement("div"); t.innerHTML = `<div class="design prof rg"><div class="dbody">${psyncHTML("", "WikiUI")}${rubsHTML()}</div></div>`;
     const o = SETH.firstElementChild; if (o) designPut(o, t.firstElementChild); else SETH.appendChild(t.firstElementChild);
   }
   /* ---------- page Profil du site (0.53) ----------
@@ -3204,8 +3231,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     return "";
   }
   /* synchro et rubriques : communes au Profil de WikiUI et à la page Paramètres du site (13-parametres.js) */
-  const psyncHTML = h => `<div class="psync"><span class="sm">${h || ""}${syncing ? `${syncing.full ? "Synchro complète" : "Synchro"}… page ${syncing.page} · ${syncing.n} cartes` : META.syncedAt ? "Collection synchronisée " + ago(META.syncedAt) : "Collection pas encore synchronisée"}</span><button class="ic psy" data-a="sync" data-long="fullsync" aria-label="Synchroniser (appui long : synchro complète)">${SYNCI()}</button></div>`;
-  const rubsHTML = () => rsec("tags", "Étiquettes", tagsMgmtHTML) + rsec("themes", "Thèmes par mots-clés", themesHTML) + rsec("ui", "Interface", interfaceHTML);
+  const psyncHTML = (h, t) => `<div class="psync">${t ? `<div class="seth"><h2>${t}</h2>` : ""}<span class="sm">${h || ""}${syncing ? `${syncing.full ? "Synchro complète" : "Synchro"}… page ${syncing.page} · ${syncing.n} cartes` : META.syncedAt ? "Collection synchronisée " + ago(META.syncedAt) : "Collection pas encore synchronisée"}</span>${t ? "</div>" : ""}<button class="ic psy" data-a="sync" data-long="fullsync" aria-label="Synchroniser (appui long : synchro complète)">${SYNCI()}</button></div>`;
+  const rubsHTML = () => rsec("tags", "Étiquettes", tagsMgmtHTML) + rsec("themes", "Thèmes par mots-clés", themesHTML);
   function profChiffres() {
     const L = all(), tot = L.reduce((a, e) => a + (e.count || 1), 0), uniq = new Set(L.map(e => e.card.id)).size;
     const ts = L.map(e => Date.parse(e.obtained_at)).filter(x => x > 0), first = ts.length ? Math.min(...ts) : 0, days = first ? Math.max(1, Math.round((Date.now() - first) / 864e5)) : 0;
@@ -3568,7 +3595,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     const nos = t => t.replace(/#wcx(?![\w-])/g, ":is(#wcx-0,.wcx-in)"), feuille = id => { let x = document.getElementById(id); if (!x) { x = document.createElement("style"); x.id = id; document.head.appendChild(x); } return x; };
     const base = feuille("wcx-site"), st = feuille("wcx-site-d"); if (!base.textContent) base.textContent = nos(CSS.split("\n").filter(l => /#wcx/.test(l) || !/^\s*[^\s@/*{}][^{}]*\{[^{}]*\}\s*(\/\*.*\*\/\s*)?$|^\s*@(font-face|keyframes)\b.*\}\s*$/.test(l)).join("\n")); // les règles sans #wcx sont déjà dans la feuille principale : recopiées, elles étaient vérifiées deux fois pour chaque élément de la page
     const m = D.rad / 15 * 100; // arrondi des cartes de WikiUI, en % de la carte (5/7)
-    st.textContent = nos(designTxt()) + `:is(#wcx-0,.wcx-in).wcx-in{position:absolute;inset:0;z-index:41;display:block}:is(#wcx-0,.wcx-in).wcx-in.wcx-fi{position:relative;inset:auto;z-index:auto}:is(#wcx-0,.wcx-in).wcx-in.wcx-dk{position:relative;inset:auto;z-index:auto;display:flex}:is(#wcx-0,.wcx-in).wcx-in:is(.wcx-vw,.wcx-tt){position:sticky;inset:var(--wcs-hs,0px) auto auto;z-index:30;display:block}:is(#wcx-0,.wcx-in).wcx-in.wcx-gb{position:static;display:contents}:is(#wcx-0,.wcx-in).wcx-in.wcx-dc{position:relative;inset:auto;z-index:auto;display:flex}html[data-wcs-al] :is(#wcx-0,.wcx-in).wcx-in.wcx-al{inset:auto 0 calc(100% + 6px);z-index:auto;display:flex}:is(#wcx-0,.wcx-in).wcx-in.wcx-sa{position:static;display:contents}:is(#wcx-0,.wcx-in).wcx-in:is(.wcx-set,.wcx-ps,.wcx-xv){position:relative;inset:auto;z-index:auto;display:block}:is(#wcx-0,.wcx-in).wcx-in.wcx-pk{inset:0 auto auto 50%;width:0;height:0;z-index:20}html:is([data-wcs],[data-wcs-fi],[data-wcs-ec],[data-wcs-p=profile]){--wcs-rad:${m.toFixed(3)}% / ${(m * 5 / 7).toFixed(3)}%}` + RAR.map(r => `html[data-wcs] [data-wcs-r=${r}],html[data-wcs-p] [data-wcs-rr=${r}]{--rc:${rarLine(r)};--rg:${frameGrad(LK(r).cadre)};--rt:${rarInk(r)}}`).join("");
+    st.textContent = nos(designTxt()) + `:is(#wcx-0,.wcx-in).wcx-in{position:absolute;inset:0;z-index:41;display:block}:is(#wcx-0,.wcx-in).wcx-in.wcx-fi{position:relative;inset:auto;z-index:auto}:is(#wcx-0,.wcx-in).wcx-in.wcx-dk{position:relative;inset:auto;z-index:auto;display:flex}:is(#wcx-0,.wcx-in).wcx-in:is(.wcx-vw,.wcx-tt){position:sticky;inset:var(--wcs-hs,0px) auto auto;z-index:30;display:block}:is(#wcx-0,.wcx-in).wcx-in.wcx-gb{position:static;display:contents}:is(#wcx-0,.wcx-in).wcx-in.wcx-dc{position:relative;inset:auto;z-index:auto;display:flex}html[data-wcs-al] :is(#wcx-0,.wcx-in).wcx-in.wcx-al{inset:auto 0 calc(100% + 6px);z-index:auto;display:flex}:is(#wcx-0,.wcx-in).wcx-in.wcx-sa{position:static;display:contents}:is(#wcx-0,.wcx-in).wcx-in:is(.wcx-set,.wcx-wm,.wcx-sr,.wcx-ps,.wcx-xv){position:relative;inset:auto;z-index:auto;display:block}:is(#wcx-0,.wcx-in).wcx-in.wcx-pk{inset:0 auto auto 50%;width:0;height:0;z-index:20}html:is([data-wcs],[data-wcs-fi],[data-wcs-ec],[data-wcs-p=profile]){--wcs-rad:${m.toFixed(3)}% / ${(m * 5 / 7).toFixed(3)}%}` + RAR.map(r => `html[data-wcs] [data-wcs-r=${r}],html[data-wcs-p] [data-wcs-rr=${r}]{--rc:${rarLine(r)};--rg:${frameGrad(LK(r).cadre)};--rt:${rarInk(r)}}`).join("");
   }
   const amiBtn = () => WCS && WCS.ami && AMIS[WCS.ami] ? `<button class="mt" data-a="amiopen" data-v="${esc(WCS.ami)}" aria-label="Créer un thème d'après les étiquettes de ${esc(WCS.ami)}">${IC.book}</button>` : "";
   const siteBtn = () => WCS && WCS.k !== "paquet" && !DOCK && innerWidth < 500 && WCS.z.querySelector("[data-wcs-card]") ? `<button class="mt" data-a="sitecols" aria-label="Cartes de large dans ${SITEP[WCS.k]} : ${siteCols(WCS.k)}, toucher pour ${siteCols(WCS.k) === 2 ? 4 : 2}">${IC.dens(siteCols(WCS.k))}</button>${amiBtn()}` : amiBtn();
@@ -4137,7 +4164,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
         if (!confirm(`Poser ces étiquettes sur les ${nCart(ids.length)} du thème ?\n\n${sel.map(x => x.name).join(", ")}\nThème : ${t.name}`)) return; busy = true; toast("Étiquetage en cours…");
         (async () => { for (const tag of sel) { for (const part of chunks(ids, 200)) await setTag(part, tag, true); patchCardsAdd(ids, tag); } })().then(() => toast(`${sel.map(mTag).join(" ")} posée sur ${nCart(ids.length)}`)).catch(err => toast("✕ " + err.message, 0, err)).finally(() => { busy = false; render(); }); return; }
       case "rsec": { if (setOn()) { UI.rset = Object.assign({}, UI.rset, { [el.dataset.v]: !(UI.rset || {})[el.dataset.v] }); saveUI(); break; } UI.rsec = UI.rsec || {}; UI.rsec[el.dataset.v] = UI.rsec[el.dataset.v] === false; saveUI(); break; }
-      case "hand": UI.hand = el.dataset.v; saveUI(); break;
+      case "wmsec": UI.wms = Object.assign({}, UI.wms, { [el.dataset.v]: !(UI.wms || {})[el.dataset.v] }); saveUI(); siteScan(true); return;
+      case "hand": UI.hand = lefty() ? "right" : "left"; saveUI(); siteScan(true); toast(lefty() ? "Gaucher\nétiquettes et boutons à gauche" : "Droitier\nétiquettes et boutons à droite"); break;
       /* fiche : personnalisation sur place (10-fiche.js) */
       case "fedit": FED = {}; break;
       case "fedok": FED = null; break;
@@ -4996,7 +5024,10 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx .selc small{font-size:var(--w-t);color:var(--w-doux)}
   #wcx .dock.sel .btn{height:40px;padding:0 13px}
   /* écran « Cartes » (0.75) : raretés, aperçu, actions ; rangée des styles ; titres repliables. Ouvert et quitté par .fcar, qui reste à sa place au-dessus */
-  #wcx .fcar[hidden]{display:none}
+  #wcx .fabs .mt[hidden]{display:none}
+  #wcx .fabs .fgo{position:absolute;margin:0;pointer-events:none}
+  #wcx .fabs .mt{transition:background-color .18s,color .18s}
+  #wcx.lefty .fhan svg{transform:scaleX(-1)}
   #wcx.open.edc .fabs{display:flex}
   #wcx .design.edc{padding:var(--edy,48px) 12px 0;align-items:center}
   #wcx .ced{flex:1;min-height:0;width:100%;max-width:480px;display:flex;flex-direction:column;gap:10px}
@@ -5622,21 +5653,37 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* rubriques dans la page Paramètres (13-parametres.js) : les nôtres d'abord, puis celles du site par ordre d'usage */
   html[data-wcs-p=settings] [data-wcs-t=sets]{display:flex;flex-direction:column}
   html[data-wcs-p=settings] [data-wcs-t=sets]>*{flex:none}
+  html[data-wcs-p=settings] [data-wcs-t=env]{display:contents}
   html[data-wcs-p=settings] [data-wcs-t=sets]>.wcx-set{order:1}
-  html[data-wcs-p=settings] [data-wcs-t=pref]{order:2}
-  html[data-wcs-p=settings] [data-wcs-t=sens]{order:3}
-  html[data-wcs-p=settings] [data-wcs-t=compte]{order:4}
-  html[data-wcs-p=settings] [data-wcs-t=aide]{order:5}
-  html[data-wcs-p=settings] [data-wcs-t=boutique]{order:6}
-  html[data-wcs-p=settings] [data-wcs-t=apres]{order:7}
-  html[data-wcs-p=settings] [data-wcs-t=sets]>:is(section,.wcx-set){margin-top:16px;margin-bottom:0}
-  html[data-wcs-p=settings] [data-wcs-t=sets]>section{border-radius:var(--w-r-bloc);border-color:var(--w-trait)}
-  html[data-wcs-p=settings] [data-wcs-t=sets]>section:not(.card-frame){border-width:0} /* titre au-dessus du cadre : pas de second trait */
-  html[data-wcs-tt][data-wcs-p=settings] [data-wcs-th]>p{display:none}
-  html[data-wcs-tt][data-wcs-p=settings] [data-wcs-tp]>.wcx-set{margin-top:14px}
+  html[data-wcs-p=settings] [data-wcs-t=sets]>.wcx-wm{order:2}
+  html[data-wcs-p=settings] [data-wcs-t=pref]{order:3}
+  html[data-wcs-p=settings] [data-wcs-t=sens]{order:4}
+  html[data-wcs-p=settings] [data-wcs-t=compte]{order:5}
+  html[data-wcs-p=settings] [data-wcs-t=aide]{order:6}
+  html[data-wcs-p=settings] [data-wcs-t=boutique]{order:7}
+  html[data-wcs-p=settings] [data-wcs-t=apres]{order:8;margin-top:16px}
+  /* plus de titre de page : WikiUI en doré, puis WikiMasters en gris, deux menus pareils (Gabriel, 01/01) */
+  html[data-wcs-p=settings] :is([data-wcs-t=h1],[data-wcs-t=stit]){position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%)}
+  html[data-wcs-p=settings] :is([data-wcs-t=h1]+p,[data-wcs-t=sphr]),html[data-wcs-tt][data-wcs-p=settings] [data-wcs-th]>p{display:none}
+  html[data-wcs-p=settings] section[data-wcs-sr][data-wcs-sr][data-wcs-t]{position:relative;display:flex;flex-direction:column;margin:0;padding:0 14px;border:0 solid var(--w-trait);border-width:0 1px;border-radius:0;background:var(--w-fond);box-shadow:none}
+  html[data-wcs-p=settings] section[data-wcs-sr][data-wcs-so][data-wcs-t]{padding-bottom:14px}
+  html[data-wcs-p=settings] section[data-wcs-sr][data-wcs-sd][data-wcs-t]{border-bottom-width:1px;border-radius:0 0 var(--w-r-bloc) var(--w-r-bloc)}
+  html[data-wcs-p=settings] section[data-wcs-sr=s][data-wcs-sr][data-wcs-t]{margin-top:12px;border-width:1px;border-radius:var(--w-r-bloc)}
+  html[data-wcs-p=settings] section[data-wcs-sr][data-wcs-sr]:not([data-wcs-so])>:not(.wcx-sr){display:none}
+  html[data-wcs-p=settings] section[data-wcs-sr] .card-frame{border-color:var(--w-trait);background:var(--w-panneau);box-shadow:none}
+  html[data-wcs-p=settings] section[data-wcs-sr]>.wcx-sr{order:-1;margin:0}
+  #wcx:is(.wcx-wm,.wcx-sr),#wcx:is(.wcx-wm,.wcx-sr) *{pointer-events:auto}
+  #wcx:is(.wcx-wm,.wcx-sr){font:14px/1.35 Inter,system-ui,-apple-system,sans-serif;color:var(--w-doux)}
+  #wcx.wcx-wm{margin-top:16px;padding:14px 14px 12px;border:1px solid var(--w-trait);border-bottom:0;border-radius:var(--w-r-bloc) var(--w-r-bloc) 0 0;background:var(--w-fond)}
+  #wcx:is(.wcx-wm,.wcx-set) h2{margin:0;font:700 16px var(--w-f-titre);color:inherit}
+  #wcx:is(.wcx-sr,.wcx-set) .sec{min-height:50px;margin:0;padding:0 2px}
+  #wcx.wcx-sr .sec,#wcx.wcx-sr .sec .si{color:var(--w-doux)}
+  #wcx.wcx-sr .sec.op,#wcx.wcx-sr .sec.op .si,#wcx.wcx-sr .sec.op>svg{color:var(--w-texte)}
+  #wcx:is(.wcx-wm,.wcx-sr) button:focus-visible{outline:2px solid var(--w-or);outline-offset:2px}
+  html[data-wcs-p=settings] [data-wcs-t=sets]>.wcx-set{margin-top:14px}
   #wcx.wcx-set,#wcx.wcx-set *{pointer-events:auto}
   #wcx.wcx-set{font:14px/1.35 Inter,system-ui,-apple-system,sans-serif;color:var(--w-texte)}
-  #wcx.wcx-set .design{position:static;display:block;border:1px solid var(--w-trait);border-radius:var(--w-r-bloc);background:var(--w-fond)}
+  #wcx.wcx-set .design{position:static;display:block;border:1px solid var(--w-or);border-radius:var(--w-r-bloc);background:var(--w-fond)}
   @media (max-width:499px){ /* la barre du site reste à portée sous le voile : ‹ › et ✕ */
     #wcx .app.solo:has(.pflo),#wcx .app.solo .sheetwrap:has(.pflo){pointer-events:none}
     #wcx .app.solo .sheetwrap:has(.pflo)>*{pointer-events:auto}
@@ -5644,9 +5691,14 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     #wcx .pflo .pfx{display:none}
   }
   #wcx.wcx-set .design>.dbody{overflow:visible;padding:14px}
-  #wcx.wcx-set .seth{margin:0 0 6px;font:700 16px var(--w-f-titre);color:var(--w-texte)}
-  #wcx.wcx-set .seth::before{content:"";display:inline-block;width:.72em;height:.72em;margin-right:.4em;background:var(--w-or);clip-path:var(--w-logo)}
-  #wcx.wcx-set .psync{margin-top:12px}
+  #wcx.wcx-set .seth{flex:1;min-width:0;color:var(--w-or)}
+  #wcx.wcx-set .seth .sm{display:block;margin-top:2px}
+  #wcx.wcx-set .psync{margin:0 0 10px;min-height:44px}
+  #wcx.wcx-set.lefty .seth{text-align:right}
+  #wcx:is(.wcx-sr,.wcx-set) .sec{border-radius:0}
+  #wcx.wcx-set .dbody{padding-bottom:4px}
+  #wcx.wcx-set .dbody>.sec,#wcx.wcx-set .dbody>.sec>svg{color:var(--w-or)}
+  #wcx.wcx-tt .hd.vide{min-height:0;padding:0}
   @media (max-width:499px){
     /* numéro de page touché : « Aller à » est ouvert, le même bouton mène à une page précise */
     html[data-wcs-al][data-wcs-fx][data-wcs] main [data-wcs-np]::after{content:"Page…"}
@@ -5757,7 +5809,12 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     html[data-wcs-tt=e] [data-wcs-el=tabs]>[class*=border-b-2]::after{color:inherit}
     html[data-wcs-tt=e] [data-wcs-el=panel]>[data-wcs-el=body]{margin-top:calc(-1*var(--wcs-tt,0px));padding-top:calc(var(--wcs-tt,0px) + 8px)}
     /* action de page : le vrai bouton du site */
-    html[data-wcs-ac][data-wcs-fx] main [data-wcs-ac][data-wcs-ac][data-wcs-ac]{position:fixed;right:12px;bottom:var(--wcs-ab,76px);z-index:40;display:inline-flex;align-items:center;gap:8px;width:auto;height:52px;margin:0;padding:0 18px;border:0;border-radius:var(--w-r-act);background:var(--w-or);color:var(--w-fond);font:700 15px Inter,sans-serif;box-shadow:var(--w-ombre)}
+    /* 0.77 : la Navbar réduite à un bouton carré doré (Gabriel, 01/01). Le bouton du site est la barre de 60 px ; le carré et le ＋ sont dessinés dessus, son texte reste lu à voix haute */
+    html[data-wcs-ac][data-wcs-fx] main [data-wcs-ac][data-wcs-ac][data-wcs-ac]{position:fixed;right:12px;bottom:var(--wcs-ab,76px);z-index:40;display:block;box-sizing:border-box;width:60px;min-width:0;height:60px;margin:0;padding:0;border:1px solid var(--w-trait);border-radius:var(--w-r-bloc);background:var(--w-verre-plein);color:transparent;font-size:0;overflow:hidden;box-shadow:var(--w-ombre)}
+    html[data-wcs-ac][data-wcs-fx] main [data-wcs-ac][data-wcs-ac][data-wcs-ac]>*{position:absolute;opacity:0}
+    html[data-wcs-ac][data-wcs-fx] main [data-wcs-ac][data-wcs-ac][data-wcs-ac]::before{content:"";position:absolute;inset:7px;border-radius:var(--w-r-btn);background:var(--w-or)}
+    html[data-wcs-ac][data-wcs-fx] main [data-wcs-ac][data-wcs-ac][data-wcs-ac]::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);background:linear-gradient(var(--w-fond) 0 0) center/18px 2.5px no-repeat,linear-gradient(var(--w-fond) 0 0) center/2.5px 18px no-repeat}
+    html[data-wcs-ac][data-wcs-fx] main [data-wcs-ac][data-wcs-ac][data-wcs-ac]:active::before{filter:brightness(.9)}
     html[data-wcs-ac][data-wcs-fx][data-wcs-g] main [data-wcs-ac][data-wcs-ac][data-wcs-ac]{right:auto;left:12px}
     html[data-wcs-ac] [data-wcs-tp]::after{content:"";flex:none;height:80px}
   }
@@ -6107,10 +6164,10 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     const st = document.createElement("style"); st.id = "wcx-css"; st.textContent = CSS; document.head.appendChild(st);
     const sd = document.createElement("style"); sd.id = "wcx-design"; document.head.appendChild(sd); applyDesign();
     root = document.createElement("div"); root.id = "wcx";
-    root.innerHTML = `<div class="fabs"><button class="fab" data-a="ovtoggle" aria-label="WikiUI" aria-pressed="${!UI.off}">${LOGO} WikiUI</button><button class="mt fcar" data-a="cartes" aria-label="Affichage des cartes" title="Affichage des cartes" aria-pressed="false">${IC.cardi}</button><span class="fabx"></span></div><div class="app"></div><div class="rsvb" role="status" inert></div><div class="toast"></div>`;
+    root.innerHTML = `<div class="fabs"><button class="fab" data-a="ovtoggle" aria-label="WikiUI" aria-pressed="${!UI.off}">${LOGO} WikiUI</button><button class="mt fcar" data-a="cartes" aria-label="Affichage des cartes" title="Affichage des cartes" aria-pressed="false">${IC.cardi}</button><button class="mt fhan" data-a="hand">${IC.hand}</button><span class="fabx"></span></div><div class="app"></div><div class="rsvb" role="status" inert></div><div class="toast"></div>`;
     document.body.appendChild(root); siteGold();
     // ces boutons se touchent pendant qu'une fenêtre du site est ouverte : elle ne doit pas se croire touchée « à côté » et se fermer
-    for (const n of TOUCH) root.addEventListener(n, ev => { if (ev.target.closest && ev.target.closest(".fcar,.fabx,.pkp")) ev.stopPropagation(); }, { passive: true });
+    for (const n of TOUCH) root.addEventListener(n, ev => { if (ev.target.closest && ev.target.closest(".fcar,.fhan,.fabx,.pkp")) ev.stopPropagation(); }, { passive: true });
     fabX();
     /* on() : écoute #wcx, et aussi nos barres posées dans la fiche du site (HOSTL, repris par ficheBarre) */
     HOSTL.length = 0; const on = (n, f, o) => { root.addEventListener(n, f, o); HOSTL.push([n, f, o]); };

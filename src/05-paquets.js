@@ -169,8 +169,23 @@
   function fabX() {
     const f = root && root.querySelector(".fabx"); if (!f) return;
     const fi = PKP && PKP.fi && !UI.off && sellBtn(), h = UI.off || edCartes() ? "" : fi || (PKP && PKP.seen && pkCard() ? (PKP.fi ? penHTML(!!FED, "fe", "la fiche") : penHTML(!!PKED, "pk", "le panneau de paquet")) : sellBtn() || (WCSF ? "" : siteBtn()));
-    const C = root.querySelector(".fcar"), on = edCartes(); C.hidden = !!UI.off; C.classList.toggle("on", on); C.setAttribute("aria-pressed", String(on)); const B = root.querySelector(".fabs>.fab"), nom = !UI.off && PKP && PKED ? FEN.paquet : !UI.off && FED && !UI.open ? FEN[fePre()] : "WikiUI", tx = LOGO + " " + nom; if (B && B.textContent !== tx) B.textContent = tx; // réglage en cours : son nom (0.73)
-    if (f.dataset.h !== h) { f.dataset.h = h; f.innerHTML = h; }
+    const C = root.querySelector(".fcar"), H = root.querySelector(".fhan"), B = root.querySelector(".fabs>.fab"), on = edCartes(), off = !!UI.off, nom = !off && PKP && PKED ? FEN.paquet : !off && FED && !UI.open ? FEN[fePre()] : "WikiUI", tx = LOGO + " " + nom; // réglage en cours : son nom (0.73)
+    if (C.classList.contains("on") !== on) { C.classList.toggle("on", on); C.setAttribute("aria-pressed", String(on)); }
+    const hl = `Main ${lefty() ? "gauche" : "droite"}, toucher pour changer`; if (H.title !== hl) { H.title = hl; H.setAttribute("aria-label", hl); }
+    if (f.dataset.h === h && B.textContent === tx && C.hidden === off) return;
+    const P = f.parentNode, vus = () => [C, H, ...f.children].filter(x => !x.hidden), O = P.getBoundingClientRect(), av = new Map(vus().map(x => [x, x.getBoundingClientRect()])), anim = f.dataset.h != null && O.width > 0 && !document.hidden && !matchMedia("(prefers-reduced-motion:reduce)").matches;
+    C.hidden = H.hidden = off; if (B.textContent !== tx) B.textContent = tx;
+    if (f.dataset.h !== h) { // un bouton déjà là garde son élément : lui ne réapparaît pas
+      f.dataset.h = h; const t = document.createElement("div"), A = [...f.children]; t.innerHTML = h;
+      f.replaceChildren(...[...t.children].map(n => { const o = A.find(x => x.dataset.a === n.dataset.a); if (!o) return n; morph(o, n); return o; }));
+    }
+    if (anim) fabAnim(P, O, av, vus());
+  }
+  /* boutons à côté de ◈ (0.77) : l'arrivant grandit, le partant s'efface à sa place (copie inerte), les voisins glissent */
+  function fabAnim(P, O, av, ap) {
+    const E = "cubic-bezier(.3,.8,.3,1)"; for (const g of P.querySelectorAll(":scope>.fgo")) g.remove();
+    for (const [x, r] of av) if (!ap.includes(x)) { const g = x.cloneNode(true); g.hidden = false; g.classList.add("fgo"); for (const a of ["data-a", "data-long", "aria-label", "title"]) g.removeAttribute(a); g.setAttribute("aria-hidden", "true"); g.tabIndex = -1; g.style.left = r.left - O.left + "px"; g.style.top = r.top - O.top + "px"; P.appendChild(g); const a = g.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.5)" }], { duration: 160, easing: "ease-in", fill: "forwards" }); a.onfinish = a.oncancel = () => g.remove(); }
+    let n = 0; for (const x of ap) { const o = av.get(x); if (!o) { x.animate([{ opacity: 0, transform: "scale(.5)" }, { opacity: 1, transform: "none" }], { duration: 200, delay: 35 * n++, easing: E, fill: "backwards" }); continue; } const dx = o.left - x.getBoundingClientRect().left; if (Math.abs(dx) > 1) x.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 200, easing: E }); }
   }
   /* PKN étiquettes dans la première colonne, la suite passe en haut de l'autre, qui défile. Icônes de 34 px, un peu moins si la colonne est trop basse pour PKN. Refait seulement si la hauteur ou le contenu change */
   const PKN = 10, pstY = el => el.classList.contains("pkk") ? -15 : el.classList.contains("pkx") ? 29 : -59; // pastilles d'une colonne : masquer, contenu, défilement

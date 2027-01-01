@@ -66,11 +66,6 @@
     return `<h4><i>${IC.img}</i>Fond de la vue</h4><div class="row">${Object.entries(VBG).map(([k, [l]]) => `<button class="chip vbgc${cur0 === k ? " on" : ""}" data-a="vbg" data-v="${k}" style="${k ? vbgStyle({ k }) + ";color:#F2EFE8;text-shadow:0 1px 3px #000" : ""}">${l}</button>`).join("")}</div>
       ${cols.length ? `<div class="row vbgcol">${cols.map((d, i) => { const c = (bg.c && bg.c[i]) || d; return `<label class="cp on" style="background:${esc(c)}" aria-label="Couleur ${i + 1}"><input type="color" data-c="vbgc" data-i="${i}" value="${esc(c)}"></label>`; }).join("")}<button class="chip" data-a="vbgreset">Couleurs d'origine</button></div>` : ""}`;
   }
-  function interfaceHTML() {
-    return `<h4>Main</h4><div class="row">${[["right", "Droitier"], ["left", "Gaucher"]].map(([k, l]) => `<button class="chip${(UI.hand || "right") === k ? " on" : ""}" data-a="hand" data-v="${k}">${l}</button>`).join("")}</div>
-      <p class="sm">Gaucher : colonne d'étiquettes et boutons à gauche, barres du bas inversées.</p>
-      <h4>Fiche carte</h4><p class="sm fnote">Elle se personnalise sur place : ouvre une carte, puis touche <i>${IC.edit}</i> en haut de la fiche.</p>`;
-  }
   /* icônes des pilules de l'éditeur (0.76) */
   const SVGP = (p, w) => `<svg viewBox="0 0 24 24" width="${w || 15}" height="${w || 15}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const PI = { A: '<path d="M6 19 12 5l6 14M8.2 14h7.6"/>', W: '<path d="M4 6l4 12 4-9 4 9 4-12M3 11h18"/>', star: '<path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8z"/>', dia: '<path d="M12 3l7 9-7 9-7-9z"/>', frame: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><rect x="8.5" y="6.5" width="7" height="11" rx="1"/>', l1: '<rect x="3" y="9" width="18" height="6" rx="3"/>', l2: '<rect x="3" y="4.5" width="18" height="6" rx="3"/><rect x="3" y="13.5" width="12" height="6" rx="3"/>', num: '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>', all: '<path d="M12 2.8 19.5 5.5V11c0 5-3.3 8.6-7.5 10.2C7.8 19.6 4.5 16 4.5 11V5.5Z"/>', v1: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5.5 17h13"/>', v2: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 12h14v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" fill="currentColor"/>', auto: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8.5 15.5l3.5-8 3.5 8M9.8 12.8h4.4"/>', cover: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/>', contain: '<rect x="3" y="5" width="18" height="14" rx="2" stroke-dasharray="2 2.5"/><rect x="8" y="8.5" width="8" height="7" rx="1"/>', font: '<path d="M4 19 9 6l5 13M5.7 15h6.6M19 9v8M15 13h8"/>', q: '<path d="M12 2.5l2.4 1.8 3-.2.9 2.9 2.4 1.8-1 2.8 1 2.8-2.4 1.8-.9 2.9-3-.2L12 20.7l-2.4-1.8-3 .2-.9-2.9-2.4-1.8 1-2.8-1-2.8L5.7 7l.9-2.9 3 .2z"/><path d="M8.5 11.8l2.4 2.4 4.6-4.8"/>', v: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>' };
@@ -165,5 +160,5 @@
   }
   function playerDesignHTML() {
     return `<div class="design rg"><header class="hd"><button class="ic" data-a="dclose" aria-label="Fermer">${IC.x}</button><div class="tt"><b>Réglages</b><small>WikiUI</small></div></header>
-      <div class="dbody">${rsec("tags", "Étiquettes", tagsMgmtHTML)}${rsec("themes", "Thèmes", themesHTML)}${rsec("ui", "Interface", interfaceHTML)}</div></div>`;
+      <div class="dbody">${rsec("tags", "Étiquettes", tagsMgmtHTML)}${rsec("themes", "Thèmes", themesHTML)}</div></div>`;
   }

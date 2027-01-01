@@ -241,7 +241,8 @@
         if (!confirm(`Poser ces étiquettes sur les ${nCart(ids.length)} du thème ?\n\n${sel.map(x => x.name).join(", ")}\nThème : ${t.name}`)) return; busy = true; toast("Étiquetage en cours…");
         (async () => { for (const tag of sel) { for (const part of chunks(ids, 200)) await setTag(part, tag, true); patchCardsAdd(ids, tag); } })().then(() => toast(`${sel.map(mTag).join(" ")} posée sur ${nCart(ids.length)}`)).catch(err => toast("✕ " + err.message, 0, err)).finally(() => { busy = false; render(); }); return; }
       case "rsec": { if (setOn()) { UI.rset = Object.assign({}, UI.rset, { [el.dataset.v]: !(UI.rset || {})[el.dataset.v] }); saveUI(); break; } UI.rsec = UI.rsec || {}; UI.rsec[el.dataset.v] = UI.rsec[el.dataset.v] === false; saveUI(); break; }
-      case "hand": UI.hand = el.dataset.v; saveUI(); break;
+      case "wmsec": UI.wms = Object.assign({}, UI.wms, { [el.dataset.v]: !(UI.wms || {})[el.dataset.v] }); saveUI(); siteScan(true); return;
+      case "hand": UI.hand = lefty() ? "right" : "left"; saveUI(); siteScan(true); toast(lefty() ? "Gaucher\nétiquettes et boutons à gauche" : "Droitier\nétiquettes et boutons à droite"); break;
       /* fiche : personnalisation sur place (10-fiche.js) */
       case "fedit": FED = {}; break;
       case "fedok": FED = null; break;

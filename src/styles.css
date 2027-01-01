@@ -761,7 +761,10 @@
   #wcx .selc small{font-size:var(--w-t);color:var(--w-doux)}
   #wcx .dock.sel .btn{height:40px;padding:0 13px}
   /* écran « Cartes » (0.75) : raretés, aperçu, actions ; rangée des styles ; titres repliables. Ouvert et quitté par .fcar, qui reste à sa place au-dessus */
-  #wcx .fcar[hidden]{display:none}
+  #wcx .fabs .mt[hidden]{display:none}
+  #wcx .fabs .fgo{position:absolute;margin:0;pointer-events:none}
+  #wcx .fabs .mt{transition:background-color .18s,color .18s}
+  #wcx.lefty .fhan svg{transform:scaleX(-1)}
   #wcx.open.edc .fabs{display:flex}
   #wcx .design.edc{padding:var(--edy,48px) 12px 0;align-items:center}
   #wcx .ced{flex:1;min-height:0;width:100%;max-width:480px;display:flex;flex-direction:column;gap:10px}
@@ -1387,21 +1390,37 @@
   /* rubriques dans la page Paramètres (13-parametres.js) : les nôtres d'abord, puis celles du site par ordre d'usage */
   html[data-wcs-p=settings] [data-wcs-t=sets]{display:flex;flex-direction:column}
   html[data-wcs-p=settings] [data-wcs-t=sets]>*{flex:none}
+  html[data-wcs-p=settings] [data-wcs-t=env]{display:contents}
   html[data-wcs-p=settings] [data-wcs-t=sets]>.wcx-set{order:1}
-  html[data-wcs-p=settings] [data-wcs-t=pref]{order:2}
-  html[data-wcs-p=settings] [data-wcs-t=sens]{order:3}
-  html[data-wcs-p=settings] [data-wcs-t=compte]{order:4}
-  html[data-wcs-p=settings] [data-wcs-t=aide]{order:5}
-  html[data-wcs-p=settings] [data-wcs-t=boutique]{order:6}
-  html[data-wcs-p=settings] [data-wcs-t=apres]{order:7}
-  html[data-wcs-p=settings] [data-wcs-t=sets]>:is(section,.wcx-set){margin-top:16px;margin-bottom:0}
-  html[data-wcs-p=settings] [data-wcs-t=sets]>section{border-radius:var(--w-r-bloc);border-color:var(--w-trait)}
-  html[data-wcs-p=settings] [data-wcs-t=sets]>section:not(.card-frame){border-width:0} /* titre au-dessus du cadre : pas de second trait */
-  html[data-wcs-tt][data-wcs-p=settings] [data-wcs-th]>p{display:none}
-  html[data-wcs-tt][data-wcs-p=settings] [data-wcs-tp]>.wcx-set{margin-top:14px}
+  html[data-wcs-p=settings] [data-wcs-t=sets]>.wcx-wm{order:2}
+  html[data-wcs-p=settings] [data-wcs-t=pref]{order:3}
+  html[data-wcs-p=settings] [data-wcs-t=sens]{order:4}
+  html[data-wcs-p=settings] [data-wcs-t=compte]{order:5}
+  html[data-wcs-p=settings] [data-wcs-t=aide]{order:6}
+  html[data-wcs-p=settings] [data-wcs-t=boutique]{order:7}
+  html[data-wcs-p=settings] [data-wcs-t=apres]{order:8;margin-top:16px}
+  /* plus de titre de page : WikiUI en doré, puis WikiMasters en gris, deux menus pareils (Gabriel, 01/01) */
+  html[data-wcs-p=settings] :is([data-wcs-t=h1],[data-wcs-t=stit]){position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%)}
+  html[data-wcs-p=settings] :is([data-wcs-t=h1]+p,[data-wcs-t=sphr]),html[data-wcs-tt][data-wcs-p=settings] [data-wcs-th]>p{display:none}
+  html[data-wcs-p=settings] section[data-wcs-sr][data-wcs-sr][data-wcs-t]{position:relative;display:flex;flex-direction:column;margin:0;padding:0 14px;border:0 solid var(--w-trait);border-width:0 1px;border-radius:0;background:var(--w-fond);box-shadow:none}
+  html[data-wcs-p=settings] section[data-wcs-sr][data-wcs-so][data-wcs-t]{padding-bottom:14px}
+  html[data-wcs-p=settings] section[data-wcs-sr][data-wcs-sd][data-wcs-t]{border-bottom-width:1px;border-radius:0 0 var(--w-r-bloc) var(--w-r-bloc)}
+  html[data-wcs-p=settings] section[data-wcs-sr=s][data-wcs-sr][data-wcs-t]{margin-top:12px;border-width:1px;border-radius:var(--w-r-bloc)}
+  html[data-wcs-p=settings] section[data-wcs-sr][data-wcs-sr]:not([data-wcs-so])>:not(.wcx-sr){display:none}
+  html[data-wcs-p=settings] section[data-wcs-sr] .card-frame{border-color:var(--w-trait);background:var(--w-panneau);box-shadow:none}
+  html[data-wcs-p=settings] section[data-wcs-sr]>.wcx-sr{order:-1;margin:0}
+  #wcx:is(.wcx-wm,.wcx-sr),#wcx:is(.wcx-wm,.wcx-sr) *{pointer-events:auto}
+  #wcx:is(.wcx-wm,.wcx-sr){font:14px/1.35 Inter,system-ui,-apple-system,sans-serif;color:var(--w-doux)}
+  #wcx.wcx-wm{margin-top:16px;padding:14px 14px 12px;border:1px solid var(--w-trait);border-bottom:0;border-radius:var(--w-r-bloc) var(--w-r-bloc) 0 0;background:var(--w-fond)}
+  #wcx:is(.wcx-wm,.wcx-set) h2{margin:0;font:700 16px var(--w-f-titre);color:inherit}
+  #wcx:is(.wcx-sr,.wcx-set) .sec{min-height:50px;margin:0;padding:0 2px}
+  #wcx.wcx-sr .sec,#wcx.wcx-sr .sec .si{color:var(--w-doux)}
+  #wcx.wcx-sr .sec.op,#wcx.wcx-sr .sec.op .si,#wcx.wcx-sr .sec.op>svg{color:var(--w-texte)}
+  #wcx:is(.wcx-wm,.wcx-sr) button:focus-visible{outline:2px solid var(--w-or);outline-offset:2px}
+  html[data-wcs-p=settings] [data-wcs-t=sets]>.wcx-set{margin-top:14px}
   #wcx.wcx-set,#wcx.wcx-set *{pointer-events:auto}
   #wcx.wcx-set{font:14px/1.35 Inter,system-ui,-apple-system,sans-serif;color:var(--w-texte)}
-  #wcx.wcx-set .design{position:static;display:block;border:1px solid var(--w-trait);border-radius:var(--w-r-bloc);background:var(--w-fond)}
+  #wcx.wcx-set .design{position:static;display:block;border:1px solid var(--w-or);border-radius:var(--w-r-bloc);background:var(--w-fond)}
   @media (max-width:499px){ /* la barre du site reste à portée sous le voile : ‹ › et ✕ */
     #wcx .app.solo:has(.pflo),#wcx .app.solo .sheetwrap:has(.pflo){pointer-events:none}
     #wcx .app.solo .sheetwrap:has(.pflo)>*{pointer-events:auto}
@@ -1409,9 +1428,14 @@
     #wcx .pflo .pfx{display:none}
   }
   #wcx.wcx-set .design>.dbody{overflow:visible;padding:14px}
-  #wcx.wcx-set .seth{margin:0 0 6px;font:700 16px var(--w-f-titre);color:var(--w-texte)}
-  #wcx.wcx-set .seth::before{content:"";display:inline-block;width:.72em;height:.72em;margin-right:.4em;background:var(--w-or);clip-path:var(--w-logo)}
-  #wcx.wcx-set .psync{margin-top:12px}
+  #wcx.wcx-set .seth{flex:1;min-width:0;color:var(--w-or)}
+  #wcx.wcx-set .seth .sm{display:block;margin-top:2px}
+  #wcx.wcx-set .psync{margin:0 0 10px;min-height:44px}
+  #wcx.wcx-set.lefty .seth{text-align:right}
+  #wcx:is(.wcx-sr,.wcx-set) .sec{border-radius:0}
+  #wcx.wcx-set .dbody{padding-bottom:4px}
+  #wcx.wcx-set .dbody>.sec,#wcx.wcx-set .dbody>.sec>svg{color:var(--w-or)}
+  #wcx.wcx-tt .hd.vide{min-height:0;padding:0}
   @media (max-width:499px){
     /* numéro de page touché : « Aller à » est ouvert, le même bouton mène à une page précise */
     html[data-wcs-al][data-wcs-fx][data-wcs] main [data-wcs-np]::after{content:"Page…"}
@@ -1522,7 +1546,12 @@
     html[data-wcs-tt=e] [data-wcs-el=tabs]>[class*=border-b-2]::after{color:inherit}
     html[data-wcs-tt=e] [data-wcs-el=panel]>[data-wcs-el=body]{margin-top:calc(-1*var(--wcs-tt,0px));padding-top:calc(var(--wcs-tt,0px) + 8px)}
     /* action de page : le vrai bouton du site */
-    html[data-wcs-ac][data-wcs-fx] main [data-wcs-ac][data-wcs-ac][data-wcs-ac]{position:fixed;right:12px;bottom:var(--wcs-ab,76px);z-index:40;display:inline-flex;align-items:center;gap:8px;width:auto;height:52px;margin:0;padding:0 18px;border:0;border-radius:var(--w-r-act);background:var(--w-or);color:var(--w-fond);font:700 15px Inter,sans-serif;box-shadow:var(--w-ombre)}
+    /* 0.77 : la Navbar réduite à un bouton carré doré (Gabriel, 01/01). Le bouton du site est la barre de 60 px ; le carré et le ＋ sont dessinés dessus, son texte reste lu à voix haute */
+    html[data-wcs-ac][data-wcs-fx] main [data-wcs-ac][data-wcs-ac][data-wcs-ac]{position:fixed;right:12px;bottom:var(--wcs-ab,76px);z-index:40;display:block;box-sizing:border-box;width:60px;min-width:0;height:60px;margin:0;padding:0;border:1px solid var(--w-trait);border-radius:var(--w-r-bloc);background:var(--w-verre-plein);color:transparent;font-size:0;overflow:hidden;box-shadow:var(--w-ombre)}
+    html[data-wcs-ac][data-wcs-fx] main [data-wcs-ac][data-wcs-ac][data-wcs-ac]>*{position:absolute;opacity:0}
+    html[data-wcs-ac][data-wcs-fx] main [data-wcs-ac][data-wcs-ac][data-wcs-ac]::before{content:"";position:absolute;inset:7px;border-radius:var(--w-r-btn);background:var(--w-or)}
+    html[data-wcs-ac][data-wcs-fx] main [data-wcs-ac][data-wcs-ac][data-wcs-ac]::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);background:linear-gradient(var(--w-fond) 0 0) center/18px 2.5px no-repeat,linear-gradient(var(--w-fond) 0 0) center/2.5px 18px no-repeat}
+    html[data-wcs-ac][data-wcs-fx] main [data-wcs-ac][data-wcs-ac][data-wcs-ac]:active::before{filter:brightness(.9)}
     html[data-wcs-ac][data-wcs-fx][data-wcs-g] main [data-wcs-ac][data-wcs-ac][data-wcs-ac]{right:auto;left:12px}
     html[data-wcs-ac] [data-wcs-tp]::after{content:"";flex:none;height:80px}
   }
