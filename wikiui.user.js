@@ -5019,7 +5019,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx .ced .chip.mod{position:relative}
   #wcx .ced .chip.mod::after{content:"";position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:var(--w-r-rond);background:var(--w-or);box-shadow:0 0 0 2px var(--w-fond)}
   #wcx .dfins{flex:none;display:flex;gap:var(--w-ec)}
-  #wcx .dfs{flex:1;min-width:0;display:flex;gap:var(--w-ec);padding:2px 0;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}
+  #wcx .dfs{flex:1;min-width:0;display:flex;gap:var(--w-ec);padding:4px 4px 2px;margin:-2px -4px 0;scroll-padding:4px;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}
   #wcx .dfs::-webkit-scrollbar{display:none}
   #wcx .fro{display:flex;align-items:center;gap:7px;height:36px;padding:0 12px 0 9px}
   #wcx .fro i{flex:none;width:20px;height:20px;border-radius:var(--w-r-rond);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);font-size:22px}
