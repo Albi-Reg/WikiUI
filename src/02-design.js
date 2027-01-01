@@ -47,8 +47,8 @@
   };
   const CADRE_ANCN = { C: "Blanc", PC: "Bronze", R: "Argent", SR: "Or", UR: "Arc-en-ciel", L: "Nuit" };
   const TXTMAX = 9; // grande carte : « Tout » = autant de résumé que la carte peut en montrer (0.54)
-  const BIG0 = { nsz: 1.15, stat: 1, tag: 0.5, title: 2, desc: TXTMAX, tags: true, price: true, tstyle: "line", rarb: true, img: "auto", fit: "auto", anc: "center", dlh: 1.25 };
-  const MINI0 = { nsz: 1.5, stat: 1.25, tag: 0.75, title: 2, desc: 0, tags: true, price: true, frame: 0.42, tstyle: "line", rarb: true, img: "auto", fit: "auto", anc: "center", dlh: 1.25 };
+  const BIG0 = { nsz: 1.15, stat: 1, tag: 0.5, title: 2, desc: TXTMAX, tags: true, price: true, tstyle: "line", rarb: true, img: "auto", fit: "auto", anc: "center", dlh: 1.25, fav: "star", favc: "" }; // fav : repères des favoris (star, dia, frame, à combiner), propres à chaque apparence depuis la 0.76 ; favc : couleur de leur cadre, vide = doré
+  const MINI0 = { nsz: 1.5, stat: 1.25, tag: 0.75, title: 2, desc: 0, tags: true, price: true, frame: 0.42, tstyle: "line", rarb: true, img: "auto", fit: "auto", anc: "center", dlh: 1.25, fav: "dia frame" };
   /* APPARENCE d'une rareté : tout ce qui la dessine, au même endroit. Même structure pour les futurs styles graphiques (champs facultatifs ; fx = effets à venir).
      Ordre unique : réglage de LA carte (CS) > finition (D.fins) > apparence de sa rareté (D.look) > défaut WikiUI (defLook) */
   const defLook = r => clone({ big: BIG0, mini: MINI0, typo: Object.assign({ preset: "Actuel" }, TPRE["Actuel"]), fond: FOND_PRE.standard, cadre: CADRE_PRE[r], fx: {} });
@@ -67,7 +67,7 @@
   const DESIGN_DEFAULT = {
     v: 5, rad: 0.9, frame: 0.42, inner: 0.55, imgRad: 0.15, ratio: "4/3",
     badges: { big: true, mini: false, q: [40, 60, 75, 90, 100], v: [2000, 5000, 15000, 50000, 200000] },
-    fav: { big: "star", mini: "dia frame", c: "" }, // repère des favoris, le même pour toutes les raretés : star, dia, frame, à combiner (vide = aucun) ; c = couleur du cadre (vide = doré) ; le losange est le logo doré de WikiUI
+    fav: { big: "star", mini: "dia frame", c: "" }, // réglage commun d'avant la 0.76 : ne sert plus qu'à remplir les apparences qui n'ont pas le leur
     look: Object.fromEntries(Object.keys(CADRE_PRE).map(r => [r, defLook(r)])),
     fins: finsOf(),
     pre: {}, // préréglages de fond retouchés avant la 0.34, gardés pour les cartes qui les portent
@@ -102,6 +102,7 @@
     const src = d.look ? d : looksFromV4(d);
     for (const r of Object.keys(out.look)) { const a = out.look[r], b = src.look[r]; if (!b) continue; for (const k of ["big", "mini", "typo", "fond", "cadre", "fx"]) if (b[k]) Object.assign(a[k], b[k]); }
     if (src.fav) Object.assign(out.fav, src.fav);
+    for (const r of Object.keys(out.look)) { const a = out.look[r], b = src.look[r] || {}; if (!b.big || b.big.fav === undefined) { a.big.fav = out.fav.big; a.big.favc = out.fav.c || ""; } if (!b.mini || b.mini.fav === undefined) a.mini.fav = out.fav.mini; } // 0.76
     for (const f of Object.keys(FOND_PRE)) if (src.pre && src.pre[f]) out.pre[f] = Object.assign(clone(FOND_PRE[f]), src.pre[f]);
     out.fins = finsOf(d.fins, out.pre);
     return out;
@@ -110,11 +111,12 @@
   let D = mergeDesign(D0);
   const saveDesign = () => store("design", D);
   if (!load("dreset09", false)) { D = mergeDesign(null); saveDesign(); store("dreset09", true); } // 0.9 : retour au design de base (demande de Gabriel)
-  else if (D0 && !D0.look) { store("design_v4", D0); saveDesign(); } // 0.34 : l'ancien design reste en secours sur l'appareil
+  else if (D0 && !D0.look) { store("design_v4", D0); saveDesign(); }
+  else if (D0 && D0.look && D0.look.C && D0.look.C.big && D0.look.C.big.fav === undefined) saveDesign(); // 0.76 : le favori rejoint chaque apparence // 0.34 : l'ancien design reste en secours sur l'appareil
   if (!load("txt54", false)) { for (const r of Object.keys(D.look)) if (D.look[r].big.desc === 2) D.look[r].big.desc = TXTMAX; if (D0) saveDesign(); store("txt54", true); } // 0.54 : l'ancien réglage d'origine (2 lignes) devient « Tout », comme sur WikiMasters (Gabriel, 27/12)
   /* brouillons de l'éditeur : visibles seulement dans l'aperçu (Profil ouvert), jusqu'au 💾 */
   let DR = load("lookdraft", {}), edOn = false; const saveDR = () => store("lookdraft", DR);
-  for (const r of Object.keys(DR)) { const l = mergeDesign({ look: { [r]: DR[r] } }).look[r]; if (l && !same(l, D.look[r])) DR[r] = l; else delete DR[r]; }
+  for (const r of Object.keys(DR)) { const l = mergeDesign({ look: { [r]: DR[r] }, fav: D.fav }).look[r]; if (l && !same(l, D.look[r])) DR[r] = l; else delete DR[r]; }
   const LK = r => (edOn && DR[r]) || D.look[r];
   /* brouillons des finitions, même principe : id → look */
   let FDR = load("findraft", {}); const saveFDR = () => store("findraft", FDR), finBy = id => D.fins.find(f => f.id === id), finsV = () => D.fins.filter(f => f.id !== SHY); // finsV : finitions au choix du joueur
@@ -136,6 +138,16 @@
   function finRelink(k, id, to) { let n = 0; for (const f of D.fins) if (f[k].includes(id)) { f[k] = [...new Set(f[k].map(x => x === id ? to : x).filter(Boolean))]; n++; } if (n) saveDesign(); }
   const fondPre = f => D.pre[f] || FOND_PRE[f];
   const fondNom = r => { const k = Object.keys(FOND_PRE).find(f => same(LK(r).fond, fondPre(f))); return k ? FINS[k] || "Rareté" : ""; };
+  /* MATÉRIAUX (0.76, Gabriel, 01/01) : papier, verre, trois métaux. Choisir un matériau pose ses couleurs et sa brillance, encore réglables ensuite ; le quitter rend le papier à ce qu'il avait posé */
+  const MATN = { papier: "Papier", verre: "Verre", argent: "Argent", or: "Or", platine: "Platine" }, metal = (paper, ink) => ({ paper, ink, alpha: 1, shine: "reflet", shO: 0.6, blend: "soft-light", anim: true });
+  const MATS = { papier: {}, verre: { paper: "#FFFFFF", ink: "#FFFFFF", alpha: 0.08, shine: "reflet", shO: 1, blend: "screen", img: true, imgI: 0.6, blur: 0.3 }, argent: metal("#BFC6CF", "#14171B"), or: metal("#D6A93C", "#221602"), platine: metal("#E3DFD5", "#1D1B18") };
+  const matOf = f => f.glass ? "verre" : METAUX.has(f.mat) ? f.mat : "papier", METAUX = new Set(["argent", "or", "platine"]);
+  function matSet(f, m) {
+    const a = MATS[matOf(f)], s = FOND_PRE.standard; if (!MATS[m] || m === matOf(f)) return;
+    for (const k of Object.keys(a)) if (same(f[k], a[k])) { if (s[k] === undefined) delete f[k]; else f[k] = s[k]; }
+    delete f.glass; delete f.mat; Object.assign(f, MATS[m]); if (m === "verre") f.glass = true; else if (m !== "papier") f.mat = m;
+  }
+  const metalCSS = (c, lisse) => { const n = p => `color-mix(in srgb,${c} ${p}%,#000)`, b = p => `color-mix(in srgb,${c} ${p}%,#fff)`; return `${lisse ? "" : "repeating-linear-gradient(97deg,rgba(255,255,255,.09) 0 1px,transparent 1px 2px,rgba(0,0,0,.05) 2px 3px,transparent 3px 5px),"}linear-gradient(128deg,${n(78)},${c} 14%,${b(38)} 28%,${c} 42%,${n(80)} 58%,${c} 70%,${b(48)} 84%,${n(86)})`; };
   const mix = (c, p) => `color-mix(in srgb,${c} ${Math.round(p)}%,transparent)`;
   const rgb = h => [1, 3, 5].map(i => parseInt(String(h).slice(i, i + 2), 16) / 255 || 0);
   function texLayer(f) {
@@ -162,10 +174,10 @@
   }
   /* fond : name = « r-SR » (apparence de la rareté) ou nom d'un préréglage (style propre à une carte) ; une carte ne porte jamais les deux */
   function fondCSS(name, f) {
-    const sel = `#wcx .cd.f-${name}`, ton = f.tex === "rarete" ? `color-mix(in srgb,var(--mdt) ${Math.round(8 + f.texO * 36)}%,${f.paper})` : f.paper, base = f.alpha < 1 ? mix(ton, f.alpha * 100) : ton, t0 = texLayer(f), t = t0 && /^(rarete|courbes)$/.test(f.tex) ? `linear-gradient(transparent 60%,${mix(ton, 42)} 72%),${t0}` : t0, [sh, sz, an] = shineOf(f);
+    const sel = `#wcx .cd.f-${name}`, ton = f.tex === "rarete" ? `color-mix(in srgb,var(--mdt) ${Math.round(8 + f.texO * 36)}%,${f.paper})` : f.paper, base = METAUX.has(matOf(f)) ? metalCSS(ton) : f.alpha < 1 ? mix(ton, f.alpha * 100) : ton, t0 = texLayer(f), t = t0 && /^(rarete|courbes)$/.test(f.tex) ? `linear-gradient(transparent 60%,${mix(ton, 42)} 72%),${t0}` : t0, [sh, sz, an] = shineOf(f);
     return `${sel}{--paper:${t ? t + "," : ""}${base};--ink:${f.ink};--soft:${mix(f.ink, 62)};--stat:${mix(f.ink, 9)};--line:${mix(f.ink, 22)};--shine:${sh};--blend:${f.blend};--so:${f.shine === "paillettes" ? 1 : f.shO}}
 ${sel} .sh{background-size:${sz};animation:${f.anim ? an : "none"}}
-${f.glass ? `${sel}.mini{--paper:${lum(f.ink) > 0.5 ? "linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.08)),rgba(24,27,33,.5)" : "rgba(255,255,255,.62)"}}
+${METAUX.has(matOf(f)) ? `${sel}.mini{--paper:${t ? t + "," : ""}${metalCSS(ton, true)}}\n` : ""}${f.glass ? `${sel}.mini{--paper:${lum(f.ink) > 0.5 ? "linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.08)),rgba(24,27,33,.5)" : "rgba(255,255,255,.62)"}}
 ${sel}.mini .sh,${sel}.mini .im::after{display:none}
 ${sel}.mini .pp{-webkit-backdrop-filter:none;backdrop-filter:none}
 ${sel}{background:none!important;box-shadow:0 .5em 1.2em rgba(0,0,0,.35)}
@@ -201,16 +213,16 @@ ${f.alpha < 1 ? `${sel} .im img{filter:saturate(${(1 + 0.15 * k).toFixed(2)}) co
     const md = r.style === "meandres", pli = md && densK(r) !== "C", g = (pli ? meaCalque(densK(r), r.dark, 0.5) + "," : "") + frameGrad(r);
     const an = r.anim && r.style !== "uni";
     const glow = r.halo > 0 ? `0 0 ${(1.8 * r.halo).toFixed(2)}em ${mix(r.style === "arc" ? r.mid : r.light, 80)},` : "";
-    return `#wcx .cd.${n}{--frame:${g};${n === "fvf" ? "" : `--mdr:${meaCalque(densK(r), r.mid, 0.3)};--mdt:${r.mid};`}background-size:${pli ? "100% 100%," : ""}${an ? (r.style === "arc" ? "400% 100%" : "300% 100%") : "100% 100%"};animation:${an ? `${pli ? "wcxfm" : "wcxfr"} ${r.speed}s ${r.style === "arc" ? "linear" : "ease-in-out"} infinite alternate` : "none"};box-shadow:${glow}0 .5em 1.2em rgba(0,0,0,.4)}
-${n === "fvf" ? "" : pli ? `#wcx .cd.mini.${n}:not(.fvf){--frame:${frameGrad(r)};background-size:auto}\n@container (min-width:100px){#wcx .cd.mini.${n}:not(.fvf){background-image:${meaImage(densK(r), r.dark, 0.5).replace(/ center.*$/, "")},${frameGrad(r)};background-size:100% 100%}}\n#wcx .cd.mini.${n}{--mdr:${meaImage(densK(r), r.mid, 0.3)}}\n` : ""}#wcx .cd.${n}::after{${r.spark ? `content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(.12em .12em at 12% 8%,#fff,transparent),radial-gradient(.1em .1em at 88% 20%,#fff,transparent),radial-gradient(.14em .14em at 6% 70%,#fff,transparent),radial-gradient(.1em .1em at 94% 86%,#fff,transparent),radial-gradient(.12em .12em at 50% 98.5%,#fff,transparent);animation:wcxtw 1.6s ease-in-out infinite alternate` : "content:none"}}
+    return `#wcx .cd.${n}{--frame:${g};${/^fvf/.test(n) ? "" : `--mdr:${meaCalque(densK(r), r.mid, 0.3)};--mdt:${r.mid};`}background-size:${pli ? "100% 100%," : ""}${an ? (r.style === "arc" ? "400% 100%" : "300% 100%") : "100% 100%"};animation:${an ? `${pli ? "wcxfm" : "wcxfr"} ${r.speed}s ${r.style === "arc" ? "linear" : "ease-in-out"} infinite alternate` : "none"};box-shadow:${glow}0 .5em 1.2em rgba(0,0,0,.4)}
+${/^fvf/.test(n) ? "" : pli ? `#wcx .cd.mini.${n}:not(.fvf){--frame:${frameGrad(r)};background-size:auto}\n@container (min-width:100px){#wcx .cd.mini.${n}:not(.fvf){background-image:${meaImage(densK(r), r.dark, 0.5).replace(/ center.*$/, "")},${frameGrad(r)};background-size:100% 100%}}\n#wcx .cd.mini.${n}{--mdr:${meaImage(densK(r), r.mid, 0.3)}}\n` : ""}#wcx .cd.${n}::after{${r.spark ? `content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(.12em .12em at 12% 8%,#fff,transparent),radial-gradient(.1em .1em at 88% 20%,#fff,transparent),radial-gradient(.14em .14em at 6% 70%,#fff,transparent),radial-gradient(.1em .1em at 94% 86%,#fff,transparent),radial-gradient(.12em .12em at 50% 98.5%,#fff,transparent);animation:wcxtw 1.6s ease-in-out infinite alternate` : "content:none"}}
 `;
   }
   /* favoris : le même cadre pour toutes les raretés ; doré par défaut, sinon la couleur du joueur, nacrée (Gabriel, 28/12 : le bleu jurait avec la charte) */
   const FAVGOLD = "#F5B544";
-  const favCol = () => /^#[0-9a-f]{6}$/i.test(D.fav.c || "") ? D.fav.c : FAVGOLD;
+  const favCol = c => /^#[0-9a-f]{6}$/i.test(c || "") ? c : FAVGOLD, favPerso = c => favCol(c).toUpperCase() !== FAVGOLD;
   const favTones = k => ({ mid: k, dark: `color-mix(in srgb,${k} 42%,#06070F)`, light: `color-mix(in srgb,${k} 28%,#fff)` });
-  const favFrame = () => favCol().toUpperCase() === FAVGOLD ? { style: "metal", angle: 115, anim: true, speed: 5, halo: 0.45, spark: true, ...favTones(FAVGOLD) } : { style: "nacre", dark: favCol(), mid: favCol(), light: favCol(), anim: true, speed: 5, halo: 0.35, spark: true };
-  const favHas = (mini, k) => (D.fav[mini ? "mini" : "big"] || "").split(" ").includes(k);
+  const favFrame = c => !favPerso(c) ? { style: "metal", angle: 115, anim: true, speed: 5, halo: 0.45, spark: true, ...favTones(FAVGOLD) } : { style: "nacre", dark: c, mid: c, light: c, anim: true, speed: 5, halo: 0.35, spark: true };
+  const favHas = (z, k) => (z.fav || "").split(" ").includes(k), favCls = c => favPerso(c) ? " fc-" + c.slice(1).toLowerCase() : ""; // fc-… : cadre et losange à la couleur du joueur
   const lum = h => { const [r, g, b] = rgb(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   /* 0.56 : fond foncé réservé aux shiny (Gabriel, 28/12) ; une seule fois, le fond foncé des légendaires revient au papier (ancien fond gardé en secours) */
   if (!load("shiny56", false)) {
@@ -247,7 +259,7 @@ ${n === "fvf" ? "" : pli ? `#wcx .cd.mini.${n}:not(.fvf){--frame:${frameGrad(r)}
     // :where() : la rareté choisit la règle sans la rendre plus forte que les styles communs
     for (const r of RAR) { const L = LK(r), w = `:where(.r-${r})`, m = L.mini.frame; c += typoCSS(w, L.typo) + sizeCSS(`#wcx .cd${w}:not(.mini)`, L.big) + sizeCSS(`#wcx .cd.mini${w}`, L.mini) + `#wcx .cd.mini${w} .pp,#wcx .cd.mini${w} .sh{inset:${m}em;border-radius:${Math.max(0.05, D.rad - m)}em}\n`; }
     for (const r of RAR) { const k = LK(r).cadre; c += rarCSS("r-" + r, k) + `#wcx .bt-${r}{--bg:${frameGrad(k)};--fg:${rarInk(r)}}\n`; }
-    c += rarCSS("fvf", favFrame()) + `#wcx{--fvg:${frameGrad(favFrame())}}\n`; // losange des favoris : le même métal, même sans le cadre
+    c += rarCSS("fvf", favFrame("")) + `#wcx{--fvg:${frameGrad(favFrame(""))}}\n`; for (const k of new Set([...RAR.map(r => LK(r)), ...D.fins.map(f => FK(f.id))].map(l => (l.big || {}).favc).filter(favPerso).map(x => x.toLowerCase()))) c += rarCSS("fvf.fc-" + k.slice(1), favFrame(k)) + `#wcx .cd.fc-${k.slice(1)}{--fvg:${frameGrad(favFrame(k))}}\n`; // losange des favoris : le même métal, même sans le cadre
     for (const r of RAR) c += fondCSS("r-" + r, LK(r).fond);
     for (const { id } of D.fins) { // après les raretés, même force : la finition l'emporte
       const F = FK(id), w = `:where(.f-${id})`;

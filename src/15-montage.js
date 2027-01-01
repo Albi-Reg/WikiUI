@@ -69,7 +69,7 @@
     on("change", ev => {
       const t = ev.target;
       if (t.dataset && t.dataset.c === "tagfirst") { UI.tagfirst = t.checked; saveUI(); return; }
-      if (t.dataset && t.dataset.c === "favc") { dset("fav.c", t.value); render(); return; }
+      if (t.dataset && t.dataset.c === "favc") { edit(L => { L.big.favc = t.value.toLowerCase(); }); render(); return; }
       if (t.dataset && t.dataset.c === "finnom") { const f = finBy(dFin), n = t.value.trim().slice(0, 24); if (f && n && f.nom !== n) { f.nom = n; saveDesign(); toast(`Finition renommée : ${mB(n)}`); } render(); return; }
       if (t.dataset && t.dataset.c === "finlk") { const f = finBy(dFin), k = t.dataset.k; if (f && t.value && !f[k].includes(t.value)) { f[k].push(t.value); saveDesign(); } render(); return; }
       if (t.dataset && t.dataset.c === "fcol") { act("set", { dataset: { k: t.dataset.k, v: t.value, col: "1" } }); return; }

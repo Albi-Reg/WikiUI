@@ -25,7 +25,7 @@
     saveDesign(); applyDesignSoon();
   }
   /* un réglage de l'éditeur ne redessine que l'éditeur, sur place (0.58.2) : ni les étiquettes, ni les thèmes, ni le reste de la page */
-  const EDL = new Set(["dimg", "dset", "dtab", "dpre", "dpref", "dsize", "drar", "dfin", "dbdg", "dtst", "dfav", "favk", "lksave", "lkreset"]);
+  const EDL = new Set(["dimg", "dset", "dtab", "dpref", "dtx", "dqk", "dmat", "favc0", "dsize", "drar", "dfin", "dbdg", "dtst", "dfav", "favk", "lksave", "lkreset"]);
   /* écran « Cartes » (0.75) : ouvert et quitté par le même bouton, à côté de ◈ ; la page du site reste dessous, au même endroit */
   const edCartes = () => !!(UI.open && designOpen === "cartes");
   function cartesVa(on) {
@@ -34,7 +34,10 @@
     designOpen = on ? "cartes" : false; UI.open = on; render(); if (on) finVoir();
   }
   function edLeger(a) {
-    if (!EDL.has(a) || !edOn) return false; const o = $R(".ced"); if (!o) return false; const t = document.createElement("div"); t.innerHTML = cardsHTML(); morph(o, t.firstElementChild); if (a === "dfin") finVoir(); if (a === "dtab" && dTab) { const s = o.querySelector(".csec .sec.op"), z = o.querySelector(".csecs"); if (s) z.scrollTop += s.getBoundingClientRect().top - z.getBoundingClientRect().top; } return true;
+    if (!EDL.has(a) || !edOn) return false; const o = $R(".ced"); if (!o) return false; const t = document.createElement("div"); t.innerHTML = cardsHTML(); morph(o, t.firstElementChild);
+    // un champ déjà touché garde sa propre valeur : on la remet à celle du réglage affiché
+    for (const x of o.querySelectorAll("input[type=range],input[type=color],input.hex,select")) { const v = x.tagName === "SELECT" ? ([...x.options].find(y => y.hasAttribute("selected")) || {}).value : x.getAttribute("value"); if (v != null && x.value !== v) x.value = v; }
+    if (a === "dfin") finVoir(); if (a === "dtab" && dTab) { const s = o.querySelector(".csec .sec.op"), z = o.querySelector(".csecs"); if (s) z.scrollTop += s.getBoundingClientRect().top - z.getBoundingClientRect().top; } return true;
   }
   let DRN = false; // un brouillon a changé depuis l'ouverture de l'éditeur
   /* l'aperçu montre les brouillons tant que l'écran des cartes est ouvert ; ailleurs, les cartes gardent l'apparence enregistrée */
@@ -45,11 +48,11 @@
     DRN = false;
   }
   /* 💾 : appui long = l'onglet affiché, copié dans toutes les raretés (jamais toute l'apparence : les cadres resteraient les mêmes partout) */
-  const TABN = { img: "Images", elem: "Éléments", txt: "Texte", cadre: "Cadre", fond: "Fond" }, FTAB = "fin"; // l'onglet Finition remplace Cadre quand on règle une finition
-  const ZTAB = { img: ["img", "fit", "anc", "scrim"], txt: ["title", "desc", "nsz", "stat", "tag", "dlh"], elem: ["tags", "tstyle", "price", "rarb", "rbk", "bq", "qbk", "bv", "vbk", "sts"] };
+  const TABN = { img: "Images", elem: "Éléments et texte", cadre: "Cadre", fond: "Fond" }, FTAB = "fin"; // Options : seulement quand on règle un style
+  const ZTAB = { img: ["img", "fit", "anc", "scrim"], elem: ["title", "desc", "nsz", "stat", "tag", "dlh", "fav", "favc", "tags", "tstyle", "price", "rarb", "rbk", "bq", "qbk", "bv", "vbk", "sts"] };
   function copyTab(tab, from, to) {
     for (const z of ["big", "mini"]) for (const k of ZTAB[tab] || []) if (from[z][k] === undefined) delete to[z][k]; else to[z][k] = from[z][k];
-    if (tab === "txt") { to.typo = clone(from.typo); to.fond.paper = from.fond.paper; to.fond.ink = from.fond.ink; }
+    if (tab === "elem") { to.typo = clone(from.typo); to.fond.paper = from.fond.paper; to.fond.ink = from.fond.ink; }
     if (tab === "fond") to.fond = clone(from.fond); if (tab === "cadre") to.cadre = clone(from.cadre);
   }
   const drPrune = () => { for (const r of Object.keys(DR)) if (same(DR[r], D.look[r])) delete DR[r]; saveDR(); };
@@ -73,14 +76,17 @@
     if (!confirm(`Remettre ${dRar} à l'apparence WikiUI d'origine ?`)) return; D.look[dRar] = defLook(dRar); saveDesign(); applyDesign(); toast(`${mB(RN[dRar])} : apparence d'origine remise`);
   }
   function lkResetAll() {
-    if (dFin) return;
+    if (dFin) { // appui long sur un style : l'origine tout de suite, modifs comprises ; un style créé n'en a pas
+      const f = finBy(dFin), o = FINS[dFin] && finDef(dFin).look; if (!o || same(f.look, o)) { lkReset(); return; }
+      if (!confirm(`Remettre ce style à son apparence d'origine ?\n\n${f.nom}${dFin === SHY ? "" : "\n\nSes liens et son nom ne changent pas."}`)) return; delete FDR[dFin]; saveFDR(); f.look = o; saveDesign(); applyDesign(); toast(`${mB(f.nom)} : apparence d'origine remise`); return;
+    }
     if (!confirm("Remettre les 6 raretés à l'apparence WikiUI d'origine ? Tes réglages d'affichage des cartes seront effacés.")) return;
     for (const r of RAR) D.look[r] = defLook(r); D.pre = {}; DR = {}; saveDR(); saveDesign(); applyDesign(); toast("Apparence WikiUI d'origine pour les 6 raretés");
   }
   /* nouvelle finition : copie complète de ce qui est affiché (tous les onglets sauf le cadre), à renommer et à lier dans l'onglet Finition */
   function finNew() {
     const L = clone(EL()), look = { fond: L.fond, typo: L.typo };
-    const def = { img: "auto", fit: "auto", anc: "center", scrim: "1", tstyle: "line", rbk: false, qbk: false, vbk: false, sts: "all" };
+    const def = { img: "auto", fit: "auto", anc: "center", scrim: "1", favc: "", tstyle: "line", rbk: false, qbk: false, vbk: false, sts: "all" };
     for (const s of ["big", "mini"]) { const z = look[s] = {}, on = s === "mini" ? D.badges.mini : D.badges.big; for (const k of Object.values(ZTAB).flat()) { const v = L[s][k] !== undefined ? L[s][k] : k === "bq" || k === "bv" ? bmode(L[s], k, on) : def[k]; if (v !== undefined) z[k] = v; } }
     let n = 1; const nom = () => "Ma finition" + (n > 1 ? " " + n : ""); while (D.fins.some(f => f.nom === nom())) n++;
     const f = { id: "x" + Date.now().toString(36), nom: nom(), look: finLook(look), tags: [], themes: [] };
@@ -93,8 +99,10 @@
     D.fins = D.fins.filter(x => x !== f); delete FDR[id]; saveFDR(); saveDesign(); dFin = ""; if (dTab === FTAB) dTab = "img"; applyDesign(); toast(`Finition ${mB(f.nom)} supprimée`);
   }
   /* pastille d'une finition, à ses couleurs */
-  const finSw = F => { const t = F.fond.tex === "rarete" ? "" : texLayer(F.fond); return `background:${t ? t + "," : ""}${F.fond.alpha < 0.5 ? (lum(F.fond.ink) > 0.5 ? "#4B5563" : "#DCE3EA") : F.fond.alpha < 0.9 ? "linear-gradient(120deg,#FFC9E6,#CDE6FF,#D8FFD0,#FFF0C2)" : F.fond.paper};color:${F.fond.ink}`; };
-  const finIni = n => { const m = n.match(EMO); return m ? m[0] : [...n.replace(/^ma finition\s*/i, "M").replace(/[^\p{L}\p{N}]/gu, "")].slice(0, 2).join("") || "?"; };
+  const finSw = F => { const t = F.fond.tex === "rarete" ? "" : texLayer(F.fond); return `background:${t ? t + "," : ""}${F.fond.alpha < 0.5 ? (lum(F.fond.ink) > 0.5 ? "#4B5563" : "#DCE3EA") : F.fond.alpha < 0.9 ? "linear-gradient(120deg,#FFC9E6,#CDE6FF,#D8FFD0,#FFF0C2)" : METAUX.has(matOf(F.fond)) ? metalCSS(F.fond.paper) : F.fond.paper};color:${F.fond.ink}`; };
+  /* pilule d'un style (0.76) : ceux d'origine gardent le décor de leur ancien préréglage, même retouchés ; un style créé = son emoji, sinon une pastille au fond et à la texture du style */
+  const finPast = F => { const f = F.fond, t = f.tex === "none" ? "" : texLayer({ ...f, tex: /^(rarete|courbes)$/.test(f.tex) ? "lignes" : f.tex, texO: f.tex === "grain" ? .7 : 2, texS: Math.min(1.2, f.texS) }); return finSw({ fond: { ...f, tex: "none" } }).replace(/^background:/, "background:" + (t ? t + "," : "")); };
+  const finFace = f => { if (FINS[f.id]) return { c: " fp fp-" + f.id, h: esc(f.nom) }; const m = f.nom.match(EMO), n = m ? f.nom.replace(m[0], "").trim() : f.nom; return { c: "", h: (m ? `<i class="em">${m[0]}</i>` : `<i style="${esc(finPast(FK(f.id)))}"></i>`) + esc(n) }; };
   /* police perso : toutes les apparences qui l'utilisent suivent son réglage (ou reviennent à « Actuel » si elle est supprimée) */
   function fontLooks(to) { for (const L of [...Object.values(D.look), ...Object.values(DR), ...D.fins.map(f => f.look), ...Object.values(FDR)]) if (L.typo && L.typo.preset === "Ma police") L.typo = Object.assign({ preset: to }, TPRE[to]); saveDesign(); saveDR(); saveFDR(); applyDesign(); }
   let dRaf = 0;
@@ -104,6 +112,8 @@
   const dchip = (p, v, l, t, on) => `<button class="chip${(on != null ? on : String(getD(p)) === String(v)) ? " on" : ""}" data-a="dset" data-p="${p}" data-v="${v}" data-t="${t || ""}">${l}</button>`;
   const QUICK = ["#FFFFFF", "#FBFAF7", "#F2EDE2", "#E9C46A", "#D98C5C", "#B8BEC6", "#7CC8FF", "#8CF0B4", "#FF7EB6", "#1D2B4A", "#14121C", "#000000"];
   const dcol = (p, l) => `<div class="col"><input type="color" value="${getD(p)}" data-dp="${p}" aria-label="${l}"><span>${l}</span><input class="hex" value="${getD(p)}" data-hex="${p}" maxlength="7" autocapitalize="off" spellcheck="false" aria-label="${l} en hexadécimal"><div class="qk">${QUICK.map(c => `<button style="background:${c}" data-a="dset" data-p="${p}" data-v="${c}" aria-label="${c}"></button>`).join("")}</div></div>`;
+  const QK6 = ["#FFFFFF", "#F2EDE2", "#E9C46A", "#D98C5C", "#7CC8FF", "#14121C"], QK12 = [...QK6, ...QUICK.filter(c => !QK6.includes(c))]; let dQk = ""; // couleur dont les teintes sont dépliées
+  const dcol2 = (p, l) => `<div class="col2"><div><input type="color" value="${getD(p)}" data-dp="${p}" aria-label="${l}"><span>${l}</span><input class="hex" value="${getD(p)}" data-hex="${p}" maxlength="7" autocapitalize="off" spellcheck="false" aria-label="${l} en hexadécimal"></div><div class="qk">${(dQk === p ? QK12 : QK6).map(c => `<button style="background:${c}" data-a="dset" data-p="${p}" data-v="${c}" aria-label="${c}"></button>`).join("")}<button class="pl" data-a="dqk" data-v="${p}" aria-expanded="${dQk === p}" aria-label="${dQk === p ? "Moins" : "Plus"} de teintes">${dQk === p ? "−" : "＋"}</button></div></div>`;
   const dsel = (p, opts, l, t) => `<select class="dsel" data-dp="${p}" data-t="${t || ""}" aria-label="${l}">${opts.map(([v, x]) => `<option value="${esc(v)}" ${String(getD(p)) === String(v) ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
   let SFAV = true; // aperçu avec ou sans favori (non enregistré)
   let SAMPLE = "real"; // carte d'exemple de l'aperçu (Développeur > Outils)

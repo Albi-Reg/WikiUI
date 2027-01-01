@@ -284,17 +284,20 @@
       case "ovtoggle": cartesVa(false); UI.off = !UI.off; saveUI(); siteGold(); siteScan(true); { const H = UI.hints || (UI.hints = {}), t1 = !UI.off && !H.param; if (t1) { H.param = 1; saveUI(); } toast(UI.off ? "WikiUI éteinte : WikiMasters reprend la main" : "WikiUI allumée" + (t1 ? "\nses réglages sont dans la page Paramètres du site" : ""), t1 ? 4200 : 0); } break;
       case "dtab": dTab = dTab === el.dataset.v ? "" : el.dataset.v; break;
       case "cartes": cartesVa(!edCartes()); return;
-      case "drar": dRar = el.dataset.v; dFin = ""; if (dTab === FTAB) dTab = "cadre"; break;
-      case "dfin": dFin = el.dataset.v; if (dFin === SHY) { dRar = "L"; if (dTab === "cadre" || dTab === FTAB) dTab = "fond"; } else if (dTab === "cadre") dTab = FTAB; break;
+      case "drar": dRar = el.dataset.v; if (dFin === SHY) dFin = ""; break; // le style en cours reste choisi (0.76)
+      case "dfin": if (dFin === el.dataset.v && dFin !== SHY) { dFin = ""; if (dTab === FTAB) dTab = ""; break; } dFin = el.dataset.v; if (dFin === SHY) { dRar = "L"; if (dTab === "cadre" || dTab === FTAB) dTab = "fond"; } else if (dTab === "cadre") dTab = ""; break;
+      case "dtx": dTx = el.dataset.v; break;
+      case "dqk": dQk = dQk === el.dataset.v ? "" : el.dataset.v; break;
+      case "dmat": edit(L => matSet(L.fond, el.dataset.v)); break;
+      case "favc0": edit(L => { L.big.favc = ""; }); break;
       case "finnew": finNew(); break;
       case "findel": finDel(dFin); break;
       case "finmv": { const L = D.fins, i = L.findIndex(f => f.id === dFin), j = i + +el.dataset.d; if (i < 0 || !L[j] || L[j].id === SHY) return; [L[i], L[j]] = [L[j], L[i]]; saveDesign(); applyDesign(); break; }
       case "finunl": { const f = finBy(dFin), k = el.dataset.k; if (!f || !f[k]) return; f[k] = f[k].filter(x => x !== el.dataset.id); saveDesign(); break; }
       case "dsize": dSize = el.dataset.v; break;
       case "dset": dset(el.dataset.p, el.dataset.v, el.dataset.t); break;
-      case "favk": { const v = el.dataset.v, m = dSize === "mini"; D.fav[dSize] = v ? ["star", "dia", "frame"].filter(k => (k === v) !== favHas(m, k)).join(" ") : ""; saveDesign(); applyDesign(); break; }
-      case "dpre": edit(L => { L.typo = Object.assign({ preset: el.dataset.v }, TPRE[el.dataset.v]); }); break;
-      case "dpref": edit(L => { if (el.dataset.k === "fond") L.fond = clone(fondPre(el.dataset.v)); else { const v = el.dataset.v; L.cadre = clone(v[0] === "a" ? CADRE_ANC[v.slice(1)] : CADRE_PRE[v]); } }); break;
+      case "favk": { const v = el.dataset.v; edit(L => { const z = L[dSize]; z.fav = v ? ["star", "dia", "frame"].filter(k => (k === v) !== favHas(z, k)).join(" ") : ""; }); break; }
+      case "dpref": edit(L => { const v = el.dataset.v; L.cadre = clone(v[0] === "a" ? CADRE_ANC[v.slice(1)] : CADRE_PRE[v]); }); break;
       case "lksave": lkSave(); break;
       case "lksaveall": lkSaveAll(); break;
       case "lkreset": lkReset(); break;
