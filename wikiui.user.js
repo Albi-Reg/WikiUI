@@ -3008,7 +3008,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     const S = P && topScroll(P); if (!S || P === S && k) return topOff();
     const de = document.documentElement, V = siteHost("wcx-tt"), h = `${title ? `<div class="hd"><div class="tt"><b>${title}</b></div></div>` : '<div class="hd vide"></div>'}${T ? '<div class="rsv"></div>' : ""}`; if (V.className !== "wcx-in wcx-tt") V.className = "wcx-in wcx-tt"; V.setAttribute("aria-hidden", "true"); if (V._h !== h) { V._h = h; V.innerHTML = h; }
     for (const [a, el] of [["tp", P], ["tb", T]]) for (const x of document.querySelectorAll(`[data-wcs-${a}]`)) if (x !== el) x.removeAttribute("data-wcs-" + a);
-    topAttr(P, "data-wcs-tp", ""); if (T) { topAttr(T, "data-wcs-tb", ""); topLabels(T, true); } topAttr(de, "data-wcs-tt", ""); if (V.parentNode !== P) P.appendChild(V); TOPM = [P]; topCale(V, P, S); for (const v of ["--wcs-hl", "--wcs-hr"]) topVar(P, v, V.style.getPropertyValue(v));
+    topAttr(P, "data-wcs-tp", ""); if (T) { topAttr(T, "data-wcs-tb", ""); topLabels(T, true); } topAttr(de, "data-wcs-tt", ""); if (V.parentNode !== P) P.appendChild(V); TOPM = [P]; topCale(V, P, S); if (WCSP === "settings" && SETH && !S.scrollTop) { const m = parseFloat(getComputedStyle(SETH).marginTop) || 0, g = SETH.getBoundingClientRect().top - V.getBoundingClientRect().bottom - 14; if (Math.abs(g) > 2 && g < 60) topVar(SETH, "--wcs-sg", Math.round(m - g) + "px"); } /* sans titre, l'en-tête est court : 14 px dessous, quelle que soit la marge de la page */ for (const v of ["--wcs-hl", "--wcs-hr"]) topVar(P, v, V.style.getPropertyValue(v));
     if (T) topVar(P, "--wcs-tt", Math.round(V.offsetHeight - T.offsetHeight - (parseFloat(getComputedStyle(S).paddingTop) || 0)) + "px");
   }
   /* Choix des cartes : titre court ; les deux vrais onglets, en sélecteur à droite du titre, avec le nombre de cartes choisies */
@@ -5680,7 +5680,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx.wcx-sr .sec,#wcx.wcx-sr .sec .si{color:var(--w-doux)}
   #wcx.wcx-sr .sec.op,#wcx.wcx-sr .sec.op .si,#wcx.wcx-sr .sec.op>svg{color:var(--w-texte)}
   #wcx:is(.wcx-wm,.wcx-sr) button:focus-visible{outline:2px solid var(--w-or);outline-offset:2px}
-  html[data-wcs-p=settings] [data-wcs-t=sets]>.wcx-set{margin-top:14px}
+  html[data-wcs-p=settings] [data-wcs-t=sets]>.wcx-set{margin-top:var(--wcs-sg,14px)}
   #wcx.wcx-set,#wcx.wcx-set *{pointer-events:auto}
   #wcx.wcx-set{font:14px/1.35 Inter,system-ui,-apple-system,sans-serif;color:var(--w-texte)}
   #wcx.wcx-set .design{position:static;display:block;border:1px solid var(--w-or);border-radius:var(--w-r-bloc);background:var(--w-fond)}

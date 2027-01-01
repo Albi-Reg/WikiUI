@@ -1417,7 +1417,7 @@
   #wcx.wcx-sr .sec,#wcx.wcx-sr .sec .si{color:var(--w-doux)}
   #wcx.wcx-sr .sec.op,#wcx.wcx-sr .sec.op .si,#wcx.wcx-sr .sec.op>svg{color:var(--w-texte)}
   #wcx:is(.wcx-wm,.wcx-sr) button:focus-visible{outline:2px solid var(--w-or);outline-offset:2px}
-  html[data-wcs-p=settings] [data-wcs-t=sets]>.wcx-set{margin-top:14px}
+  html[data-wcs-p=settings] [data-wcs-t=sets]>.wcx-set{margin-top:var(--wcs-sg,14px)}
   #wcx.wcx-set,#wcx.wcx-set *{pointer-events:auto}
   #wcx.wcx-set{font:14px/1.35 Inter,system-ui,-apple-system,sans-serif;color:var(--w-texte)}
   #wcx.wcx-set .design{position:static;display:block;border:1px solid var(--w-or);border-radius:var(--w-r-bloc);background:var(--w-fond)}
