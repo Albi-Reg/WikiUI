@@ -817,6 +817,9 @@
   #wcx .col2 .qk button::after{content:"";position:absolute;inset:-5px -1px}
   #wcx .col2 .qk .pl{display:grid;place-items:center;background:var(--w-bouton);color:var(--w-texte);font:600 13px/1 Inter,sans-serif}
   #wcx .ced .tabs.txt{margin-top:6px;padding:0}
+  #wcx .ced .cpl12{display:flex;gap:var(--w-ec-pil);margin:0 -12px;padding:2px 12px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  #wcx .ced .cpl12::-webkit-scrollbar{display:none}
+  #wcx .ced .cpl12 .chip{flex:none;height:34px;padding:0 11px 0 7px}
   #wcx .ced .mat{gap:4px}
   #wcx .ced .mat .chip{padding:0 8px 0 6px;height:34px;gap:4px}
   #wcx .ced .chip.cpr:not(:has(i)){padding-left:12px}

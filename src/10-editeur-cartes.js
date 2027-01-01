@@ -37,7 +37,7 @@
     if (!EDL.has(a) || !edOn) return false; const o = $R(".ced"); if (!o) return false; const t = document.createElement("div"); t.innerHTML = cardsHTML(); morph(o, t.firstElementChild);
     // un champ déjà touché garde sa propre valeur : on la remet à celle du réglage affiché
     for (const x of o.querySelectorAll("input[type=range],input[type=color],input.hex,select")) { const v = x.tagName === "SELECT" ? ([...x.options].find(y => y.hasAttribute("selected")) || {}).value : x.getAttribute("value"); if (v != null && x.value !== v) x.value = v; }
-    if (a === "dfin") finVoir(); if (a === "dtab" && dTab) { const s = o.querySelector(".csec .sec.op"), z = o.querySelector(".csecs"); if (s) z.scrollTop += s.getBoundingClientRect().top - z.getBoundingClientRect().top; } return true;
+    if (/^(dfin|dtab|drar)$/.test(a)) finVoir(); if (a === "dtab" && dTab) { const s = o.querySelector(".csec .sec.op"), z = o.querySelector(".csecs"); if (s) z.scrollTop += s.getBoundingClientRect().top - z.getBoundingClientRect().top; } return true;
   }
   let DRN = false; // un brouillon a changé depuis l'ouverture de l'éditeur
   /* l'aperçu montre les brouillons tant que l'écran des cartes est ouvert ; ailleurs, les cartes gardent l'apparence enregistrée */

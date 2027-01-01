@@ -2030,7 +2030,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (!EDL.has(a) || !edOn) return false; const o = $R(".ced"); if (!o) return false; const t = document.createElement("div"); t.innerHTML = cardsHTML(); morph(o, t.firstElementChild);
     // un champ déjà touché garde sa propre valeur : on la remet à celle du réglage affiché
     for (const x of o.querySelectorAll("input[type=range],input[type=color],input.hex,select")) { const v = x.tagName === "SELECT" ? ([...x.options].find(y => y.hasAttribute("selected")) || {}).value : x.getAttribute("value"); if (v != null && x.value !== v) x.value = v; }
-    if (a === "dfin") finVoir(); if (a === "dtab" && dTab) { const s = o.querySelector(".csec .sec.op"), z = o.querySelector(".csecs"); if (s) z.scrollTop += s.getBoundingClientRect().top - z.getBoundingClientRect().top; } return true;
+    if (/^(dfin|dtab|drar)$/.test(a)) finVoir(); if (a === "dtab" && dTab) { const s = o.querySelector(".csec .sec.op"), z = o.querySelector(".csecs"); if (s) z.scrollTop += s.getBoundingClientRect().top - z.getBoundingClientRect().top; } return true;
   }
   let DRN = false; // un brouillon a changé depuis l'ouverture de l'éditeur
   /* l'aperçu montre les brouillons tant que l'écran des cartes est ouvert ; ailleurs, les cartes gardent l'apparence enregistrée */
@@ -2493,7 +2493,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const SECI = { img: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="M3 17l5.5-4.5 4 3 3-2.5 5.5 4"/>', elem: '<path d="M4 7V5h10v2M9 5v13M7 18h4M15 12h6M15 15.5h6M15 19h4"/>', cadre: PI.frame, fond: '<path d="M12 3s6.5 6.6 6.5 11.2A6.5 6.5 0 0 1 12 21a6.5 6.5 0 0 1-6.5-6.8C5.5 9.6 12 3 12 3z"/><path d="M9 14.5a3 3 0 0 0 3 3"/>', [FTAB]: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', dev: '<path d="M14.5 6.5a4 4 0 0 1 5-1l-2.6 2.6 1.9 1.9 2.6-2.6a4 4 0 0 1-5.4 4.9L8.5 19.8a2 2 0 0 1-2.9-2.9l7.5-7.5a4 4 0 0 1 1.4-2.9z"/>' };
   function cadreHTML() {
     const k = LK(dRar).cadre, arc = k.style === "arc";
-    return `<h4>Préréglages</h4><div class="row">${[[CADRE_PRE, CADRE_NOM, ""], [CADRE_ANC, CADRE_ANCN, "a"]].map(([L, N, p]) => Object.entries(L).reverse().map(([v, c]) => `<button class="chip cpr${same(k, c) ? " on" : ""}" data-a="dpref" data-k="cadre" data-v="${p + v}"><i style="background:${frameGrad(c)}"></i>${N[v]}</button>`).join("")).join(`</div><h4>Anciens cadres</h4><div class="row">`)}</div>
+    return `<h4>Préréglages</h4><div class="cpl12">${[[CADRE_PRE, CADRE_NOM, ""], [CADRE_ANC, CADRE_ANCN, "a"]].map(([L, N, p]) => Object.entries(L).reverse().map(([v, c]) => `<button class="chip cpr${same(k, c) ? " on" : ""}" data-a="dpref" data-k="cadre" data-v="${p + v}"><i style="background:${frameGrad(c)}"></i>${N[v]}</button>`).join("")).join("")}</div>
       <h4>Style</h4><div class="row">${Object.entries(RST).map(([v, l]) => dchip("R.style", v, l)).join("")}</div>
       <div class="cols">${k.style === "uni" ? dcol("R.mid", "Couleur") : dcol("R.dark", arc ? "Couleur 1" : "Sombre") + dcol("R.mid", arc ? "Couleur 2" : "Moyen") + dcol("R.light", arc ? "Couleur 3" : "Clair")}</div>${k.style === "uni" ? "" : drng("R.angle", "Angle", 0, 360, 5, "°")}${k.style === "meandres" ? drng("R.den", "Densité des méandres", 0, 5, 1) : ""}
       <h4>Brillance</h4><div class="row">${dchip("R.anim", true, "Animée", "b")}${dchip("R.anim", false, "Fixe", "b")}<span class="sp"></span><button class="chip${k.spark ? " on" : ""}" data-a="dset" data-p="R.spark" data-v="${!k.spark}" data-t="b">✦ Étincelles</button></div>${k.anim ? drng("R.speed", "Vitesse (s)", 1, 14, 0.5) : ""}${drng("R.halo", "Halo", 0, 1, 0.05)}`;
@@ -2519,7 +2519,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const rarCol = () => `<div class="dside drars"><button class="chip${dFin === SHY ? " on" : ""}${FDR[SHY] ? " mod" : ""}" data-a="dfin" data-v="${SHY}" title="Légendaire shiny" aria-label="Légendaire shiny${FDR[SHY] ? ", modifs pas enregistrées" : ""}">L✦</button>${RAR.slice().reverse().map(r => `<button class="chip${dFin !== SHY && dRar === r ? " on" : ""}${DR[r] ? " mod" : ""}" data-a="drar" data-v="${r}" title="${RN[r]}"${DR[r] ? ` aria-label="${RN[r]}, modifs pas enregistrées"` : ""}>${r}</button>`).join("")}</div>`;
   /* rangée des styles (finitions) sous l'aperçu ; elle défile, ＋ reste au bout */
   const finRow = () => `<div class="dfins"><div class="dfs">${finsV().map(f => { const k = finFace(f); return `<button class="chip fro${k.c}${dFin === f.id ? " on" : ""}${FDR[f.id] ? " mod" : ""}" data-a="dfin" data-v="${f.id}"${FDR[f.id] ? ` aria-label="${esc(f.nom)}, modifs pas enregistrées"` : ""} aria-pressed="${dFin === f.id}">${k.h}</button>`; }).join("")}</div><button class="chip fro add" data-a="finnew" title="Nouveau style" aria-label="Nouveau style, à partir de l'aperçu">＋</button></div>`;
-  const finVoir = () => { const r = root && root.querySelector(".ced .dfs"), c = r && r.querySelector(".fro.on"); if (c) { const a = c.offsetLeft - r.offsetLeft; if (a < r.scrollLeft + 20 || a + c.offsetWidth > r.scrollLeft + r.clientWidth - 20) r.scrollLeft = a - (r.clientWidth - c.offsetWidth) / 2; } }; // le style choisi reste en vue
+  const finVoir = () => { rowVoir(".dfs"); rowVoir(".cpl12"); }, rowVoir = q => { const r = root && root.querySelector(".ced " + q), c = r && r.querySelector(".chip.on"); if (c) { const a = c.offsetLeft - r.offsetLeft; if (a < r.scrollLeft + 20 || a + c.offsetWidth > r.scrollLeft + r.clientWidth - 20) r.scrollLeft = a - (r.clientWidth - c.offsetWidth) / 2; } }; // le style choisi reste en vue
   /* Options : nom, liens automatiques, priorité */
   function finTabHTML() {
     const V = finsV(), f = finBy(dFin), i = V.indexOf(f), F = FK(dFin), n = all().filter(e => finOf(e) === dFin).length, on = Object.keys(CS).filter(c => CS[c].fin === dFin).length;
@@ -5052,6 +5052,9 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx .col2 .qk button::after{content:"";position:absolute;inset:-5px -1px}
   #wcx .col2 .qk .pl{display:grid;place-items:center;background:var(--w-bouton);color:var(--w-texte);font:600 13px/1 Inter,sans-serif}
   #wcx .ced .tabs.txt{margin-top:6px;padding:0}
+  #wcx .ced .cpl12{display:flex;gap:var(--w-ec-pil);margin:0 -12px;padding:2px 12px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  #wcx .ced .cpl12::-webkit-scrollbar{display:none}
+  #wcx .ced .cpl12 .chip{flex:none;height:34px;padding:0 11px 0 7px}
   #wcx .ced .mat{gap:4px}
   #wcx .ced .mat .chip{padding:0 8px 0 6px;height:34px;gap:4px}
   #wcx .ced .chip.cpr:not(:has(i)){padding-left:12px}
