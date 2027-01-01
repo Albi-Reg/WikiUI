@@ -281,8 +281,9 @@
       case "wishre": wishRead(el.dataset.v); return;
       case "sitecols": if (el.dataset.k === "profil") { UI.site = Object.assign({}, UI.site, { profil: +el.dataset.v }); saveUI(); siteScan(); return; } if (!WCS) return;
         UI.site = Object.assign({}, UI.site, { [WCS.k]: el.dataset.v ? +el.dataset.v : siteCols(WCS.k) === 2 ? 4 : 2 }); saveUI(); siteScan(); return;
-      case "ovtoggle": UI.off = !UI.off; saveUI(); siteGold(); siteScan(true); { const H = UI.hints || (UI.hints = {}), t1 = !UI.off && !H.param; if (t1) { H.param = 1; saveUI(); } toast(UI.off ? "WikiUI éteinte : WikiMasters reprend la main" : "WikiUI allumée" + (t1 ? "\nses réglages sont dans la page Paramètres du site" : ""), t1 ? 4200 : 0); } break;
-      case "dtab": dTab = el.dataset.v; break;
+      case "ovtoggle": cartesVa(false); UI.off = !UI.off; saveUI(); siteGold(); siteScan(true); { const H = UI.hints || (UI.hints = {}), t1 = !UI.off && !H.param; if (t1) { H.param = 1; saveUI(); } toast(UI.off ? "WikiUI éteinte : WikiMasters reprend la main" : "WikiUI allumée" + (t1 ? "\nses réglages sont dans la page Paramètres du site" : ""), t1 ? 4200 : 0); } break;
+      case "dtab": dTab = dTab === el.dataset.v ? "" : el.dataset.v; break;
+      case "cartes": cartesVa(!edCartes()); return;
       case "drar": dRar = el.dataset.v; dFin = ""; if (dTab === FTAB) dTab = "cadre"; break;
       case "dfin": dFin = el.dataset.v; if (dFin === SHY) { dRar = "L"; if (dTab === "cadre" || dTab === FTAB) dTab = "fond"; } else if (dTab === "cadre") dTab = FTAB; break;
       case "finnew": finNew(); break;

@@ -26,13 +26,20 @@
   }
   /* un réglage de l'éditeur ne redessine que l'éditeur, sur place (0.58.2) : ni les étiquettes, ni les thèmes, ni le reste de la page */
   const EDL = new Set(["dimg", "dset", "dtab", "dpre", "dpref", "dsize", "drar", "dfin", "dbdg", "dtst", "dfav", "favk", "lksave", "lkreset"]);
+  /* écran « Cartes » (0.75) : ouvert et quitté par le même bouton, à côté de ◈ ; la page du site reste dessous, au même endroit */
+  const edCartes = () => !!(UI.open && designOpen === "cartes");
+  function cartesVa(on) {
+    if (on === edCartes()) return; if (on && (UI.open || !dbReady)) return;
+    if (on) { const b = root.querySelector(".fabs").getBoundingClientRect().bottom; topVar(root, "--edy", Math.round(b + 10) + "px"); ficheId = null; sheet = null; SMP = {}; } else root.querySelector(".app").innerHTML = "";
+    designOpen = on ? "cartes" : false; UI.open = on; render(); if (on) finVoir();
+  }
   function edLeger(a) {
-    if (!EDL.has(a) || !edOn) return false; const o = $R(".ced"); if (!o) return false; const t = document.createElement("div"); t.innerHTML = cardsHTML(); morph(o, t.firstElementChild); return true;
+    if (!EDL.has(a) || !edOn) return false; const o = $R(".ced"); if (!o) return false; const t = document.createElement("div"); t.innerHTML = cardsHTML(); morph(o, t.firstElementChild); if (a === "dfin") finVoir(); if (a === "dtab" && dTab) { const s = o.querySelector(".csec .sec.op"), z = o.querySelector(".csecs"); if (s) z.scrollTop += s.getBoundingClientRect().top - z.getBoundingClientRect().top; } return true;
   }
   let DRN = false; // un brouillon a changé depuis l'ouverture de l'éditeur
-  /* l'aperçu montre les brouillons tant que le Profil est ouvert ; ailleurs, les cartes gardent l'apparence enregistrée */
+  /* l'aperçu montre les brouillons tant que l'écran des cartes est ouvert ; ailleurs, les cartes gardent l'apparence enregistrée */
   function edSync() {
-    const on = !!(UI.open && designOpen) || setOn(); if (on === edOn) { if (DRET && edOu() !== DOU) applyDesign(); return; }
+    const on = edCartes(); if (on === edOn) { if (DRET && edOu() !== DOU) applyDesign(); return; }
     edOn = on; const n = RAR.filter(r => DR[r]).reverse().concat(D.fins.filter(f => FDR[f.id]).map(f => f.nom)); if (n.length || DRET) applyDesign();
     if (!on && DRN && n.length) toast(`Affichage des cartes : modifs pas enregistrées (${n.map(esc).join(", ")})`);
     DRN = false;
@@ -48,8 +55,8 @@
   const drPrune = () => { for (const r of Object.keys(DR)) if (same(DR[r], D.look[r])) delete DR[r]; saveDR(); };
   function lkSave() { if (dFin) { if (!FDR[dFin]) return; finBy(dFin).look = FDR[dFin]; delete FDR[dFin]; saveDesign(); saveFDR(); applyDesign(); toast(`${dFin === SHY ? "Apparence" : "Finition"} ${mB(finBy(dFin).nom)} enregistrée`); return; } if (!DR[dRar]) return; D.look[dRar] = DR[dRar]; delete DR[dRar]; saveDesign(); saveDR(); applyDesign(); toast(`Apparence ${mB(RN[dRar])} enregistrée\n${nCart(all().filter(e => rarOf(e) === dRar).length)}`); }
   function lkSaveAll() {
-    if (dFin || !TABN[dTab]) return;
-    if (!confirm(`Appliquer l'onglet ${TABN[dTab]} de ${dRar} (grande carte et vignette) aux 6 raretés ?${dTab === "cadre" ? "\nToutes les raretés auront le même cadre." : ""}`)) return;
+    if (dFin) return; if (!TABN[dTab]) { toast("Ouvre d'abord un titre\nl'appui long le copie dans les 6 raretés"); return; }
+    if (!confirm(`Appliquer ${TABN[dTab]} de ${dRar} (grande carte et vignette) aux 6 raretés ?${dTab === "cadre" ? "\nToutes les raretés auront le même cadre." : ""}`)) return;
     const src = clone(LK(dRar)); for (const r of RAR) { copyTab(dTab, src, D.look[r]); if (DR[r]) copyTab(dTab, src, DR[r]); }
     drPrune(); saveDesign(); applyDesign(); toast(`${TABN[dTab]} : même réglage pour les 6 raretés`);
   }
@@ -77,7 +84,7 @@
     for (const s of ["big", "mini"]) { const z = look[s] = {}, on = s === "mini" ? D.badges.mini : D.badges.big; for (const k of Object.values(ZTAB).flat()) { const v = L[s][k] !== undefined ? L[s][k] : k === "bq" || k === "bv" ? bmode(L[s], k, on) : def[k]; if (v !== undefined) z[k] = v; } }
     let n = 1; const nom = () => "Ma finition" + (n > 1 ? " " + n : ""); while (D.fins.some(f => f.nom === nom())) n++;
     const f = { id: "x" + Date.now().toString(36), nom: nom(), look: finLook(look), tags: [], themes: [] };
-    D.fins.push(f); saveDesign(); dFin = f.id; dTab = FTAB; applyDesign(); toast(`Finition créée : ${mB(f.nom)}\ndonne-lui un nom`);
+    D.fins.push(f); saveDesign(); dFin = f.id; dTab = FTAB; applyDesign(); setTimeout(finVoir); toast(`Finition créée : ${mB(f.nom)}\ndonne-lui un nom`);
   }
   function finDel(id) {
     const f = finBy(id); if (!f || FINS[id]) return; const L = Object.keys(CS).filter(c => CS[c].fin === id);

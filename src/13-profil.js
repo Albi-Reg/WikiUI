@@ -40,7 +40,7 @@
   }
   /* synchro et rubriques : communes au Profil de WikiUI et à la page Paramètres du site (13-parametres.js) */
   const psyncHTML = h => `<div class="psync"><span class="sm">${h || ""}${syncing ? `${syncing.full ? "Synchro complète" : "Synchro"}… page ${syncing.page} · ${syncing.n} cartes` : META.syncedAt ? "Collection synchronisée " + ago(META.syncedAt) : "Collection pas encore synchronisée"}</span><button class="ic psy" data-a="sync" data-long="fullsync" aria-label="Synchroniser (appui long : synchro complète)">${SYNCI()}</button></div>`;
-  const rubsHTML = () => rsec("tags", "Étiquettes", tagsMgmtHTML) + rsec("themes", "Thèmes par mots-clés", themesHTML) + rsec("ui", "Interface", interfaceHTML) + rsec("cards", "Affichage des cartes", cardsHTML);
+  const rubsHTML = () => rsec("tags", "Étiquettes", tagsMgmtHTML) + rsec("themes", "Thèmes par mots-clés", themesHTML) + rsec("ui", "Interface", interfaceHTML);
   function profChiffres() {
     const L = all(), tot = L.reduce((a, e) => a + (e.count || 1), 0), uniq = new Set(L.map(e => e.card.id)).size;
     const ts = L.map(e => Date.parse(e.obtained_at)).filter(x => x > 0), first = ts.length ? Math.min(...ts) : 0, days = first ? Math.max(1, Math.round((Date.now() - first) / 864e5)) : 0;
@@ -63,7 +63,7 @@
       </div><button class="ic xb" data-a="dclose" aria-label="Fermer">${IC.x}</button></div>`;
   }
   function designHTML() {
-    if (designOpen === "profile") return profileHTML();
+    if (designOpen === "profile") return profileHTML(); if (designOpen === "cartes") return `<div class="design rg edc">${cardsHTML()}</div>`;
     return playerDesignHTML();
   }
   /* ===== onglets développeur de l'éditeur « Affichage des cartes » (retirés quand DEV = false) ===== */

@@ -1,5 +1,5 @@
   /* ---------- rubriques de WikiUI dans la page Paramètres de WikiMasters (0.51) ----------
-     SETH : notre bloc, en tête de la page (Étiquettes, Thèmes par mots-clés, Interface, Affichage des cartes, synchro). Une rubrique se déplie sur place (UI.rset, repliées au départ).
+     SETH : notre bloc, en tête de la page (Étiquettes, Thèmes par mots-clés, Interface, synchro ; les cartes se règlent dans leur écran, 0.75). Une rubrique se déplie sur place (UI.rset, repliées au départ).
      Mêmes rubriques que le Profil de WikiUI, mêmes actions : $R(sélecteur) cherche dans ce bloc quand il est affiché, sinon dans #wcx.
      Sections du site : reconnues à leur aria-labelledby ; seul leur ordre change (CSS). Rien n'est déplacé dans la page. */
   let SETH = null; const SETS = { "preferences-heading": "pref", "sensitive-heading": "sens", "account-heading": "compte", "help-heading": "aide", "billing-heading": "boutique" };

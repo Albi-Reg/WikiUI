@@ -168,8 +168,8 @@
   /* boutons à côté de ◈ WikiUI : crayon du panneau de paquet, ou vente à noter */
   function fabX() {
     const f = root && root.querySelector(".fabx"); if (!f) return;
-    const fi = PKP && PKP.fi && !UI.off && sellBtn(), h = UI.off ? "" : fi || (PKP && PKP.seen && pkCard() ? (PKP.fi ? penHTML(!!FED, "fe", "la fiche") : penHTML(!!PKED, "pk", "le panneau de paquet")) : sellBtn() || (WCSF ? "" : siteBtn()));
-    const B = f.previousElementSibling, nom = !UI.off && PKP && PKED ? FEN.paquet : !UI.off && FED && !UI.open ? FEN[fePre()] : "WikiUI", tx = LOGO + " " + nom; if (B && B.textContent !== tx) B.textContent = tx; // réglage en cours : son nom (0.73)
+    const fi = PKP && PKP.fi && !UI.off && sellBtn(), h = UI.off || edCartes() ? "" : fi || (PKP && PKP.seen && pkCard() ? (PKP.fi ? penHTML(!!FED, "fe", "la fiche") : penHTML(!!PKED, "pk", "le panneau de paquet")) : sellBtn() || (WCSF ? "" : siteBtn()));
+    const C = root.querySelector(".fcar"), on = edCartes(); C.hidden = !!UI.off; C.classList.toggle("on", on); C.setAttribute("aria-pressed", String(on)); const B = root.querySelector(".fabs>.fab"), nom = !UI.off && PKP && PKED ? FEN.paquet : !UI.off && FED && !UI.open ? FEN[fePre()] : "WikiUI", tx = LOGO + " " + nom; if (B && B.textContent !== tx) B.textContent = tx; // réglage en cours : son nom (0.73)
     if (f.dataset.h !== h) { f.dataset.h = h; f.innerHTML = h; }
   }
   /* PKN étiquettes dans la première colonne, la suite passe en haut de l'autre, qui défile. Icônes de 34 px, un peu moins si la colonne est trop basse pour PKN. Refait seulement si la hauteur ou le contenu change */

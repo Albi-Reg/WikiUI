@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.74.0
+// @version      0.75.0
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -411,8 +411,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (has("rarb")) R.push([".rb", `display:${z.rarb === false ? "none" : "inline-flex"}!important`]);
     return R.map(([s, v]) => `${sel} ${s}{${v}}\n`).join("");
   }
-  /* éditeur ouvert (0.58.2) : seule la feuille de l'endroit où il est affiché suit les essais (site = Paramètres, app = Profil WikiUI) ; toutes les cartes, elles, à la fermeture. DRET = l'autre feuille est en retard */
-  let DRET = false, DOU = ""; const edOu = () => !edOn ? "" : setOn() ? "site" : "app";
+  /* éditeur ouvert (0.58.2) : seule la feuille de l'endroit où il est affiché suit les essais (app = écran des cartes) ; toutes les cartes, elles, à la fermeture. DRET = l'autre feuille est en retard */
+  let DRET = false, DOU = ""; const edOu = () => edOn ? "app" : "";
   let DCSS = null; const designTxt = () => DCSS || (DCSS = designCSS()); // calculée une fois pour les deux feuilles (0.65)
   const applyDesign = () => { DCSS = null; const ou = DOU = edOu(), st = document.getElementById("wcx-design"); if (st && ou !== "site") st.textContent = designTxt(); if (ou !== "app" && document.getElementById("wcx-site")) siteStyle(); DRET = !!ou; };
   const saveCards = () => { if (!dbReady) return; siteDirty(); rsvSoon(); SAVEP = true; clearTimeout(saveT); saveT = setTimeout(() => idbSet("cards", DB).then(() => { SAVEP = false; }).catch(() => {}), 400); }, saveMeta = () => store("meta", META), savePrices = () => { siteDirty(); store("prices", PRICES); }, saveViews = () => store("views", VIEWS), saveUI = () => store("ui", UI);
@@ -611,7 +611,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   function pushNet(rec) {
     NETLOG.push(rec); if (NETLOG.length > NET_MAX) NETLOG.splice(0, NETLOG.length - NET_MAX);
     clearTimeout(netT); netT = setTimeout(() => idbSet("netlog", NETLOG).catch(() => {}), 500);
-    if ((designOpen || setOn()) && dTab === "dev") { const c = root && $R(".netc"); if (c) c.textContent = NETLOG.length; }
+    if (edCartes() && dTab === "dev") { const c = root && $R(".netc"); if (c) c.textContent = NETLOG.length; }
   }
   function exportNet() {
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "WikiUI", v: APPV, at: new Date().toISOString(), entries: NETLOG }, null, 2)], { type: "application/json" })); a.download = "wcx-journal.json"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
@@ -795,8 +795,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* boutons à côté de ◈ WikiUI : crayon du panneau de paquet, ou vente à noter */
   function fabX() {
     const f = root && root.querySelector(".fabx"); if (!f) return;
-    const fi = PKP && PKP.fi && !UI.off && sellBtn(), h = UI.off ? "" : fi || (PKP && PKP.seen && pkCard() ? (PKP.fi ? penHTML(!!FED, "fe", "la fiche") : penHTML(!!PKED, "pk", "le panneau de paquet")) : sellBtn() || (WCSF ? "" : siteBtn()));
-    const B = f.previousElementSibling, nom = !UI.off && PKP && PKED ? FEN.paquet : !UI.off && FED && !UI.open ? FEN[fePre()] : "WikiUI", tx = LOGO + " " + nom; if (B && B.textContent !== tx) B.textContent = tx; // réglage en cours : son nom (0.73)
+    const fi = PKP && PKP.fi && !UI.off && sellBtn(), h = UI.off || edCartes() ? "" : fi || (PKP && PKP.seen && pkCard() ? (PKP.fi ? penHTML(!!FED, "fe", "la fiche") : penHTML(!!PKED, "pk", "le panneau de paquet")) : sellBtn() || (WCSF ? "" : siteBtn()));
+    const C = root.querySelector(".fcar"), on = edCartes(); C.hidden = !!UI.off; C.classList.toggle("on", on); C.setAttribute("aria-pressed", String(on)); const B = root.querySelector(".fabs>.fab"), nom = !UI.off && PKP && PKED ? FEN.paquet : !UI.off && FED && !UI.open ? FEN[fePre()] : "WikiUI", tx = LOGO + " " + nom; if (B && B.textContent !== tx) B.textContent = tx; // réglage en cours : son nom (0.73)
     if (f.dataset.h !== h) { f.dataset.h = h; f.innerHTML = h; }
   }
   /* PKN étiquettes dans la première colonne, la suite passe en haut de l'autre, qui défile. Icônes de 34 px, un peu moins si la colonne est trop basse pour PKN. Refait seulement si la hauteur ou le contenu change */
@@ -1583,7 +1583,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       <div class="tw"><div class="top"><span class="rb bdg bt-${r}${z.rbk ? " bk" : ""}">${r}${e.is_shiny ? '<i class="shy">✦</i>' : ""}</span>${bq !== "off" ? badgeHTML("q", c.q_score, bq, z.qbk) : ""}${bv !== "off" && !vr ? badgeHTML("v", c.pageviews, bv, z.vbk) : ""}${p ? `<span class="pr">${nf(p.avg)} W</span>` : sv ? '<span class="pr" title="Aucune vente récente">— W</span>' : ""}<span class="trt">${e.count > 1 ? `<span class="nb">×${e.count}</span>` : ""}${bv !== "off" && vr ? badgeHTML("v", c.pageviews, bv, z.vbk) : ""}${fv("star") ? '<span class="st" title="Favori">★</span>' : ""}</span></div></div></div>`;
   }
   const $ = s => root.querySelector(s);
-  let root, sheet = null, ficheId = null, toastT, tagSheet = null, SEL = null, busy = false, actSheet = null, designOpen = false, dTab = "img", dRar = "SR", dSize = "big";
+  let root, sheet = null, ficheId = null, toastT, tagSheet = null, SEL = null, busy = false, actSheet = null, designOpen = false, dTab = "", dRar = "SR", dSize = "big";
   function tagSheetHTML() {
     const ids = ficheId ? [ficheId] : [...(SEL || [])];
     const used = new Map(); for (const e of all()) for (const t of e.tags || []) used.set(t.id, t);
@@ -1675,7 +1675,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.74.0";
+  const APPV = "0.75.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -1749,8 +1749,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     edSync();
     const SNAP = UI.open ? snapScroll() : [];
     TAGN = null;
-    root.classList.toggle("open", !!UI.open); root.classList.toggle("lefty", lefty()); root.classList.toggle("off", !!UI.off); { const fb = root.querySelector(".fabs>.fab"); if (fb) fb.setAttribute("aria-pressed", String(!UI.off)); }
-    pkRender(); if (PKP && PKP.fi && !UI.open) { siteDirty(); try { siteDress(PKP.fi, true, { big: true, other: false }); } catch (e) {} }
+    root.classList.toggle("open", !!UI.open); root.classList.toggle("lefty", lefty()); root.classList.toggle("off", !!UI.off); root.classList.toggle("edc", edCartes()); { const fb = root.querySelector(".fabs>.fab"); if (fb) fb.setAttribute("aria-pressed", String(!UI.off)); }
+    fabX(); pkRender(); if (PKP && PKP.fi && !UI.open) { siteDirty(); try { siteDress(PKP.fi, true, { big: true, other: false }); } catch (e) {} }
     lockPage(!!UI.open); if (!UI.open) themeColor(false);
     if (!UI.open) { setRender(); return; }
     { const a = root.querySelector(".app"), st = designOpen || WBACK ? "" : vbgStyle(cur().bg); if (a) a.classList.toggle("solo", !!WBACK && !ficheId && !designOpen); if (a && a.dataset.bg !== st) { a.dataset.bg = st; a.setAttribute("style", st); a.classList.toggle("vbg", !!st); } themeColor(true); }
@@ -1758,6 +1758,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       const old = root.querySelector(".app > .design"), key = String(designOpen), t = document.createElement("div"); t.innerHTML = designHTML();
       const nw = t.firstElementChild; nw.dataset.m = key;
       // même panneau, même onglet : mise à jour sur place, la zone qui défile reste le même élément
+      if (old && old.dataset.m === key && key === "cartes") { morph(old, nw); return; }
       if (old && old.dataset.m === key && old.children.length === nw.children.length) {
         designPut(old, nw);
       }
@@ -2006,13 +2007,20 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   /* un réglage de l'éditeur ne redessine que l'éditeur, sur place (0.58.2) : ni les étiquettes, ni les thèmes, ni le reste de la page */
   const EDL = new Set(["dimg", "dset", "dtab", "dpre", "dpref", "dsize", "drar", "dfin", "dbdg", "dtst", "dfav", "favk", "lksave", "lkreset"]);
+  /* écran « Cartes » (0.75) : ouvert et quitté par le même bouton, à côté de ◈ ; la page du site reste dessous, au même endroit */
+  const edCartes = () => !!(UI.open && designOpen === "cartes");
+  function cartesVa(on) {
+    if (on === edCartes()) return; if (on && (UI.open || !dbReady)) return;
+    if (on) { const b = root.querySelector(".fabs").getBoundingClientRect().bottom; topVar(root, "--edy", Math.round(b + 10) + "px"); ficheId = null; sheet = null; SMP = {}; } else root.querySelector(".app").innerHTML = "";
+    designOpen = on ? "cartes" : false; UI.open = on; render(); if (on) finVoir();
+  }
   function edLeger(a) {
-    if (!EDL.has(a) || !edOn) return false; const o = $R(".ced"); if (!o) return false; const t = document.createElement("div"); t.innerHTML = cardsHTML(); morph(o, t.firstElementChild); return true;
+    if (!EDL.has(a) || !edOn) return false; const o = $R(".ced"); if (!o) return false; const t = document.createElement("div"); t.innerHTML = cardsHTML(); morph(o, t.firstElementChild); if (a === "dfin") finVoir(); if (a === "dtab" && dTab) { const s = o.querySelector(".csec .sec.op"), z = o.querySelector(".csecs"); if (s) z.scrollTop += s.getBoundingClientRect().top - z.getBoundingClientRect().top; } return true;
   }
   let DRN = false; // un brouillon a changé depuis l'ouverture de l'éditeur
-  /* l'aperçu montre les brouillons tant que le Profil est ouvert ; ailleurs, les cartes gardent l'apparence enregistrée */
+  /* l'aperçu montre les brouillons tant que l'écran des cartes est ouvert ; ailleurs, les cartes gardent l'apparence enregistrée */
   function edSync() {
-    const on = !!(UI.open && designOpen) || setOn(); if (on === edOn) { if (DRET && edOu() !== DOU) applyDesign(); return; }
+    const on = edCartes(); if (on === edOn) { if (DRET && edOu() !== DOU) applyDesign(); return; }
     edOn = on; const n = RAR.filter(r => DR[r]).reverse().concat(D.fins.filter(f => FDR[f.id]).map(f => f.nom)); if (n.length || DRET) applyDesign();
     if (!on && DRN && n.length) toast(`Affichage des cartes : modifs pas enregistrées (${n.map(esc).join(", ")})`);
     DRN = false;
@@ -2028,8 +2036,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const drPrune = () => { for (const r of Object.keys(DR)) if (same(DR[r], D.look[r])) delete DR[r]; saveDR(); };
   function lkSave() { if (dFin) { if (!FDR[dFin]) return; finBy(dFin).look = FDR[dFin]; delete FDR[dFin]; saveDesign(); saveFDR(); applyDesign(); toast(`${dFin === SHY ? "Apparence" : "Finition"} ${mB(finBy(dFin).nom)} enregistrée`); return; } if (!DR[dRar]) return; D.look[dRar] = DR[dRar]; delete DR[dRar]; saveDesign(); saveDR(); applyDesign(); toast(`Apparence ${mB(RN[dRar])} enregistrée\n${nCart(all().filter(e => rarOf(e) === dRar).length)}`); }
   function lkSaveAll() {
-    if (dFin || !TABN[dTab]) return;
-    if (!confirm(`Appliquer l'onglet ${TABN[dTab]} de ${dRar} (grande carte et vignette) aux 6 raretés ?${dTab === "cadre" ? "\nToutes les raretés auront le même cadre." : ""}`)) return;
+    if (dFin) return; if (!TABN[dTab]) { toast("Ouvre d'abord un titre\nl'appui long le copie dans les 6 raretés"); return; }
+    if (!confirm(`Appliquer ${TABN[dTab]} de ${dRar} (grande carte et vignette) aux 6 raretés ?${dTab === "cadre" ? "\nToutes les raretés auront le même cadre." : ""}`)) return;
     const src = clone(LK(dRar)); for (const r of RAR) { copyTab(dTab, src, D.look[r]); if (DR[r]) copyTab(dTab, src, DR[r]); }
     drPrune(); saveDesign(); applyDesign(); toast(`${TABN[dTab]} : même réglage pour les 6 raretés`);
   }
@@ -2057,7 +2065,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     for (const s of ["big", "mini"]) { const z = look[s] = {}, on = s === "mini" ? D.badges.mini : D.badges.big; for (const k of Object.values(ZTAB).flat()) { const v = L[s][k] !== undefined ? L[s][k] : k === "bq" || k === "bv" ? bmode(L[s], k, on) : def[k]; if (v !== undefined) z[k] = v; } }
     let n = 1; const nom = () => "Ma finition" + (n > 1 ? " " + n : ""); while (D.fins.some(f => f.nom === nom())) n++;
     const f = { id: "x" + Date.now().toString(36), nom: nom(), look: finLook(look), tags: [], themes: [] };
-    D.fins.push(f); saveDesign(); dFin = f.id; dTab = FTAB; applyDesign(); toast(`Finition créée : ${mB(f.nom)}\ndonne-lui un nom`);
+    D.fins.push(f); saveDesign(); dFin = f.id; dTab = FTAB; applyDesign(); setTimeout(finVoir); toast(`Finition créée : ${mB(f.nom)}\ndonne-lui un nom`);
   }
   function finDel(id) {
     const f = finBy(id); if (!f || FINS[id]) return; const L = Object.keys(CS).filter(c => CS[c].fin === id);
@@ -2286,7 +2294,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
         <button data-a="nav" data-d="1" ${i >= L.length - 1 && !(qMode && i > 0) ? "disabled" : ""} aria-label="Carte suivante">${ico('<path d="m9 6 6 6-6 6"/>', 20)}</button></nav></div>`;
   }
   /* ---------- Réglages de la surcouche (⚙) : sections repliables ---------- */
-  const RSI = { tags: () => IC.tag, themes: () => IC.book, ui: () => IC.sliders, cards: () => IC.cardi };
+  const RSI = { tags: () => IC.tag, themes: () => IC.book, ui: () => IC.sliders };
   function rsec(k, title, html) { const op = setOn() ? !!(UI.rset || {})[k] : (UI.rsec || {})[k] !== false; return `<button class="sec${op ? " op" : ""}" data-a="rsec" data-v="${k}" aria-expanded="${op}"><span>${RSI[k] ? `<i class="si">${RSI[k]()}</i>` : ""}${title}</span>${IC.group}</button>${op ? `<div class="secb">${html()}</div>` : ""}`; }
   // icône + libellé d'une étiquette : 1 emoji → dans le carré et retiré du texte ; plusieurs → le 1er dans le carré, nom complet en texte
   function tagFace(name) {
@@ -2469,21 +2477,21 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       <h4>Brillance</h4><div class="row">${Object.entries(SHI).map(([v, l]) => dchip("F.shine", v, l)).join("")}</div>${F.shine === "none" ? "" : `${F.shine === "paillettes" ? "" : drng("F.shO", "Intensité", 0, 1, 0.05)}<div class="row2">${dsel("F.blend", Object.entries(BLEND), "Mélange")}${dsel("F.anim", [[true, "Animée"], [false, "Fixe"]], "Animation", "b")}</div>`}
       <h4>Effet sur l'image</h4><div class="row">${dchip("F.img", false, "Image intacte", "b")}${dchip("F.img", true, "Appliquer à l'image", "b")}</div>${F.img ? drng("F.imgI", "Intensité", 0, 1, 0.05) : ""}`;
   }
-  /* colonne de réglages à côté de l'aperçu : taille affichée, raretés, 💾, ↺ */
+  /* colonne des actions, à droite de l'aperçu : taille affichée, ★, puis en bas 💾 et ↺ (raretés : rarCol, à gauche) */
   const SZI = { big: '<rect x="5" y="2.5" width="14" height="19" rx="2.2"/><path d="M8.5 16h7M8.5 18.5h4.5"/>', mini: '<rect x="4" y="2.5" width="6.8" height="8.8" rx="1.4"/><rect x="13.2" y="2.5" width="6.8" height="8.8" rx="1.4"/><rect x="4" y="12.7" width="6.8" height="8.8" rx="1.4"/><rect x="13.2" y="12.7" width="6.8" height="8.8" rx="1.4"/>' };
   const RESI = '<path d="M4 4v5.5h5.5"/><path d="M4.6 9.5A8 8 0 1 1 4 13"/>';
   function sideHTML() {
     const m = dSize === "mini", d = dFin ? !!FDR[dFin] : !!DR[dRar], nm = dFin ? esc(finBy(dFin).nom) : RN[dRar];
-    return `<div class="dside"><button class="ic" data-a="dsize" data-v="${m ? "big" : "mini"}" aria-label="${m ? "Vignette affichée : passer à la grande carte" : "Grande carte affichée : passer à la vignette"}">${SVGI(SZI[dSize])}</button>
-      <button class="chip${dFin === SHY ? " on" : ""}${FDR[SHY] ? " mod" : ""}" data-a="dfin" data-v="${SHY}" title="Légendaire shiny" aria-label="Légendaire shiny${FDR[SHY] ? ", modifs pas enregistrées" : ""}">L✦</button>
-      ${RAR.slice().reverse().map(r => `<button class="chip${!dFin && dRar === r ? " on" : ""}${DR[r] ? " mod" : ""}" data-a="drar" data-v="${r}" title="${RN[r]}"${DR[r] ? ` aria-label="${RN[r]}, modifs pas enregistrées"` : ""}>${r}</button>`).join("")}
-      <button class="ic sv${d ? " on" : ""}" data-a="lksave" ${dFin ? "" : `data-long="lksaveall" `}aria-label="Enregistrer pour ${nm}${dFin ? "" : " (appui long : cet onglet pour toutes les raretés)"}">${SVGI('<path d="M4 4h12.5L20 7.5V20H4z"/><path d="M8 4v5h7V4M7.5 20v-6h9v6"/>')}</button>
+    return `<div class="dside dacts"><button class="ic" data-a="dsize" data-v="${m ? "big" : "mini"}" aria-label="${m ? "Vignette affichée : passer à la grande carte" : "Grande carte affichée : passer à la vignette"}">${SVGI(SZI[dSize])}</button>
+      <button class="ic${SFAV ? " fv" : ""}" data-a="dfav" aria-pressed="${SFAV}" aria-label="Aperçu en favori">${SVGI(`<path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8z"${SFAV ? ' fill="currentColor"' : ""}/>`)}</button><span class="sp"></span>
+      <button class="ic sv${d ? " on" : ""}" data-a="lksave" ${dFin ? "" : `data-long="lksaveall" `}aria-label="Enregistrer pour ${nm}${dFin ? "" : " (appui long : le titre ouvert, pour toutes les raretés)"}">${SVGI('<path d="M4 4h12.5L20 7.5V20H4z"/><path d="M8 4v5h7V4M7.5 20v-6h9v6"/>')}</button>
       <button class="ic" data-a="lkreset" ${dFin ? "" : `data-long="lkresetall" `}aria-label="${(d ? "Annuler les modifs de " : "Apparence d'origine pour ") + nm}${dFin ? "" : " (appui long : toutes les raretés)"}">${SVGI(RESI)}</button></div>`;
   }
-  /* colonne des finitions, à l'opposé des raretés ; elle défile au-delà de la hauteur de la carte */
-  function finCol() {
-    return `<div class="dfins"><div class="dfs">${finsV().map(f => `<button class="fro${dFin === f.id ? " on" : ""}${FDR[f.id] ? " mod" : ""}" style="${esc(finSw(FK(f.id)))}" data-a="dfin" data-v="${f.id}" title="${esc(f.nom)}" aria-label="Finition ${esc(f.nom)}${FDR[f.id] ? ", modifs pas enregistrées" : ""}" aria-pressed="${dFin === f.id}">${esc(finIni(f.nom))}</button>`).join("")}</div><button class="fro add" data-a="finnew" title="Nouvelle finition" aria-label="Nouvelle finition, à partir de l'aperçu">＋</button></div>`;
-  }
+  /* colonne des raretés, à gauche de l'aperçu */
+  const rarCol = () => `<div class="dside drars"><button class="chip${dFin === SHY ? " on" : ""}${FDR[SHY] ? " mod" : ""}" data-a="dfin" data-v="${SHY}" title="Légendaire shiny" aria-label="Légendaire shiny${FDR[SHY] ? ", modifs pas enregistrées" : ""}">L✦</button>${RAR.slice().reverse().map(r => `<button class="chip${!dFin && dRar === r ? " on" : ""}${DR[r] ? " mod" : ""}" data-a="drar" data-v="${r}" title="${RN[r]}"${DR[r] ? ` aria-label="${RN[r]}, modifs pas enregistrées"` : ""}>${r}</button>`).join("")}</div>`;
+  /* rangée des styles (finitions) sous l'aperçu ; elle défile, ＋ reste au bout */
+  const finRow = () => `<div class="dfins"><div class="dfs">${finsV().map(f => `<button class="chip fro${dFin === f.id ? " on" : ""}${FDR[f.id] ? " mod" : ""}" data-a="dfin" data-v="${f.id}"${FDR[f.id] ? ` aria-label="${esc(f.nom)}, modifs pas enregistrées"` : ""} aria-pressed="${dFin === f.id}"><i style="${esc(finSw(FK(f.id)))}"></i>${esc(f.nom)}</button>`).join("")}</div><button class="chip fro add" data-a="finnew" title="Nouveau style" aria-label="Nouveau style, à partir de l'aperçu">＋</button></div>`;
+  const finVoir = () => { const r = root && root.querySelector(".ced .dfs"), c = r && r.querySelector(".fro.on"); if (c) { const a = c.offsetLeft - r.offsetLeft; if (a < r.scrollLeft + 20 || a + c.offsetWidth > r.scrollLeft + r.clientWidth - 20) r.scrollLeft = a - (r.clientWidth - c.offsetWidth) / 2; } }; // le style choisi reste en vue
   /* onglet Finition : nom, liens automatiques, priorité */
   function finTabHTML() {
     const V = finsV(), f = finBy(dFin), i = V.indexOf(f), F = FK(dFin), n = all().filter(e => finOf(e) === dFin).length, on = Object.keys(CS).filter(c => CS[c].fin === dFin).length;
@@ -2499,13 +2507,13 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       <p class="sm">Une carte liée prend la finition d'office. Qui l'emporte : le choix fait dans la fiche, puis une étiquette, puis un thème, puis la rareté. Si plusieurs finitions conviennent, la plus prioritaire gagne.</p>
       <p class="sm">Réglé par cette finition : Fond${own.length ? ", " + own.join(", ") : ""}. Le reste suit la rareté de la carte ; le cadre la suit toujours.</p>`;
   }
-  const edNote = () => dFin ? (FDR[dFin] ? "Modifs pas enregistrées : " : dFin === SHY ? "Apparence " : "Finition ") + finBy(dFin).nom : DR[dRar] ? `Modifs de ${dRar} pas enregistrées` : `Enregistrer : ${dRar} seulement${TABN[dTab] ? ` · appui long : ${TABN[dTab]} partout` : ""}`;
+  const edNote = () => dFin ? (dFin === SHY ? "" : "Style ") + finBy(dFin).nom + (FDR[dFin] ? ", pas enregistré" : "") : RN[dRar] + (DR[dRar] ? ", pas enregistré" : "");
   /* pendant qu'un curseur glisse, rien n'est redessiné : seuls la colonne et le mot d'état suivent */
-  function edPatch() { const s = root && $R(".ced .dside"), n = root && $R(".ced .ednote span"), c = dFin && root && $R(".dfs .fro.on"); if (s) s.outerHTML = sideHTML(); if (n) n.textContent = edNote(); if (c) { c.style.cssText = finSw(FK(dFin)); c.classList.toggle("mod", !!FDR[dFin]); } }
+  function edPatch() { const e = root && root.querySelector(".ced"); if (!e) return; const s = e.querySelector(".dacts"), r = e.querySelector(".drars"), n = e.querySelector(".ednote"), c = dFin && e.querySelector(".dfs .fro.on"); if (s) s.outerHTML = sideHTML(); if (r) r.outerHTML = rarCol(); if (n) n.textContent = edNote(); if (c) { c.firstElementChild.style.cssText = finSw(FK(dFin)); c.classList.toggle("mod", !!FDR[dFin]); } }
   function cardsHTML() {
     const e0 = sampleFor(dRar), e = { ...e0, starred: SFAV, is_shiny: dFin === SHY }, SZ = dSize === "mini" ? "vignettes" : "grande carte", z = EL()[dSize]; if (dFin && !finBy(dFin)) dFin = "";
     const PT = dFin === SHY ? PTABS.filter(t => t[0] !== "cadre") : dFin ? PTABS.map(t => t[0] === "cadre" ? [FTAB, "Finition"] : t) : PTABS;
-    if (![...PT, ...DEV_TABS].some(t => t[0] === dTab)) dTab = "img";
+    if (![...PT, ...DEV_TABS].some(t => t[0] === dTab)) dTab = ""; // aucun titre ouvert
     let body = "";
     if (dTab === "img") body = `<h4>Format · ${SZ}</h4><div class="row">${[["auto", "Remplit"], ["half", "Demi-carte"], ["full", "Full art"]].map(([k, l]) => `<button class="chip${(["auto", "half", "full"].includes(z.img) ? z.img : "auto") === k ? " on" : ""}" data-a="dimg" data-k="img" data-v="${k}">${l}</button>`).join("")}</div>
       <h4>Cadrage</h4><div class="row">${[["auto", "Auto"], ["cover", "Remplit"], ["contain", "S'adapte"]].map(([k, l]) => `<button class="chip${(z.fit || "auto") === k ? " on" : ""}" data-a="dimg" data-k="fit" data-v="${k}">${l}</button>`).join("")}${(z.fit || "auto") === "auto" ? "" : `<span class="sp"></span>${[["top", "Haut"], ["center", "Centre"], ["bottom", "Bas"]].map(([k, l]) => `<button class="chip${(z.anc || "center") === k ? " on" : ""}" data-a="dimg" data-k="anc" data-v="${k}">${l}</button>`).join("")}`}</div>${(z.fit || "auto") === "auto" ? `<p class="sm">L'image remplit le cadre, calée vers le haut. Un logo ou un blason à fond transparent reste entier.</p>` : ""}
@@ -2524,15 +2532,15 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (dTab === "cadre") body = cadreHTML();
     if (dTab === FTAB) body = finTabHTML();
     if (dTab === "fond") body = fondHTML();
-    if (!body && DEV) body = devTabBody();
-    return `<div class="ced"><div class="dprev">${finCol()}<div class="dbox"><div class="dcard${dSize === "mini" ? " small" : ""}">${card(e, dSize === "mini", dFin)}</div></div>${sideHTML()}</div>
-      <div class="sm ednote"><button class="chip${SFAV ? " on" : ""}" data-a="dfav" aria-pressed="${SFAV}" aria-label="Aperçu en favori">★ Favori</button><span>${edNote()}</span></div>
-      <div class="tabs ctabs">${PT.map(([v, l]) => `<button data-a="dtab" data-v="${v}" aria-pressed="${dTab === v}">${l}</button>`).join("")}${DEV_TABS.map(([v, l]) => `<button class="dv" data-a="dtab" data-v="${v}" aria-pressed="${dTab === v}" title="Développeur">${l}</button>`).join("")}</div>
-      <div class="ctab">${body}</div></div>`;
+    if (!body && dTab && DEV) body = devTabBody();
+    /* aperçu et styles fixes ; seuls les titres repliables défilent, un seul ouvert à la fois (l'appui long sur 💾 porte sur lui) */
+    return `<div class="ced"><div class="edt"><h2>Cartes</h2><span class="ednote">${esc(edNote())}</span></div>
+      <div class="dprev">${rarCol()}<div class="dbox"><div class="dcard${dSize === "mini" ? " small" : ""}">${card(e, dSize === "mini", dFin)}</div></div>${sideHTML()}</div>${finRow()}
+      <div class="csecs">${[...PT, ...DEV_TABS].map(([v, l]) => `<div class="csec"><button class="sec${dTab === v ? " op" : ""}${v === "dev" ? " dv" : ""}" data-a="dtab" data-v="${v}" aria-expanded="${dTab === v}"><span>${l}</span>${IC.group}</button><div class="ctab"${dTab === v ? "" : " hidden"}>${dTab === v ? body : ""}</div></div>`).join("")}</div></div>`;
   }
   function playerDesignHTML() {
     return `<div class="design rg"><header class="hd"><button class="ic" data-a="dclose" aria-label="Fermer">${IC.x}</button><div class="tt"><b>Réglages</b><small>WikiUI</small></div></header>
-      <div class="dbody">${rsec("tags", "Étiquettes", tagsMgmtHTML)}${rsec("themes", "Thèmes", themesHTML)}${rsec("ui", "Interface", interfaceHTML)}${rsec("cards", "Affichage des cartes", cardsHTML)}</div></div>`;
+      <div class="dbody">${rsec("tags", "Étiquettes", tagsMgmtHTML)}${rsec("themes", "Thèmes", themesHTML)}${rsec("ui", "Interface", interfaceHTML)}</div></div>`;
   }
   /* ---------- thèmes d'après les étiquettes d'un ami (0.45) ----------
      Dans un échange, l'onglet de l'ami montre SES cartes avec SES étiquettes : WikiUI retient au passage ce qui est affiché (titre, catégorie, étiquettes), sans aucune requête.
@@ -3082,7 +3090,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (S.scrollTop !== y) S.scrollTop = y; dockCale();
   }
   /* ---------- rubriques de WikiUI dans la page Paramètres de WikiMasters (0.51) ----------
-     SETH : notre bloc, en tête de la page (Étiquettes, Thèmes par mots-clés, Interface, Affichage des cartes, synchro). Une rubrique se déplie sur place (UI.rset, repliées au départ).
+     SETH : notre bloc, en tête de la page (Étiquettes, Thèmes par mots-clés, Interface, synchro ; les cartes se règlent dans leur écran, 0.75). Une rubrique se déplie sur place (UI.rset, repliées au départ).
      Mêmes rubriques que le Profil de WikiUI, mêmes actions : $R(sélecteur) cherche dans ce bloc quand il est affiché, sinon dans #wcx.
      Sections du site : reconnues à leur aria-labelledby ; seul leur ordre change (CSS). Rien n'est déplacé dans la page. */
   let SETH = null; const SETS = { "preferences-heading": "pref", "sensitive-heading": "sens", "account-heading": "compte", "help-heading": "aide", "billing-heading": "boutique" };
@@ -3178,7 +3186,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   /* synchro et rubriques : communes au Profil de WikiUI et à la page Paramètres du site (13-parametres.js) */
   const psyncHTML = h => `<div class="psync"><span class="sm">${h || ""}${syncing ? `${syncing.full ? "Synchro complète" : "Synchro"}… page ${syncing.page} · ${syncing.n} cartes` : META.syncedAt ? "Collection synchronisée " + ago(META.syncedAt) : "Collection pas encore synchronisée"}</span><button class="ic psy" data-a="sync" data-long="fullsync" aria-label="Synchroniser (appui long : synchro complète)">${SYNCI()}</button></div>`;
-  const rubsHTML = () => rsec("tags", "Étiquettes", tagsMgmtHTML) + rsec("themes", "Thèmes par mots-clés", themesHTML) + rsec("ui", "Interface", interfaceHTML) + rsec("cards", "Affichage des cartes", cardsHTML);
+  const rubsHTML = () => rsec("tags", "Étiquettes", tagsMgmtHTML) + rsec("themes", "Thèmes par mots-clés", themesHTML) + rsec("ui", "Interface", interfaceHTML);
   function profChiffres() {
     const L = all(), tot = L.reduce((a, e) => a + (e.count || 1), 0), uniq = new Set(L.map(e => e.card.id)).size;
     const ts = L.map(e => Date.parse(e.obtained_at)).filter(x => x > 0), first = ts.length ? Math.min(...ts) : 0, days = first ? Math.max(1, Math.round((Date.now() - first) / 864e5)) : 0;
@@ -3201,7 +3209,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       </div><button class="ic xb" data-a="dclose" aria-label="Fermer">${IC.x}</button></div>`;
   }
   function designHTML() {
-    if (designOpen === "profile") return profileHTML();
+    if (designOpen === "profile") return profileHTML(); if (designOpen === "cartes") return `<div class="design rg edc">${cardsHTML()}</div>`;
     return playerDesignHTML();
   }
   /* ===== onglets développeur de l'éditeur « Affichage des cartes » (retirés quand DEV = false) ===== */
@@ -4150,8 +4158,9 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       case "wishre": wishRead(el.dataset.v); return;
       case "sitecols": if (el.dataset.k === "profil") { UI.site = Object.assign({}, UI.site, { profil: +el.dataset.v }); saveUI(); siteScan(); return; } if (!WCS) return;
         UI.site = Object.assign({}, UI.site, { [WCS.k]: el.dataset.v ? +el.dataset.v : siteCols(WCS.k) === 2 ? 4 : 2 }); saveUI(); siteScan(); return;
-      case "ovtoggle": UI.off = !UI.off; saveUI(); siteGold(); siteScan(true); { const H = UI.hints || (UI.hints = {}), t1 = !UI.off && !H.param; if (t1) { H.param = 1; saveUI(); } toast(UI.off ? "WikiUI éteinte : WikiMasters reprend la main" : "WikiUI allumée" + (t1 ? "\nses réglages sont dans la page Paramètres du site" : ""), t1 ? 4200 : 0); } break;
-      case "dtab": dTab = el.dataset.v; break;
+      case "ovtoggle": cartesVa(false); UI.off = !UI.off; saveUI(); siteGold(); siteScan(true); { const H = UI.hints || (UI.hints = {}), t1 = !UI.off && !H.param; if (t1) { H.param = 1; saveUI(); } toast(UI.off ? "WikiUI éteinte : WikiMasters reprend la main" : "WikiUI allumée" + (t1 ? "\nses réglages sont dans la page Paramètres du site" : ""), t1 ? 4200 : 0); } break;
+      case "dtab": dTab = dTab === el.dataset.v ? "" : el.dataset.v; break;
+      case "cartes": cartesVa(!edCartes()); return;
       case "drar": dRar = el.dataset.v; dFin = ""; if (dTab === FTAB) dTab = "cadre"; break;
       case "dfin": dFin = el.dataset.v; if (dFin === SHY) { dRar = "L"; if (dTab === "cadre" || dTab === FTAB) dTab = "fond"; } else if (dTab === "cadre") dTab = FTAB; break;
       case "finnew": finNew(); break;
@@ -4576,10 +4585,6 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx .tabs::-webkit-scrollbar{display:none}
   #wcx .tabs button{flex:1;border:0;background:none;color:var(--w-doux);font-weight:600;font-size:var(--w-t);padding:10px 8px;border-bottom:2px solid transparent;white-space:nowrap}
   #wcx .tabs button[aria-pressed=true]{color:var(--w-or);background:var(--w-bouton);border-radius:var(--w-r-btn) var(--w-r-btn) 0 0}
-  #wcx .ced .ctabs{padding:0;margin-bottom:8px}
-  #wcx .ced .ctabs button{padding:10px 4px}
-  #wcx .ced .ctabs button.dv{color:var(--w-doux);background:color-mix(in srgb,var(--w-texte) 3%,transparent)}
-  #wcx .ced .ctabs button.dv[aria-pressed=true]{color:var(--w-doux);background:color-mix(in srgb,var(--w-texte) 6%,transparent)}
   #wcx .ced .ctab{display:flex;flex-direction:column;gap:var(--w-ec-pil)}
   #wcx .dbody{flex:1;min-height:0;overflow-y:auto;padding:12px 14px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
   #wcx .grp{display:flex;flex-direction:column;gap:var(--w-ec-bar)}
@@ -4968,19 +4973,40 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx .selc{flex:1;padding-left:6px;display:grid;gap:1px;line-height:1.1;white-space:nowrap}
   #wcx .selc small{font-size:var(--w-t);color:var(--w-doux)}
   #wcx .dock.sel .btn{height:40px;padding:0 13px}
-  /* éditeur « Affichage des cartes » (0.34) : aperçu + une colonne de réglages calée sur le haut et le bas de la carte */
-  #wcx .ced .dprev{display:flex;align-items:stretch;justify-content:center;gap:14px;height:auto;min-height:0;padding:6px 0 0}
-  #wcx.lefty .ced .dprev{flex-direction:row-reverse}
-  #wcx .ced .dbox{flex:0 1 250px;aspect-ratio:5/7;display:grid;place-items:center}
+  /* écran « Cartes » (0.75) : raretés, aperçu, actions ; rangée des styles ; titres repliables. Ouvert et quitté par .fcar, qui reste à sa place au-dessus */
+  #wcx .fcar[hidden]{display:none}
+  #wcx.open.edc .fabs{display:flex}
+  #wcx .design.edc{padding:var(--edy,48px) 12px 0;align-items:center}
+  #wcx .ced{flex:1;min-height:0;width:100%;max-width:480px;display:flex;flex-direction:column;gap:10px}
+  #wcx .ced .edt{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  #wcx .ced .edt h2{margin:0;font:700 20px var(--w-f-titre)}
+  #wcx .ced .ednote{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--w-t);color:var(--w-doux)}
+  #wcx .ced .dprev{--h:clamp(236px,37vh,340px);flex:none;height:var(--h);min-height:0;padding:0;display:flex;align-items:stretch;justify-content:space-between;gap:12px}
+  #wcx.lefty .ced .dprev,#wcx.lefty .ced .dfins{flex-direction:row-reverse}
+  #wcx .ced .dbox{flex:none;width:calc(var(--h)*5/7);display:grid;place-items:center}
   #wcx .ced .dcard{width:100%;height:auto}
   #wcx .ced .dcard.small{width:58%}
-  #wcx .dside{flex:none;width:var(--cible-toucher);display:flex;flex-direction:column;justify-content:space-between}
-  #wcx .dside .ic{width:var(--cible-toucher);height:38px;background:var(--w-bouton);color:var(--w-texte)}
+  #wcx .dside{flex:none;width:var(--cible-toucher);display:flex;flex-direction:column;gap:var(--w-ec)}
+  #wcx .dside .sp{flex:1}
+  #wcx .dside .ic{width:var(--cible-toucher);height:var(--cible-toucher);background:var(--w-bouton);color:var(--w-texte)}
+  #wcx .dside .ic.fv{color:var(--w-or)}
   #wcx .dside .ic.sv{color:var(--w-doux)}
   #wcx .dside .ic.sv.on{background:var(--w-or);color:var(--w-fond)}
-  #wcx .dside .chip{width:var(--cible-toucher);height:28px;padding:0;text-align:center;position:relative}
-  #wcx .dside .chip.mod::after{content:"";position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:var(--w-r-rond);background:var(--w-or);box-shadow:0 0 0 2px var(--w-fond)}
-  #wcx .ced .ednote{margin:8px 0 4px;text-align:center}
+  #wcx .drars .chip{flex:1;min-height:0;width:var(--cible-toucher);padding:0;text-align:center}
+  #wcx .ced .chip.mod{position:relative}
+  #wcx .ced .chip.mod::after{content:"";position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:var(--w-r-rond);background:var(--w-or);box-shadow:0 0 0 2px var(--w-fond)}
+  #wcx .dfins{flex:none;display:flex;gap:var(--w-ec)}
+  #wcx .dfs{flex:1;min-width:0;display:flex;gap:var(--w-ec);padding:2px 0;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}
+  #wcx .dfs::-webkit-scrollbar{display:none}
+  #wcx .fro{display:flex;align-items:center;gap:7px;height:36px;padding:0 12px 0 9px}
+  #wcx .fro i{flex:none;width:18px;height:18px;border-radius:var(--w-r-rond);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+  #wcx .fro.add{flex:none;width:var(--cible-toucher);margin:2px 0;padding:0;justify-content:center;font-size:18px;border-style:solid;color:var(--w-texte)}
+  #wcx .ced .csecs{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -12px;padding:0 12px calc(20px + env(safe-area-inset-bottom));border-top:1px solid var(--w-trait)}
+  #wcx .ced .csec+.csec{border-top:1px solid var(--w-trait)}
+  #wcx .ced .sec{margin:0;padding:0 2px;min-height:46px;border:0}
+  #wcx .ced .sec.dv{color:var(--w-doux)}
+  #wcx .ced .ctab{padding-bottom:16px}
+  #wcx .ced .ctab[hidden]{display:none}
   #wcx .chip.cpr{display:flex;align-items:center;gap:7px;padding-left:7px}
   #wcx .chip.cpl{position:relative;cursor:pointer}
   #wcx .chip.cpl input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;cursor:pointer}
@@ -5071,20 +5097,9 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx .sheet.hey{animation:wcxhey .24s ease-out}
   #wcx .pmin{display:flex;align-items:center;justify-content:flex-end;gap:var(--w-ec);margin-top:var(--w-ec);font-size:var(--w-t);color:var(--w-texte)}
   #wcx .pmin input{width:96px;height:40px;box-sizing:border-box;padding:0 10px;border:1px solid var(--w-or);border-radius:var(--w-r-btn);background:var(--w-panneau);color:var(--w-texte);font:600 16px Inter,sans-serif;text-align:right}
-  #wcx .ced .ednote{display:flex;align-items:center;justify-content:center;gap:var(--w-ec)}
-  #wcx .ced .ednote .chip{flex:none}
   /* liste virtuelle (09-liste.js) : hauteur totale réservée, vignettes calées en haut de leur rangée */
   #wcx .grid.vg .tile{content-visibility:visible;contain:layout paint style}
   #wcx .grid.vg{box-sizing:border-box;align-content:start;align-items:start;overflow-anchor:none}
-  /* éditeur « Affichage des cartes » : colonne des finitions, à l'opposé des raretés */
-  #wcx .dfins{flex:none;width:var(--cible-toucher);position:relative}
-  #wcx .dfins>.fro.add{position:absolute;bottom:0;left:5px}
-  #wcx .dfs{position:absolute;inset:0 0 var(--cible-toucher);display:flex;flex-direction:column;align-items:center;gap:var(--w-ec-pil);padding:4px 0 24px;overflow-y:auto;scrollbar-width:none;-webkit-mask:linear-gradient(#000 92%,transparent);mask:linear-gradient(#000 92%,transparent)}
-  #wcx .dfs::-webkit-scrollbar{display:none}
-  #wcx .fro{flex:none;position:relative;width:34px;height:34px;padding:0;border:1px solid rgba(255,255,255,.25);border-radius:var(--w-r-rond);display:grid;place-items:center;font:700 var(--w-t)/1 Inter,sans-serif}
-  #wcx .fro.on{border-color:var(--w-or);box-shadow:inset 0 0 0 .5px var(--w-or)}
-  #wcx .fro.mod::after{content:"";position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:var(--w-r-rond);background:var(--w-or);box-shadow:0 0 0 2px var(--w-fond)}
-  #wcx .fro.add{background:var(--w-bouton);color:var(--w-texte);font-size:18px}
   #wcx .ced .finl{width:100%;max-width:none;height:40px;padding:0 12px}
   #wcx .ced .thpr{margin-top:var(--w-ec);align-items:center}
   #wcx .finn .ic{flex:none}
@@ -6030,10 +6045,10 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     const st = document.createElement("style"); st.id = "wcx-css"; st.textContent = CSS; document.head.appendChild(st);
     const sd = document.createElement("style"); sd.id = "wcx-design"; document.head.appendChild(sd); applyDesign();
     root = document.createElement("div"); root.id = "wcx";
-    root.innerHTML = `<div class="fabs"><button class="fab" data-a="ovtoggle" aria-label="WikiUI" aria-pressed="${!UI.off}">${LOGO} WikiUI</button><span class="fabx"></span></div><div class="app"></div><div class="rsvb" role="status" inert></div><div class="toast"></div>`;
+    root.innerHTML = `<div class="fabs"><button class="fab" data-a="ovtoggle" aria-label="WikiUI" aria-pressed="${!UI.off}">${LOGO} WikiUI</button><button class="mt fcar" data-a="cartes" aria-label="Affichage des cartes" title="Affichage des cartes" aria-pressed="false">${IC.cardi}</button><span class="fabx"></span></div><div class="app"></div><div class="rsvb" role="status" inert></div><div class="toast"></div>`;
     document.body.appendChild(root); siteGold();
     // ces boutons se touchent pendant qu'une fenêtre du site est ouverte : elle ne doit pas se croire touchée « à côté » et se fermer
-    for (const n of TOUCH) root.addEventListener(n, ev => { if (ev.target.closest && ev.target.closest(".fabx,.pkp")) ev.stopPropagation(); }, { passive: true });
+    for (const n of TOUCH) root.addEventListener(n, ev => { if (ev.target.closest && ev.target.closest(".fcar,.fabx,.pkp")) ev.stopPropagation(); }, { passive: true });
     fabX();
     /* on() : écoute #wcx, et aussi nos barres posées dans la fiche du site (HOSTL, repris par ficheBarre) */
     HOSTL.length = 0; const on = (n, f, o) => { root.addEventListener(n, f, o); HOSTL.push([n, f, o]); };

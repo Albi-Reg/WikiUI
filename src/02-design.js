@@ -282,8 +282,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (has("rarb")) R.push([".rb", `display:${z.rarb === false ? "none" : "inline-flex"}!important`]);
     return R.map(([s, v]) => `${sel} ${s}{${v}}\n`).join("");
   }
-  /* éditeur ouvert (0.58.2) : seule la feuille de l'endroit où il est affiché suit les essais (site = Paramètres, app = Profil WikiUI) ; toutes les cartes, elles, à la fermeture. DRET = l'autre feuille est en retard */
-  let DRET = false, DOU = ""; const edOu = () => !edOn ? "" : setOn() ? "site" : "app";
+  /* éditeur ouvert (0.58.2) : seule la feuille de l'endroit où il est affiché suit les essais (app = écran des cartes) ; toutes les cartes, elles, à la fermeture. DRET = l'autre feuille est en retard */
+  let DRET = false, DOU = ""; const edOu = () => edOn ? "app" : "";
   let DCSS = null; const designTxt = () => DCSS || (DCSS = designCSS()); // calculée une fois pour les deux feuilles (0.65)
   const applyDesign = () => { DCSS = null; const ou = DOU = edOu(), st = document.getElementById("wcx-design"); if (st && ou !== "site") st.textContent = designTxt(); if (ou !== "app" && document.getElementById("wcx-site")) siteStyle(); DRET = !!ou; };
   const saveCards = () => { if (!dbReady) return; siteDirty(); rsvSoon(); SAVEP = true; clearTimeout(saveT); saveT = setTimeout(() => idbSet("cards", DB).then(() => { SAVEP = false; }).catch(() => {}), 400); }, saveMeta = () => store("meta", META), savePrices = () => { siteDirty(); store("prices", PRICES); }, saveViews = () => store("views", VIEWS), saveUI = () => store("ui", UI);
