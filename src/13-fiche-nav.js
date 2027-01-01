@@ -22,10 +22,11 @@
     for (const x of document.querySelectorAll('[data-wcs-f="x"]')) { x.style.removeProperty("--nvx"); x.style.removeProperty("--nvw"); }
   }
   function navBarre(mode, n, tot, g, d) { // g, d : lien, true (carte dessous) ou null (éteinte)
-    const V = siteHost("wcx-nv"), f = (s, x, l) => typeof x === "string" ? `<a class="nvb" href="${esc(x)}" aria-label="${l}">${s}</a>` : `<span class="nvb${x ? "" : " no"}">${s}</span>`;
+    const V = siteHost("wcx-nv"), f = (s, x, l) => { const i = `<i class="nvi">${ico(s === "‹" ? '<path d="m15 6-6 6 6 6"/>' : '<path d="m9 6 6 6-6 6"/>', 20)}</i>`, k = s === "‹" ? " nvprv" : " nvsui"; return typeof x === "string" ? `<a class="nvb${k}" href="${esc(x)}" aria-label="${l}">${i}</a>` : `<span class="nvb${k}${x ? "" : " no"}">${i}</span>`; };
     const solo = !g && !d; // ni avant ni après : Retour seul
     const h = `${solo ? "" : f("‹", g, "Vente précédente")}<span class="nvr">Retour${tot ? `<small>${n}/${tot}</small>` : ""}</span>${solo ? "" : f("›", d, "Vente suivante")}`;
-    const cl = "wcx-in wcx-nv"; if (V.className !== cl) V.className = cl; if (V._h !== h) { V._h = h; V.innerHTML = h; } if (V.parentNode !== document.body) document.body.appendChild(V); V.style.opacity = ""; topAttr(document.documentElement, "data-wcs-nv", mode); return V;
+    /* arrivée (0.74) : la loupe, ☑ et ☰ des grilles se referment, la flèche côté pouce glisse au bord, le numéro devient Retour. Seul le dessin bouge (.nvi, ::before) : les places mesurées plus bas sont déjà les bonnes. Barre redessinée en cours de route : l'animation reprend où elle en était (--nvd) */
+    if (V.parentNode !== document.body) V._t = performance.now(); const dt = Math.round(performance.now() - V._t), cl = "wcx-in wcx-nv" + (lefty() ? " lefty" : "") + (dt < 260 ? " ent" : ""); if (dt < 260 && V._h !== h) V.style.setProperty("--nvd", -dt + "ms"); if (V.className !== cl) V.className = cl; if (V._h !== h) { V._h = h; V.innerHTML = h; } if (V.parentNode !== document.body) document.body.appendChild(V); V.style.opacity = ""; topAttr(document.documentElement, "data-wcs-nv", mode); return V;
   }
   function navScan() {
     if (UI.off || UI.open || !root || innerWidth >= 768) return navOff();

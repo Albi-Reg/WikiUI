@@ -596,7 +596,6 @@
   #wcx .facts.fv .ib.pnext{flex:1 1 0}
   #wcx .facts.fv .ib.pnext span{display:none}
   #wcx .facts .eb:has(.pnext){flex:3 1 0}
-  #wcx .facts .ib.pnext.no{opacity:.4}
   #wcx .facts .ib.off{opacity:.38} /* impossible ici : grisé à sa place (0.73) */
   #wcx .qbar.pk{background:var(--w-vert-14);color:var(--w-vert)}
   #wcx .fcol>.ib{flex:none;width:100%}
@@ -626,8 +625,8 @@
   #wcx .fmore>div>b{font:700 var(--w-t) var(--w-f-num);white-space:nowrap;display:flex;align-items:center;gap:var(--w-ec-pil)}
   #wcx .fmore .bdg{font-size:var(--w-t)}
   #wcx .fbar{flex:none;display:flex;gap:var(--w-ec-bar);margin:10px 0 calc(10px + env(safe-area-inset-bottom));padding:8px;border:1px solid var(--w-trait);border-radius:var(--w-r-bloc);background:var(--w-panneau)}
-  #wcx .fbar button{height:var(--cible-toucher);border:0;border-radius:var(--w-r-btn);background:var(--w-bouton);font:400 24px/1 Inter,sans-serif;width:56px}
-  #wcx .fbar .back{flex:1;font:600 15px Inter,sans-serif}
+  #wcx .fbar button{height:var(--cible-toucher);border:0;border-radius:var(--w-r-btn);background:var(--w-bouton);display:grid;place-items:center;color:var(--w-or);width:var(--cible-toucher)}
+  #wcx .fbar .back{display:block;flex:1;color:var(--w-texte);font:600 15px Inter,sans-serif}
   #wcx .fbar small{color:var(--w-doux);font:500 var(--w-t) Inter,sans-serif;margin-left:6px}
   #wcx .fbar button:disabled{opacity:.3}
   /* --- 0.26 : ventes récentes (fiche) --- */
@@ -1585,12 +1584,24 @@
   #wcx .facts .mkb{color:var(--w-or)}
   #wcx .facts .ib:is(.mkb,.wsb){background:var(--w-bouton)}
   /* barre de retour */
-  #wcx.wcx-nv.wcx-in{position:fixed;inset:auto 12px var(--nvb,14px);z-index:60;display:flex;gap:var(--w-ec-bar);height:60px;box-sizing:border-box;padding:8px;border:1px solid var(--w-trait);border-radius:var(--w-r-bloc);background:var(--w-verre-plein);box-shadow:var(--w-ombre);pointer-events:none;transition:opacity .16s;animation:wcxfade .16s ease}
+  #wcx.wcx-nv.wcx-in{position:fixed;inset:auto 12px var(--nvb,14px);z-index:60;display:flex;gap:6px;height:60px;box-sizing:border-box;padding:7px;border:1px solid var(--w-trait);border-radius:var(--w-r-bloc);background:var(--w-verre-plein);box-shadow:var(--w-ombre);pointer-events:none;transition:opacity .16s;animation:wcxfade .16s ease}
   #wcx.wcx-nv :is(.nvb,.nvr){box-sizing:border-box;height:var(--cible-toucher);border-radius:var(--w-r-btn);background:var(--w-bouton);color:var(--w-texte);display:flex;align-items:center;justify-content:center;text-decoration:none}
-  #wcx.wcx-nv .nvb{flex:none;width:56px;font:400 24px/1 Inter,sans-serif}
+  #wcx.wcx-nv .nvb{flex:none;width:var(--cible-toucher);background:none}
+  #wcx.wcx-nv .nvi{display:grid;place-items:center;width:100%;height:100%;border-radius:var(--w-r-btn);background:var(--w-bouton);color:var(--w-or)}
+  #wcx.wcx-nv .nvr{position:relative;background:none}
+  #wcx.wcx-nv .nvr::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:var(--w-r-btn);background:var(--w-bouton)}
+  #wcx.wcx-nv.ent .nvr{animation:nvtx .2s ease var(--nvd,0ms) backwards}
+  #wcx.wcx-nv.ent .nvr::before{animation:nvfd .24s ease var(--nvd,0ms) backwards}
+  #wcx.wcx-nv.ent:not(.lefty) .nvsui .nvi{animation:nvsu .24s ease var(--nvd,0ms) backwards}
+  #wcx.wcx-nv.ent.lefty .nvprv .nvi{animation:nvpr .24s ease var(--nvd,0ms) backwards}
+  @keyframes nvsu{from{transform:translateX(-150px)}}
+  @keyframes nvpr{from{transform:translateX(150px)}}
+  @keyframes nvtx{from{color:transparent}}
+  @keyframes nvfd{from{opacity:0}}
+  @media (prefers-reduced-motion:reduce){#wcx.wcx-nv.ent :is(.nvr,.nvi),#wcx.wcx-nv.ent .nvr::before{animation:none}}
   #wcx.wcx-nv a.nvb{pointer-events:auto;-webkit-tap-highlight-color:transparent}
   #wcx.wcx-nv a.nvb:active{filter:brightness(1.35)}
-  #wcx.wcx-nv .nvb.no{color:color-mix(in srgb,var(--w-doux) 45%,var(--w-bouton))}
+  #wcx.wcx-nv .nvb.no .nvi{opacity:.35}
   #wcx.wcx-nv .nvr{flex:1;min-width:0;font:600 15px Inter,sans-serif}
   #wcx.wcx-nv .nvr small{margin-left:6px;font:500 var(--w-t) Inter,sans-serif;color:var(--w-doux)}
   [data-wcs-nt0]{-webkit-clip-path:var(--nvt);clip-path:var(--nvt)}
@@ -1608,10 +1619,31 @@
   html[data-wcs-ec] [data-wcs-f=vu],html[data-wcs-ec] [data-wcs-ep=wiki]{display:none}
   html[data-wcs-ec] [data-wcs-ep=h1]{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
   html[data-wcs-ec] [data-wcs-ep=vend]{color:var(--w-doux);font-size:13px;text-align:center}
-  html[data-wcs-ec=g] [data-wcs-ep=mrow]{flex-direction:row-reverse} /* Miser côté pouce ; − montant + garde son sens */
+  /* ligne de mise (0.74) : celle de « Mettre aux enchères » */
+  html[data-wcs-ec][data-wcs-ml] [data-wcs-ep=mise][data-wcs-ep]{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 96px;gap:6px;padding:0;border:0;background:none;box-shadow:none;align-items:center}
+  html[data-wcs-ec=g][data-wcs-ml] [data-wcs-ep=mise][data-wcs-ep]{grid-template-columns:96px 44px minmax(0,1fr) 44px}
+  html[data-wcs-ml] [data-wcs-ep=m-plat][data-wcs-ep]{display:contents}
+  html[data-wcs-ml] [data-wcs-ep=m-nul][data-wcs-ep]{display:none}
+  html[data-wcs-ml] [data-wcs-ep=m-tx][data-wcs-ep]{grid-column:1/-1;margin:0;padding:0;border:0;background:none;color:var(--w-doux);font:400 12px/1.45 Inter,sans-serif;text-align:center}
+  html[data-wcs-ml] [data-wcs-ep=mise] :is([data-wcs-ep=m-mo],[data-wcs-ep=m-pl],[data-wcs-ep=m-go])[data-wcs-ep]{grid-row:2;display:grid;place-items:center;box-sizing:border-box;width:100%;min-width:0;height:48px;margin:0;padding:0;border:0;border-radius:var(--w-r-btn);background:var(--w-bouton);color:var(--w-texte);font:700 18px Inter,sans-serif}
+  html[data-wcs-ml] [data-wcs-ep=mise] [data-wcs-ep=m-go][data-wcs-ep]{background:var(--w-or);font-size:0}
+  html[data-wcs-ml] [data-wcs-ep=mise] [data-wcs-ep=m-go][data-wcs-ep]>*{display:none}
+  html[data-wcs-ml] [data-wcs-ep=mise] [data-wcs-ep=m-go][data-wcs-ep]:is(:disabled,[data-wcs-nn="1"]){opacity:.38}
+  html[data-wcs-ml] [data-wcs-ep=mise] [data-wcs-ep=m-inp][data-wcs-ep]{grid-row:2;box-sizing:border-box;width:100%;min-width:0;height:48px;margin:0;padding:0 20px 0 6px;border:1px solid var(--w-trait);border-radius:var(--w-r-btn);background:var(--w-panneau);color:var(--w-texte);font:700 18px var(--w-f-num);text-align:center}
+  html[data-wcs-ml] [data-wcs-ep=mise] [data-wcs-ep=m-inp][data-wcs-ep]:focus{border-color:var(--w-or);outline:none}
+  html[data-wcs-ml] [data-wcs-ep=m-mo]{grid-column:1} html[data-wcs-ml] [data-wcs-ep=m-inp]{grid-column:2} html[data-wcs-ml] [data-wcs-ep=m-pl]{grid-column:3} html[data-wcs-ml] [data-wcs-ep=m-go]{grid-column:4}
+  html[data-wcs-ec=g][data-wcs-ml] [data-wcs-ep=m-mo]{grid-column:2} html[data-wcs-ec=g][data-wcs-ml] [data-wcs-ep=m-inp]{grid-column:3} html[data-wcs-ec=g][data-wcs-ml] [data-wcs-ep=m-pl]{grid-column:4} html[data-wcs-ec=g][data-wcs-ml] [data-wcs-ep=m-go]{grid-column:1}
+  #wcx.wcx-em.wcx-in.wcx-in{display:contents}
+  #wcx.wcx-em .em{grid-row:1;grid-column:1/-1;margin:4px 0;min-height:17px;text-align:center;font:500 12px/1.4 Inter,sans-serif;color:var(--w-doux)}
+  #wcx.wcx-em .em b{font-weight:700;color:var(--w-texte)}
+  #wcx.wcx-em .em.lim,#wcx.wcx-em .em.lim b{color:var(--w-or)}
+  #wcx.wcx-em :is(.ew,.eg){grid-row:2;z-index:1;font-style:normal;pointer-events:none}
+  #wcx.wcx-em .ew{grid-column:2;justify-self:end;margin-right:12px;font:700 12px Inter,sans-serif;color:var(--w-doux)}
+  #wcx.wcx-em .eg{grid-column:4;justify-self:center;display:grid;color:var(--w-fond)}
+  #wcx.wcx-em .eg svg{width:22px;height:22px}
+  html[data-wcs-ec=g] #wcx.wcx-em .ew{grid-column:3} html[data-wcs-ec=g] #wcx.wcx-em .eg{grid-column:1}
   html[data-wcs-ec] [data-wcs-ep=mise] p{color:var(--w-doux)}
   html[data-wcs-ec][data-wcs-vt] [data-wcs-ep=info][data-wcs-ep]{display:none} /* remplacé par la barre « vente » */
-  html[data-wcs-ec] [data-wcs-ep=mise]:has([data-wcs-f=bid][data-wcs-pose]),html[data-wcs-ec] [data-wcs-ep=mise] :has([data-wcs-f=bid][data-wcs-pose]){position:static;overflow:visible}
   #wcx .finfo.fprec{display:flex;gap:10px;min-height:var(--cible-toucher);text-align:left}
   #wcx .finfo.fprec b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 14px Inter,sans-serif;color:var(--w-texte)}
   #wcx .finfo.fprec i{font:700 17px var(--w-f-num);font-style:normal;color:var(--w-or);white-space:nowrap}

@@ -2,7 +2,7 @@
      Même structure que la fiche : colonnes, notre carte, barre d'action (la même que dans la fiche), puis les vrais blocs de prix et de mise du site, et la barre de retour (13-fiche-nav.js).
      data-wcs-ec sur <html> ; data-wcs-ep = rôle d'un élément : page, back, h1, wiki, vend, info, mise, hist. data-wcs-f = mk / wish / carte / vu, comme dans la fiche.
      0.57 : un seul bloc : Vendu par, Mise de départ s'il n'y a pas de mise, Temps restant, puis les mises lues dans l'historique du site (la plus haute = prix actuel).
-     0.66 : barre « vente » (vendeur, prix, temps restant ; dépliée = les mises) à la place de ce bloc, et vrai bouton Miser posé, invisible, sur le nôtre (jamais touché par le script). Ce qui n'est pas reconnu reste tel quel (jamais vu : sa propre enchère, enchère où l'on mène, enchère terminée). */
+     0.66 : barre « vente » (vendeur, prix, temps restant ; dépliée = les mises) à la place de ce bloc, et, depuis la 0.74, ligne de mise (miseLit). Ce qui n'est pas reconnu reste tel quel (jamais vu : sa propre enchère, enchère où l'on mène, enchère terminée). */
   /* historique des mises, lu dans la page ; null si une seule ligne n'est pas comprise : la page garde alors ses deux blocs */
   function enchMises(m, evite) {
     const tx = x => x.textContent.replace(/\s+/g, " ").trim(), D = /\d{1,2}(?:er)? \S+ (?:\d{4} )?à \d{1,2}[:h]\d{2}/, h = [...m.querySelectorAll("h2,h3,h4,p,div")].filter(x => !x.closest(".wcx-in") && /^Historique des mises ?\(\d+\)$/.test(tx(x))).pop(); if (!h) return null;
@@ -37,13 +37,29 @@
     return `<button class="finfo n3 fvt${o ? " open" : ""}" data-a="vdep" aria-expanded="${!!o}"><span class="fl"><small>${n ? n + (n > 1 ? " mises" : " mise") : "Vendu par"}</small><u>${esc(V.nom)}</u></span><span class="fc av"><b>${V.px == null ? "—" : nf(V.px) + " W"}</b><small>${n ? "prix actuel" : "mise de départ"} ${o ? "▴" : "▾"}</small></span><span class="fr"><small>Reste</small><u class="tps"></u></span></button>` + (o ? `<div class="fvl">${V.h}</div>` : "");
   }
   function venteTps() { const t = FBAR && FBAR.querySelector(".fvt .tps"), V = ENCH && ENCH.vt; if (!t || !V) return; const f = V.r.querySelector("[data-wcs-fn]"), x = f ? f.getAttribute("data-wcs-fn") : V.r.textContent.replace(/\s+/g, " ").replace("Temps restant", "").trim(); if (t.textContent !== x) t.textContent = x; }
-  /* montant affiché sur « Miser » = toujours celui du champ du site */
-  function bidLu() { if (!ENCH || !ENCH.mi) return; const b = ENCH.P.querySelector("[data-wcs-f=bid]"), i = ENCH.mi.querySelector('input[aria-label="Montant de la mise"],input'), v = i ? +String(i.value).replace(/\D/g, "") : 0, o = b ? { v, no: b.disabled } : null; if (JSON.stringify(o) !== JSON.stringify(ENCH.bid || null)) { ENCH.bid = o; if (FBAR && FBAR.isConnected) ficheBarre(); } }
-  for (const n of ["input", "change", "click", "pointerdown"]) document.addEventListener(n, ev => { if (ENCH && ENCH.mi && ENCH.mi.contains(ev.target)) { bidLu(); setTimeout(bidLu, 0); setTimeout(bidLu, 80); } }, true);
-  let ENCH = null; // { P : conteneur commun, w : colonne de la carte, el : la carte, id, vt : vente lue, mi : bloc de mise, bid : montant, dep : vente dépliée }
+  /* ligne de mise (0.74, Gabriel, 01/01) : la même que dans « Mettre aux enchères », − montant + marteau. Rien n'est déplacé : rôles data-wcs-ep « m-… » sur les vrais éléments du site, placés par une grille CSS ; c'est toujours le vrai Miser que le doigt touche.
+     Solde et minimum du site passent dans une seule info (.wcx-em), tout autre texte du site reste affiché dessous. Un bouton en trop ou un texte mêlé aux boutons : bloc laissé tel quel. */
+  function miseLit(mi, M) {
+    const q = mi && innerWidth < 500 && mi.querySelector('input[aria-label="Montant de la mise"]'), tx = x => x.textContent.replace(/\s+/g, " ").trim(), B = q ? [...mi.querySelectorAll("button")].filter(x => !x.closest(".wcx-in")) : []; if (B.length !== 3) return null;
+    const go = B.find(x => /^Miser/.test(tx(x))), av = x => x.compareDocumentPosition(q) & 4, mo = B.find(x => x !== go && av(x)), pl = B.find(x => x !== go && !av(x)); if (!go || !mo || !pl) return null;
+    const C = new Map([[q, "m-inp"], [mo, "m-mo"], [pl, "m-pl"], [go, "m-go"]]), N = new Map(), nb = re => { const m = mi.cloneNode(true); for (const x of m.querySelectorAll(".wcx-in")) x.remove(); const t = tx(m).match(re); return t ? +t[1].replace(/\D/g, "") : null; }, so = nb(/Votre solde\D{0,3}(\d[\d\s]*)/), mn = nb(/Mise minimum\D{0,3}(\d[\d\s]*)/); let bon = true;
+    const chiffre = "\\D{0,3}\\d[\\d\\s]*(?:wb|w|wikibidous)?\\s*", su = new RegExp(`^(?:Votre solde${chiffre}|Mise minimum${chiffre})+$`, "i");
+    const rec = x => { for (const n of x.childNodes) if (n.nodeType === 3 && n.nodeValue.trim()) bon = false;
+      let lib = false; for (const k of x.children) { if (k.classList.contains("wcx-in")) continue; if (C.has(k)) { N.set(k, C.get(k)); continue; } if ([...C.keys()].some(c => k.contains(c))) { N.set(k, "m-plat"); rec(k); continue; }
+        const t = tx(k), v = lib && /^\d[\d\s]*(wb|w|wikibidous)?$/i.test(t); lib = /^(Votre solde|Mise minimum)$/.test(t); N.set(k, !t || lib || v || su.test(t) || k.tagName === "LABEL" || /^(wb|w|wikibidous)$/i.test(t) ? "m-nul" : "m-tx"); } };
+    rec(mi); if (!bon) return null; for (const [x, k] of N) M.set(x, k); return { q, go, so, mn };
+  }
+  function miseInfo() {
+    const L = ENCH && ENCH.ml, H = siteHost("wcx-em"); if (!L) { if (H.isConnected) H.remove(); return; }
+    const v = +String(L.q.value).replace(/\D/g, ""), trop = L.so != null && v > L.so, I = [L.mn != null ? `Mise minimum <b>${nf(L.mn)} W</b>` : "", L.so != null ? `solde <b>${nf(L.so)} W</b>` : ""].filter(Boolean).join(" · ");
+    const h = `<p class="em${trop ? " lim" : ""}">${trop ? `Solde insuffisant, <b>${nf(L.so)} W</b>` : I || " "}</p><i class="ew">W</i><i class="eg${trop || L.go.disabled ? " no" : ""}">${IC.gavel}</i>`;
+    if (H.className !== "wcx-in wcx-em") H.className = "wcx-in wcx-em"; if (H._h !== h) { H._h = h; H.innerHTML = h; } if (H.parentNode !== ENCH.mi) ENCH.mi.appendChild(H); topAttr(L.go, "data-wcs-nn", trop ? "1" : "");
+  }
+  for (const n of ["input", "change", "click", "pointerdown"]) document.addEventListener(n, ev => { if (ENCH && ENCH.ml && ENCH.mi.contains(ev.target)) { miseInfo(); setTimeout(miseInfo, 0); setTimeout(miseInfo, 80); } }, true);
+  let ENCH = null; // { P : conteneur commun, w : colonne de la carte, el : la carte, id, vt : vente lue, mi : bloc de mise, ml : ligne de mise reconnue, dep : vente dépliée }
   const enchId = () => (location.pathname.match(/^\/marketplace\/([^/]+)\/?$/) || [])[1] || "";
   function enchOff() {
-    const de = document.documentElement; if (!ENCH && !de.hasAttribute("data-wcs-ec")) return; de.removeAttribute("data-wcs-ec"); de.removeAttribute("data-wcs-vt"); de.removeAttribute("data-wcs-bn"); const el = ENCH && ENCH.el; ENCH = null; for (const c of ["eh", "ev", "ep"]) siteHost("wcx-" + c).remove(); enchFin(null);
+    const de = document.documentElement; if (!ENCH && !de.hasAttribute("data-wcs-ec")) return; de.removeAttribute("data-wcs-ec"); de.removeAttribute("data-wcs-vt"); de.removeAttribute("data-wcs-ml"); for (const x of document.querySelectorAll("[data-wcs-nn]")) x.removeAttribute("data-wcs-nn"); const el = ENCH && ENCH.el; ENCH = null; for (const c of ["eh", "ev", "ep", "em"]) siteHost("wcx-" + c).remove(); enchFin(null);
     for (const x of document.querySelectorAll('[data-wcs-ep="info"],[data-wcs-ep="mise"]')) x.style.removeProperty("--ecg");
     for (const a of ["ep", "ew"]) for (const x of document.querySelectorAll(`[data-wcs-${a}]`)) x.removeAttribute("data-wcs-" + a);
     if (!WCSF) { for (const x of document.querySelectorAll("[data-wcs-f]")) x.removeAttribute("data-wcs-f"); if (PKP && PKP.fi) pkFiche(null); ficheBarreOff(); }
@@ -68,17 +84,16 @@
     for (const f of Q(".card-frame")) { if (f.parentElement.closest(".card-frame") || f.contains(el)) continue; const t = tx(f); if (f.querySelector('input[aria-label="Montant de la mise"]') || /Votre solde/.test(t)) pose(f, "mise"); else if (/Temps restant/.test(t)) pose(f, "info"); }
     const mk = Q("button,a").find(x => x.querySelector("svg.lucide-chart-line") || /Vue du marché/.test((x.getAttribute("aria-label") || "") + x.title + tx(x))), ws = wishSite(m), cr = credSite(m); pose(mk, "mk", F); pose(ws, "wish", F); if (cr) pose(cr.el, "vu", F); pose(el.parentNode, "carte", F);
     const tp = Q("p,span,div").filter(x => tx(x) === "Temps restant").pop(); enchFin(tp && tp.closest(".card-frame")); if (tp) siteMark(tp.parentNode, "fin"); // compte à rebours : ne relance pas l'habillage chaque seconde
-    { const el = k => ([...M].find(([, v]) => v === k) || [])[0], mi = el("mise"), b = mi && [...mi.querySelectorAll("button")].find(x => /^Miser/.test(tx(x))); enchBloc(m, el("info"), el("vend"), mi, M, pose, tp); ENCH.mi = mi; pose(b, "bid", F); if (b && b.parentNode !== mi && b.parentNode.querySelector("input")) pose(b.parentNode, "mrow"); }
+    { const el = k => ([...M].find(([, v]) => v === k) || [])[0], mi = el("mise"); enchBloc(m, el("info"), el("vend"), mi, M, pose, tp); ENCH.mi = mi; ENCH.ml = miseLit(mi, M); document.documentElement.toggleAttribute("data-wcs-ml", !!ENCH.ml); }
     for (const [a, N] of [["ep", M], ["f", F]]) { for (const x of m.querySelectorAll(`[data-wcs-${a}]`)) if (!N.has(x)) x.removeAttribute("data-wcs-" + a); for (const [x, k] of N) topAttr(x, "data-wcs-" + a, k); }
     for (const x of m.querySelectorAll("[data-wcs-ew]")) if (x !== ENCH.w) x.removeAttribute("data-wcs-ew"); topAttr(ENCH.w, "data-wcs-ew", ""); topAttr(document.documentElement, "data-wcs-ec", lefty() ? "g" : "");
     FCR = cr ? cr.u : "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"; siteDress(el, full, { big: true, other: true });
     const o = all().find(x => x.card.wikipedia_title === s.t && rarOf(x) === s.r); // déjà à soi, même rareté : les étiquettes de la colonne sont celles de son propre exemplaire
     if (o) pkFiche(o.id, el); else pkFiche("ench", el, entSite(s, m, id));
-    bidLu(); enchCale();
+    miseInfo(); enchCale();
   }
   function enchCale() { // vides laissés par le site sous la carte et sous la ligne du crédit : ce qui suit remonte
     if (!ENCH || innerWidth >= 500 || !FBAR || !FBAR.isConnected) return; const m = ENCH.P, vu = x => x && x.getBoundingClientRect().height ? x : null;
     const colle = (x, haut) => { const y = parseFloat(x.style.getPropertyValue("--ecg")) || 0, d = Math.round(x.getBoundingClientRect().top - y - haut.getBoundingClientRect().bottom) - 6; topVar(x, "--ecg", (d > 2 && d < 200 ? -d : 0) + "px"); }, nf = vu(m.querySelector('[data-wcs-ep="info"]')), mi = vu(m.querySelector('[data-wcs-ep="mise"]'));
     colle(FBAR, ENCH.el); let h = FBAR; for (const x of [nf, mi]) if (x && h.compareDocumentPosition(x) & 4) { colle(x, h); h = x; } ficheCale();
   }
-  /* boutons sans objet sur cette carte : retirés de la barre (l'agencement choisi reste enregistré) */
