@@ -133,6 +133,10 @@
   }
   /* CS[id].fin : finition choisie pour cette carte, « - » = aucune (refuse celle d'office), absent = automatique */
   function finOf(e) { const c = CS[e.card.id], x = c && c.fin; return x === "-" && !e.is_shiny ? "" : x && x !== "-" && finBy(x) ? x : finAuto(e); }
+  /* réglages de l'image de CETTE carte (0.79) : essai en cours (IMR, pas encore enregistré), sinon ceux de CS */
+  const IMK = ["img", "fit", "anc", "zoom", "bg", "bgc"], csImg = id => { const c = CS[id] || {}, o = {}; for (const k of IMK) if (c[k] !== undefined) o[k] = c[k]; return o; };
+  let IMR = null, IMO = false; // IMO : options dépliées sous les styles
+  const csOf = id => { if (!IMR || IMR.id !== id) return CS[id]; const o = { ...CS[id] }; for (const k of IMK) delete o[k]; return Object.assign(o, IMR.o); };
   const LKE = e => mixLook(LK(rarOf(e)), FK(finOf(e)));
   /* étiquette ou thème supprimé (to vide) ou fusionné dans un autre : les liens suivent */
   function finRelink(k, id, to) { let n = 0; for (const f of D.fins) if (f[k].includes(id)) { f[k] = [...new Set(f[k].map(x => x === id ? to : x).filter(Boolean))]; n++; } if (n) saveDesign(); }
@@ -175,7 +179,7 @@
   /* fond : name = « r-SR » (apparence de la rareté) ou nom d'un préréglage (style propre à une carte) ; une carte ne porte jamais les deux */
   function fondCSS(name, f) {
     const sel = `#wcx .cd.f-${name}`, ton = f.tex === "rarete" ? `color-mix(in srgb,var(--mdt) ${Math.round(8 + f.texO * 36)}%,${f.paper})` : f.paper, base = METAUX.has(matOf(f)) ? metalCSS(ton) : f.alpha < 1 ? mix(ton, f.alpha * 100) : ton, t0 = texLayer(f), t = t0 && /^(rarete|courbes)$/.test(f.tex) ? `linear-gradient(transparent 60%,${mix(ton, 42)} 72%),${t0}` : t0, [sh, sz, an] = shineOf(f);
-    return `${sel}{--paper:${t ? t + "," : ""}${base};--ink:${f.ink};--soft:${mix(f.ink, 62)};--stat:${mix(f.ink, 9)};--line:${mix(f.ink, 22)};--shine:${sh};--blend:${f.blend};--so:${f.shine === "paillettes" ? 1 : f.shO}}
+    return `${sel}{--paper:${t ? t + "," : ""}${base};--ink:${f.ink};--soft:${mix(f.ink, 62)};--stat:${mix(f.ink, 9)};--line:${mix(f.ink, 22)};${t && !f.glass ? `--imf:color-mix(in srgb,${f.ink} 9%,${ton});` : ""}--shine:${sh};--blend:${f.blend};--so:${f.shine === "paillettes" ? 1 : f.shO}}
 ${sel} .sh{background-size:${sz};animation:${f.anim ? an : "none"}}
 ${METAUX.has(matOf(f)) ? `${sel}.mini{--paper:${t ? t + "," : ""}${metalCSS(ton, true)}}\n` : ""}${f.glass ? `${sel}.mini{--paper:${lum(f.ink) > 0.5 ? "linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.08)),rgba(24,27,33,.5)" : "rgba(255,255,255,.62)"}}
 ${sel}.mini .sh,${sel}.mini .im::after{display:none}

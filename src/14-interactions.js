@@ -120,6 +120,7 @@
       case "qdel": { const n0 = QUEUE.length; QUEUE = QUEUE.filter(id => !SEL.has(id)); saveQ(); toast(`${nCart(n0 - QUEUE.length)} retirée(s) de la file de prix`); actSheet = null; SEL = null; break; }
       case "qclear": if (!confirm("Vider la file de prix ?")) return; QUEUE = []; saveQ(); siteScan(true); break;
       case "qadd": { const n0 = QUEUE.length; for (const id of SEL) if (!QUEUE.includes(id)) QUEUE.push(id); saveQ(); toast(`₩ ${nCart(QUEUE.length - n0)} ajoutée(s) à la file de prix`); actSheet = null; SEL = null; break; }
+      case "im": case "imo": case "imsave": case "imreset": ficheImg(a, el.dataset); break;
       case "csfin": { const e = DB[ficheId], id = e.card.id, o = CS[id] || {}, v = el.dataset.v, au = finAuto(e); if (v === au) delete o.fin; else o.fin = v || "-"; if (Object.keys(o).length) CS[id] = o; else delete CS[id]; saveCS(); break; } // « Par défaut » sur une carte à finition d'office = la refuser
       case "info": { GSEM = null; UI.info = !UI.info; saveUI(); const e = UI.info && carteVue(); if (e) ventesLire(e.card.id, rarOf(e)); break; }
       case "vinfo": if (!VEND) return; GSEM = null; VEND.dep = !VEND.dep; if (VEND.dep && DB[VEND.id]) ventesLire(DB[VEND.id].card.id, rarOf(DB[VEND.id])); return; // dernières ventes : une demande, comme dans la fiche
@@ -149,7 +150,7 @@
       case "recycle": { if (busy) return; const KP = v.dup ? dupInfo().keep : null, ids = [...SEL].filter(id => DB[id] && !DB[id].starred && !(v.dup && (DB[id].count || 1) > 1) && !(KP && KP.has(id))).slice(0, RMAX); if (!ids.length) { toast("Rien à recycler."); return; } busy = true; render();
         recycle(ids).then(j => { ids.forEach(id => { if (!DB[id]) SEL.delete(id); }); const left = [...SEL].filter(id => DB[id] && !DB[id].starred).length; toast(`${nCart(j.discarded_count ?? ids.length)} recyclée(s)${j.balance != null ? " · solde " + nf(j.balance) : ""}${left ? `\n${left} encore sélectionnée${left > 1 ? "s" : ""}` : ""}`); if (!left) { SEL = new Set(); actSheet = null; } }).catch(err => toast(err.message, 0, err)).finally(() => { busy = false; render(); }); return; }
       case "dtst": edit(L => { L[dSize].tags = true; L[dSize].tstyle = el.dataset.v; }); break;
-      case "dimg": edit(L => { L[dSize][el.dataset.k] = el.dataset.v; }); break;
+      case "dimg": edit(L => { const z = L[dSize], k = el.dataset.k, v = el.dataset.v; if (k === "bg" && !v) delete z[k]; else z[k] = v; }); break;
       case "dfav": SFAV = !SFAV; break;
       case "dsample": SAMPLE = el.dataset.v; break;
       case "sellsite": { // appui long sur ₩ : vendre sur WikiMasters (la vente se fait dans la fenêtre du site)

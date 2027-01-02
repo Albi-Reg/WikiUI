@@ -108,7 +108,7 @@
   const feAddHTML = () => { const k = FED.add, f = fl(); return addSheet(FLK[k], Object.entries(FLB[k]).filter(([b]) => !f[k].includes(b) && (k !== "acts" || feDispo(b))), "feput", "feaddx"); };
   /* les barres d'une carte, dans l'agencement du joueur : fiche du site (13-site.js) et file de prix */
   function ficheBars(e) {
-    const c = e.card, r = rarOf(e), cs = CS[c.id] || {}, fin = finOf(e), auto = finAuto(e), f = fl(), ed = !!FED;
+    imgQuitte(e.card.id); const c = e.card, r = rarOf(e), fin = finOf(e), auto = finAuto(e), f = fl(), ed = !!FED;
     // en édition, chaque bloc devient une case à toucher ; son contenu est inactif (pas de recyclage par erreur)
     const at = (k, b, cl) => { const on = FED.sel === k + "|" + b; return `class="${cl ? cl + " " : ""}eb${on ? " sel" : ""}" data-a="fesel" data-k="${k}" data-b="${b}" role="button" aria-pressed="${on}" aria-label="${FLB[k][b]}"`; };
     const pst = (k, b, stack) => ed && FED.sel === k + "|" + b ? feBlk(f, k, b, stack) : "";
@@ -118,9 +118,9 @@
       return `<div class="facts ${v ? "fv" : "fb"}">${l.map(b => ed && f.acts.includes(b) ? `<div ${at("acts", b, feNa(b, e) ? "na" : "")}><div class="ebi" inert>${A[b]}</div>${pst("acts", b, v)}</div>` : feNa(b, e) ? feOff(A[b], b) : A[b]).join("")}</div>`; };
     const tags = v => v ? `<div class="fcol${f.n > 1 ? " c2" : ""}">${okb}<div class="ftags">${ficheTags(e, prop, f.n > 1, alt)}</div></div>` : `<div class="ftags trow fb" style="--tn:${f.n}">${okb}${ficheTags(e, prop, false, alt)}</div>`;
     const style = v => `<section class="fstyle${v ? " fv" : ""}">
-        ${hasImg(e) ? ficheImgCtl(e, cs) : ""}
+        ${hasImg(e) ? ficheImgCtl(e) : ""}
         <div class="strip">${[e.is_shiny ? [SHY, "Shiny"] : ["", "Par défaut"]].concat(finsV().map(f => [f.id, f.nom])).map(([v, l]) => { const au = v && v === auto, k = v ? finFace(finBy(v)) : { c: " fp", h: "Par défaut · " + (fondNom(r) || r) }; return `<button class="chip fro${k.c}${fin === v ? " on" : ""}" data-a="csfin" data-v="${v}"${au ? ` title="Appliquée d'office (${v === SHY ? "carte shiny" : "étiquette ou thème"})"` : ""}>${k.h}${au ? " <small>auto</small>" : ""}</button>`; }).join("")}</div>
-      </section>`;
+      </section>${v ? "" : ficheImgPan(e)}`;
     const mkt = v => {
       const M = ficheMkt(e), top = v ? [] : f.mkt.slice(0, 3), rest = f.mkt.slice(top.length), open = ed || !!UI.info;
       const tiles = rest.map(b => { const B = M.b[b]; if (!ed && B.no) return ""; const T = ed && B.t.length !== 1 ? [[B.s[0], B.s[1]]] : B.t; // en édition : une seule tuile par bloc, même vide
@@ -150,8 +150,8 @@
     const L = ficheList(), i = L.findIndex(x => x.id === ficheId);
     const { f, ed, show, vs, bar, off } = ficheBars(e);
     const pen = `<div class="fpen">${penHTML(ed, "fe", "la fiche")}</div>`;
-    const main = `<div class="fmain"><div class="fcard"><div class="fcw">${card(e, false)}</div>${ed ? pen : ""}</div>${vs.map(k => bar(k, true)).join("")}</div>` + (ed ? f.order.filter(k => !vs.includes(k)).map(k => f.hide.includes(k) ? off(k) : bar(k)) : show.filter(k => !vs.includes(k)).map(k => bar(k))).join("");
-    return `<div class="fiche qm${ed ? " ed" : ""}">
+    const main = `<div class="fmain"><div class="fcard"><div class="fcw">${card(e, false)}</div>${ed ? pen : ""}</div>${vs.map(k => bar(k, true)).join("")}</div>${vs.includes("style") ? ficheImgPan(e) : ""}` + (ed ? f.order.filter(k => !vs.includes(k)).map(k => f.hide.includes(k) ? off(k) : bar(k)) : show.filter(k => !vs.includes(k)).map(k => bar(k))).join("");
+    return `<div class="fiche qm${ed ? " ed" : ""}${!ed && IMO && hasImg(e) ? " ri" : ""}">
       ${(L => L.length ? `<div class="lkb">Souhaitée par ${L.map(esc).join(", ")}</div>` : "")(wishBy(e.card))}
       ${ASIDE[e.id] && ASIDE[e.id].part ? `<div class="lkb">🔒 Un de tes ${e.count} exemplaires est en vente. ${saleTime(ASIDE[e.id])}.</div>` : ""}
       ${ed ? `<div class="fscr">${main}<p class="sm fhelp"><b>${FEN[fePre()]}</b> : ce réglage ne vaut que pour cet écran.<br>Touche un bouton ou une info pour le déplacer ou le retirer.</p></div>` : main + pen}

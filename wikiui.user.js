@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WikiUI — surcouche WikiMasters
 // @namespace    https://github.com/Albi-Reg/WikiUI
-// @version      0.78.0
+// @version      0.79.0
 // @description  Collection personnalisable, vues enregistrables, fiche carte tactile et prix moyens mémorisés pour WikiMasters. Ne joue jamais à ta place.
 // @match        https://www.wiki-masters.com/*
 // @match        https://wiki-masters.com/*
@@ -261,6 +261,10 @@
   }
   /* CS[id].fin : finition choisie pour cette carte, « - » = aucune (refuse celle d'office), absent = automatique */
   function finOf(e) { const c = CS[e.card.id], x = c && c.fin; return x === "-" && !e.is_shiny ? "" : x && x !== "-" && finBy(x) ? x : finAuto(e); }
+  /* réglages de l'image de CETTE carte (0.79) : essai en cours (IMR, pas encore enregistré), sinon ceux de CS */
+  const IMK = ["img", "fit", "anc", "zoom", "bg", "bgc"], csImg = id => { const c = CS[id] || {}, o = {}; for (const k of IMK) if (c[k] !== undefined) o[k] = c[k]; return o; };
+  let IMR = null, IMO = false; // IMO : options dépliées sous les styles
+  const csOf = id => { if (!IMR || IMR.id !== id) return CS[id]; const o = { ...CS[id] }; for (const k of IMK) delete o[k]; return Object.assign(o, IMR.o); };
   const LKE = e => mixLook(LK(rarOf(e)), FK(finOf(e)));
   /* étiquette ou thème supprimé (to vide) ou fusionné dans un autre : les liens suivent */
   function finRelink(k, id, to) { let n = 0; for (const f of D.fins) if (f[k].includes(id)) { f[k] = [...new Set(f[k].map(x => x === id ? to : x).filter(Boolean))]; n++; } if (n) saveDesign(); }
@@ -303,7 +307,7 @@
   /* fond : name = « r-SR » (apparence de la rareté) ou nom d'un préréglage (style propre à une carte) ; une carte ne porte jamais les deux */
   function fondCSS(name, f) {
     const sel = `#wcx .cd.f-${name}`, ton = f.tex === "rarete" ? `color-mix(in srgb,var(--mdt) ${Math.round(8 + f.texO * 36)}%,${f.paper})` : f.paper, base = METAUX.has(matOf(f)) ? metalCSS(ton) : f.alpha < 1 ? mix(ton, f.alpha * 100) : ton, t0 = texLayer(f), t = t0 && /^(rarete|courbes)$/.test(f.tex) ? `linear-gradient(transparent 60%,${mix(ton, 42)} 72%),${t0}` : t0, [sh, sz, an] = shineOf(f);
-    return `${sel}{--paper:${t ? t + "," : ""}${base};--ink:${f.ink};--soft:${mix(f.ink, 62)};--stat:${mix(f.ink, 9)};--line:${mix(f.ink, 22)};--shine:${sh};--blend:${f.blend};--so:${f.shine === "paillettes" ? 1 : f.shO}}
+    return `${sel}{--paper:${t ? t + "," : ""}${base};--ink:${f.ink};--soft:${mix(f.ink, 62)};--stat:${mix(f.ink, 9)};--line:${mix(f.ink, 22)};${t && !f.glass ? `--imf:color-mix(in srgb,${f.ink} 9%,${ton});` : ""}--shine:${sh};--blend:${f.blend};--so:${f.shine === "paillettes" ? 1 : f.shO}}
 ${sel} .sh{background-size:${sz};animation:${f.anim ? an : "none"}}
 ${METAUX.has(matOf(f)) ? `${sel}.mini{--paper:${t ? t + "," : ""}${metalCSS(ton, true)}}\n` : ""}${f.glass ? `${sel}.mini{--paper:${lum(f.ink) > 0.5 ? "linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.08)),rgba(24,27,33,.5)" : "rgba(255,255,255,.62)"}}
 ${sel}.mini .sh,${sel}.mini .im::after{display:none}
@@ -1525,16 +1529,34 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     }
     if (t) { b.classList.add("tr"); b.classList.toggle("cl", t === 2); }
   }
-  document.addEventListener("load", ev => { if (ev.target.tagName === "IMG") imgLue(ev.target); }, true);
+  /* couleurs d'une image (0.79), pour le fond « Couleur unie » : b = celle de ses bords (image à bords transparents : notre fond clair ou foncé), l = ses couleurs principales.
+     IMGC (wcx:imgc) retient les bords ; les couleurs ne servent qu'aux pastilles sous la carte, gardées le temps de la page */
+  const IMGC = new Map(load("imgc", [])), PALS = new Map(); let IMCs = 0;
+  function imgCoul(im) {
+    try {
+      const n = 48, v = document.createElement("canvas"), x = v.getContext("2d", { willReadFrequently: true }); v.width = v.height = n; x.imageSmoothingEnabled = false; x.drawImage(im, 0, 0, n, n); const p = x.getImageData(0, 0, n, n).data, T = new Map(), B = new Map(); let nb = 0, no = 0, lu = 0, s = 0;
+      const plus = (M, i) => { const k = (p[i] >> 4) << 8 | (p[i + 1] >> 4) << 4 | p[i + 2] >> 4, o = M.get(k) || [0, 0, 0, 0]; o[0] += p[i]; o[1] += p[i + 1]; o[2] += p[i + 2]; o[3]++; M.set(k, o); };
+      for (let y = 0; y < n; y++) for (let c = 0; c < n; c++) { const i = (y * n + c) * 4, bd = y < 2 || c < 2 || y >= n - 2 || c >= n - 2, op = p[i + 3] > 200; if (bd) nb++; if (!op) continue; plus(T, i); lu += p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11; s++; if (bd) { no++; plus(B, i); } }
+      const moy = o => [0, 1, 2].map(j => o[j] / o[3]), hex = c => "#" + c.map(z => Math.round(z).toString(16).padStart(2, "0")).join("").toUpperCase(), tri = M => [...M.values()].sort((a, b) => b[3] - a[3]), L = [];
+      for (const o of tri(T)) { const c = moy(o), q = L.find(z => Math.hypot(z.c[0] - c[0], z.c[1] - c[1], z.c[2] - c[2]) < 56); if (q) q.n += o[3]; else L.push({ c, n: o[3] }); }
+      return { b: no < nb / 2 ? s && lu / s > 215 ? "#2A2D33" : "#E9E6DF" : hex(moy(tri(B)[0])), l: L.filter(z => z.n > s * .015).sort((a, b) => b.n - a.n).slice(0, 5).map(z => hex(z.c)) };
+    } catch (_) { return null; } // image illisible : le fond reste celui du papier
+  }
+  const bordDe = u => IMGC.get(imgCle(imgSrc(u))) || "";
+  function bordMis(k, h) { if (IMGC.get(k) === h) return; IMGC.set(k, h); while (IMGC.size > 3000) IMGC.delete(IMGC.keys().next().value); clearTimeout(IMCs); IMCs = setTimeout(() => store("imgc", [...IMGC]), 1500); }
+  function imgBord(im) { const b = im.parentNode; if (!b || !b.classList || !b.classList.contains("un") || b.style.getPropertyValue("--ibg") || !im.naturalWidth) return; const k = imgCle(imgSrc(im.dataset.raw || im.src)); let h = IMGC.get(k); if (!h) { const c = imgCoul(im); if (!c) return; bordMis(k, h = c.b); } b.style.setProperty("--ibg", h); }
+  let BOT = 0; const bordsBientot = () => { if (!BOT) BOT = setTimeout(() => { BOT = 0; for (const im of document.querySelectorAll(".cd .im.un>img")) imgBord(im); }, 120); }; // image déjà chargée quand le réglage change : pas d'évènement load
+  function palette(u) { const k = imgCle(imgSrc(u)); if (!PALS.has(k)) { PALS.set(k, null); const im = new Image(); im.onload = () => { const c = imgCoul(im); if (!c) return; PALS.set(k, c); bordMis(k, c.b); apresLu(); }; im.src = prox(u); } return PALS.get(k); }
+  document.addEventListener("load", ev => { if (ev.target.tagName === "IMG") { imgLue(ev.target); imgBord(ev.target); } }, true);
   function card(e, mini, ff) {
     const c = e.card, r = rarOf(e), p = priceOf(e);
-    const cs = ff == null ? CS[c.id] : null, fi = ff == null ? finOf(e) : ff, fin = fi || "r-" + r, bon = mini ? D.badges.mini : D.badges.big, lk = mixLook(LK(r), fi && FK(fi));
+    const cs = ff == null ? csOf(c.id) : null, fi = ff == null ? finOf(e) : ff, fin = fi || "r-" + r, bon = mini ? D.badges.mini : D.badges.big, lk = mixLook(LK(r), fi && FK(fi));
     const bl = sensOf(c), z = mini ? lk.mini : lk.big, hi = hasImg(e);
-    let fm = (cs && cs.img) || z.img || "auto"; if (!["auto", "half", "full"].includes(fm)) fm = "auto"; const zc = mini && cs && (cs.zoom || cs.fit || cs.anc) ? lk.big : z, fit = (cs && cs.fit) || zc.fit || "auto", anc = (cs && cs.anc) || zc.anc || "center"; // image réglée dans la fiche : la vignette reprend le cadrage de la grande carte
+    let fm = (cs && cs.img) || z.img || "auto"; if (!["auto", "half", "full"].includes(fm)) fm = "auto"; const zc = mini && cs && (cs.zoom || cs.fit || cs.anc || cs.bg) ? lk.big : z, fit = (cs && cs.fit) || zc.fit || "auto", anc = (cs && cs.anc) || zc.anc || "center", zm = +((cs && cs.zoom) || zc.zoom) || 1, bg = (cs && cs.bg) || zc.bg || "", flou = bg === "flou" || !bg && (fit === "contain" || zm < 1), ibg = bg === "uni" ? cs && cs.bg === "uni" && cs.bgc || bordDe(c.image_url) : ""; if (bg === "uni" && !ibg && hi) bordsBientot(); // image réglée dans la fiche : la vignette reprend le cadrage de la grande carte
     const ic = hi ? ` i-${fm} fit-${fit} an-${anc}${fm === "full" ? " sc-" + (z.scrim || "1") : ""}` : " i-auto";
     const LY = cardLayout(e, z, mini), bq = bmode(z, "bq", bon), bv = bmode(z, "bv", bon), sv = !p && sansVente(e), vr = (!!p || sv) && z.price !== false, fv = k => e.starred && favHas(z, k), sts = z.sts || "all";
     return `<div class="cd${bl ? " bl" : ""} r-${r} f-${fin}${lum(lk.fond.ink) > 0.5 ? " dk" : ""}${mini ? " mini" : ""}${cs && cs.fin && fi ? " cust" : ""}${fv("frame") ? " fvf" : ""}${e.starred ? favCls(lk.big.favc) : ""}${fv("dia") && sts === "off" ? " dlo" : ""}${ic}"><div class="pp">
-      ${hasImg(e) ? `<div class="im${cs && cs.zoom < 1 ? " zo" : ""}${fit === "auto" ? imgAuto(c.image_url) : ""}"${fit === "contain" || (cs && cs.zoom) ? ` style="${fit === "contain" || cs.zoom < 1 ? `--bg:url('${esc(prox(c.image_url))}');` : ""}${cs && cs.zoom ? `--zm:${cs.zoom};--zo:${fit === "auto" ? "8%" : anc === "top" ? "0%" : anc === "bottom" ? "100%" : "50%"}` : ""}"` : ""}><img loading="lazy" decoding="async" alt="" src="${esc(prox(c.image_url))}" data-raw="${esc(c.image_url)}"></div>` : (T => `<div class="im ta" style="--tc:${T[1]}" title="${T[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${T[3]}</svg></div>`)(typeOf(c))}
+      ${hasImg(e) ? `<div class="im${zm < 1 ? " zo" : ""}${bg ? { flou: " fl", uni: " un", non: " no" }[bg] || "" : ""}${fit === "auto" ? imgAuto(c.image_url) : ""}"${(S => S ? ` style="${S}"` : "")((flou ? `--bg:url('${esc(prox(c.image_url))}');` : "") + (ibg ? `--ibg:${ibg};` : "") + (zm !== 1 ? `--zm:${zm};--zo:${fit === "auto" ? "8%" : anc === "top" ? "0%" : anc === "bottom" ? "100%" : "50%"}` : ""))}><img loading="lazy" decoding="async" alt="" src="${esc(prox(c.image_url))}" data-raw="${esc(c.image_url)}"></div>` : (T => `<div class="im ta" style="--tc:${T[1]}" title="${T[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${T[3]}</svg></div>`)(typeOf(c))}
       ${hi && fm === "full" && String(z.scrim || "1") !== "0" ? `<i class="scr s${z.scrim || "1"}"></i>` : ""}<div class="nm${LY.ns !== 1 ? " ns" : ""}"${LY.ns !== 1 ? ` style="font-size:${(z.nsz * LY.ns).toFixed(3)}em"` : ""}>${esc(c.wikipedia_title)}</div>
       ${LY.dl ? `<div class="ca" style="-webkit-line-clamp:${LY.dl}">${esc(c._tx || c.category || "")}</div>` : ""}
       ${tagLine(e.tags || [], mini, z.tstyle)}
@@ -1630,7 +1652,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées)." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.78.0";
+  const APPV = "0.79.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
@@ -1881,7 +1903,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   function dset(p, v, t) {
     if (t === "n") v = +v; else if (t === "b") v = v === true || v === "true";
     const [a, b] = p.split(".");
-    if (b && "RFTZ".includes(a)) { edit(L => { lkPart(L, a)[b] = v; if (a === "T") L.typo.preset = ""; }); return; }
+    if (b && "RFTZ".includes(a)) { edit(L => { lkPart(L, a)[b] = v; if (p === "Z.zoom" && v === 1) delete lkPart(L, a)[b]; if (a === "T") L.typo.preset = ""; }); return; }
     if (b && D[a] && typeof D[a] === "object") D[a][b] = v; else D[a] = v;
     saveDesign(); applyDesignSoon();
   }
@@ -1910,7 +1932,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   }
   /* 💾 : appui long = l'onglet affiché, copié dans toutes les raretés (jamais toute l'apparence : les cadres resteraient les mêmes partout) */
   const TABN = { img: "Images", elem: "Éléments et texte", cadre: "Cadre", fond: "Fond" }, FTAB = "fin"; // Options : seulement quand on règle un style
-  const ZTAB = { img: ["img", "fit", "anc", "scrim"], elem: ["title", "desc", "nsz", "stat", "tag", "dlh", "fav", "favc", "tags", "tstyle", "price", "rarb", "rbk", "bq", "qbk", "bv", "vbk", "sts"] };
+  const ZTAB = { img: ["img", "fit", "anc", "zoom", "bg", "scrim"], elem: ["title", "desc", "nsz", "stat", "tag", "dlh", "fav", "favc", "tags", "tstyle", "price", "rarb", "rbk", "bq", "qbk", "bv", "vbk", "sts"] };
   function copyTab(tab, from, to) {
     for (const z of ["big", "mini"]) for (const k of ZTAB[tab] || []) if (from[z][k] === undefined) delete to[z][k]; else to[z][k] = from[z][k];
     if (tab === "elem") { to.typo = clone(from.typo); to.fond.paper = from.fond.paper; to.fond.ink = from.fond.ink; }
@@ -1947,7 +1969,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* nouvelle finition : copie complète de ce qui est affiché (tous les onglets sauf le cadre), à renommer et à lier dans l'onglet Finition */
   function finNew() {
     const L = clone(EL()), look = { fond: L.fond, typo: L.typo };
-    const def = { img: "auto", fit: "auto", anc: "center", scrim: "1", favc: "", tstyle: "line", rbk: false, qbk: false, vbk: false, sts: "all" };
+    const def = { img: "auto", fit: "auto", anc: "center", zoom: 1, bg: "", scrim: "1", favc: "", tstyle: "line", rbk: false, qbk: false, vbk: false, sts: "all" };
     for (const s of ["big", "mini"]) { const z = look[s] = {}, on = s === "mini" ? D.badges.mini : D.badges.big; for (const k of Object.values(ZTAB).flat()) { const v = L[s][k] !== undefined ? L[s][k] : k === "bq" || k === "bv" ? bmode(L[s], k, on) : def[k]; if (v !== undefined) z[k] = v; } }
     let n = 1; const nom = () => "Ma finition" + (n > 1 ? " " + n : ""); while (D.fins.some(f => f.nom === nom())) n++;
     const f = { id: "x" + Date.now().toString(36), nom: nom(), look: finLook(look), tags: [], themes: [] };
@@ -1968,7 +1990,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   function fontLooks(to) { for (const L of [...Object.values(D.look), ...Object.values(DR), ...D.fins.map(f => f.look), ...Object.values(FDR)]) if (L.typo && L.typo.preset === "Ma police") L.typo = Object.assign({ preset: to }, TPRE[to]); saveDesign(); saveDR(); saveFDR(); applyDesign(); }
   let dRaf = 0;
   const applyDesignSoon = () => { if (dRaf) return; dRaf = requestAnimationFrame(() => { dRaf = 0; applyDesign(); }); };
-  const dfmt = (v, st, p) => p === "Z.desc" && +v >= TXTMAX ? "Tout" : (+v).toFixed(st < 0.1 ? 2 : st < 1 ? 1 : 0);
+  const dfmt = (v, st, p) => p === "Z.zoom" ? Math.round(v * 100) + " %" : p === "Z.desc" && +v >= TXTMAX ? "Tout" : (+v).toFixed(st < 0.1 ? 2 : st < 1 ? 1 : 0);
   const drng = (p, l, min, max, st, u) => `<label class="rng"><span>${l}</span><input type="range" min="${min}" max="${max}" step="${st}" value="${getD(p)}" data-dp="${p}" data-t="n"><b>${dfmt(getD(p), st, p)}${u || ""}</b></label>`;
   const dchip = (p, v, l, t, on) => `<button class="chip${(on != null ? on : String(getD(p)) === String(v)) ? " on" : ""}" data-a="dset" data-p="${p}" data-v="${v}" data-t="${t || ""}">${l}</button>`;
   const QUICK = ["#FFFFFF", "#FBFAF7", "#F2EDE2", "#E9C46A", "#D98C5C", "#B8BEC6", "#7CC8FF", "#8CF0B4", "#FF7EB6", "#1D2B4A", "#14121C", "#000000"];
@@ -1979,18 +2001,45 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   let SFAV = true; // aperçu avec ou sans favori (non enregistré)
   let SAMPLE = "real"; // carte d'exemple de l'aperçu (Développeur > Outils)
   const SAMPLES = [["real", "Vraie carte"], ["long", "Textes longs"], ["max", "Stats et prix max"], ["noimg", "Sans image"], ["short", "Minimale"]];
-  /* fiche : Format, Cadrage et Zoom en boutons icônes (liste native au toucher) */
   const SVGI = p => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
   const FMI = { auto: SVGI('<rect x="5" y="3" width="14" height="18" rx="2"/><rect x="7.5" y="5.5" width="9" height="8" rx="1" fill="currentColor" stroke="none"/><path d="M8 16.5h8M8 18.5h5"/>'), half: SVGI('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 12h14V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z" fill="currentColor" stroke="none"/><path d="M8 15.5h8M8 18h5"/>'), full: SVGI('<rect x="5" y="3" width="14" height="18" rx="2" fill="currentColor"/><path d="M8 16.5h8M8 18.5h5" stroke="#111316"/>') };
   const FTI = { auto: SVGI('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8.5 15.5l3.5-8 3.5 8M9.8 12.8h4.4"/>'), cover: SVGI('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6" /><circle cx="16" cy="9" r="1.5" fill="currentColor"/>'), contain: SVGI('<rect x="3" y="5" width="18" height="14" rx="2" stroke-dasharray="2 2.2"/><rect x="7" y="7.5" width="10" height="9" rx="1"/><path d="M7 14l3-3 2.5 2.5L17 9"/>') };
   const ANI = { top: "↑", center: "", bottom: "↓" };
-  const ZMI = SVGI('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5"/>');
-  function ficheImgCtl(e, cs) {
-    const z = LKE(e).big, fm = ["auto", "half", "full"].includes(cs.img) ? cs.img : ["auto", "half", "full"].includes(z.img) ? z.img : "auto", fit = cs.fit || z.fit || "auto", anc = fit === "auto" ? "center" : cs.anc || z.anc || "center", zm = cs.zoom || 1;
-    const sel = (c, lbl, opts, cur) => `<select class="fsel" data-c="${c}" aria-label="${lbl}">${opts.map(([k, l]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${l}</option>`).join("")}</select>`;
-    return `<label class="fic${cs.img ? " own" : ""}" title="Format de l'image">${FMI[fm]}${sel("cimg", "Format de l'image de cette carte", [["", "Format : réglage général"], ["auto", "Remplit"], ["half", "Demi-carte"], ["full", "Full art"]], cs.img || "")}</label>`
-      + `<label class="fic${cs.fit ? " own" : ""}" title="Cadrage de l'image">${FTI[fit] || FTI.cover}${ANI[anc] ? `<b>${ANI[anc]}</b>` : ""}${sel("cfit", "Cadrage de l'image de cette carte", [["", "Cadrage : réglage général"], ["auto|center", "Auto"], ["cover|center", "Remplit"], ["cover|top", "Remplit ↑"], ["cover|bottom", "Remplit ↓"], ["contain|center", "S'adapte"], ["contain|top", "S'adapte ↑"], ["contain|bottom", "S'adapte ↓"]], cs.fit ? cs.fit + "|" + (cs.anc || "center") : "")}</label>`
-      + `<label class="fic${cs.zoom ? " own" : ""}" title="Zoom de l'image">${ZMI}${zm !== 1 ? `<b>${Math.round(zm * 100)}</b>` : ""}${sel("czoom", "Zoom de l'image de cette carte", [["", "Zoom : 100 %"], ["0.7", "70 %"], ["0.8", "80 %"], ["0.9", "90 %"], ["1.1", "110 %"], ["1.2", "120 %"], ["1.3", "130 %"], ["1.4", "140 %"], ["1.5", "150 %"]], cs.zoom ? String(cs.zoom) : "")}</label>`;
+  /* réglages de l'image sous une carte (0.79) : ⋯ déplie le panneau ; on essaie sur la carte, 💾 garde pour CETTE carte seulement, ↺ annule l'essai, sinon rend la carte à son style.
+     Pour toute une rareté ou un style : l'écran des cartes > Images */
+  const BGN = { flou: "Image floue", uni: "Couleur unie", non: "Transparent" };
+  const imgVu = e => { const z = LKE(e).big, c = csOf(e.card.id) || {}, fit = c.fit || z.fit || "auto", bg = c.bg || z.bg || ""; return { img: [c.img, z.img].find(x => FMI[x]) || "auto", fit, anc: c.anc || z.anc || "center", zoom: +(c.zoom || z.zoom) || 1, bg: bg || (fit === "auto" && (+(c.zoom || z.zoom) || 1) >= 1 && imgAuto(e.card.image_url) ? "uni" : "flou"), bgc: bg === "uni" && c.bg === "uni" && c.bgc || "" }; };
+  function imgMet(e, fn) { const id = e.card.id, z = LKE(e).big, o = IMR && IMR.id === id ? { ...IMR.o } : csImg(id); fn(o);
+    if (o.img === (z.img || "auto")) delete o.img; if (o.fit === "auto") delete o.anc; if (o.fit && o.fit === (z.fit || "auto") && (o.fit === "auto" || o.anc === (z.anc || "center"))) { delete o.fit; delete o.anc; }
+    if (o.zoom && o.zoom === (+z.zoom || 1)) delete o.zoom; if (o.bg && o.bg !== "uni" || !o.bg) delete o.bgc; if (o.bg && o.bg === z.bg && !o.bgc) delete o.bg;
+    IMR = same(o, csImg(id)) ? null : { id, o }; }
+  function imgGarde(id, o) { const c = { ...CS[id] }; for (const k of IMK) delete c[k]; Object.assign(c, o); if (Object.keys(c).length) CS[id] = c; else delete CS[id]; IMR = null; saveCS(); }
+  function imgQuitte(id) { if (IMR && IMR.id !== id) { IMR = null; toast("Réglages de l'image pas enregistrés"); } } // carte quittée : l'essai est abandonné
+  function ficheImg(a, d) {
+    const e = ficheId ? DB[ficheId] || carteVue() : carteVue(); if (!e) return; const id = e.card.id, V = imgVu(e);
+    if (a === "imo") IMO = !IMO;
+    else if (a === "imsave") { if (!IMR) return; imgGarde(id, IMR.o); toast(`Image réglée : ${mCard(e)}`); }
+    else if (a === "imreset") { if (IMR) IMR = null; else { imgGarde(id, {}); toast(`Comme son style : ${mCard(e)}`); } }
+    else imgMet(e, o => {
+      if (d.k === "img") o.img = d.v;
+      if (d.k === "fit") { const A = ["center", "top", "bottom"]; o.anc = d.v !== "auto" && V.fit === d.v ? A[(A.indexOf(V.anc) + 1) % 3] : "center"; o.fit = d.v; } // retoucher le cadrage choisi : centre, haut, bas
+      if (d.k === "zoom") o.zoom = Math.round(Math.min(1.5, Math.max(.7, V.zoom + +d.v)) * 10) / 10;
+      if (d.k === "bg") o.bg = d.v;
+      if (d.k === "bgc") { o.bg = "uni"; if (d.v) o.bgc = d.v; else delete o.bgc; } });
+  }
+  function ficheImgCtl(e) {
+    const own = Object.keys(csImg(e.card.id)).length > 0, es = !!IMR;
+    return `<button class="fic${own || es ? " own" : ""}" data-a="imo" aria-expanded="${IMO}" aria-label="Réglages de l'image">${SVGI('<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>')}</button>`
+      + (IMO || es ? `<button class="fic ic${es ? " own" : ""}" data-a="imsave"${es ? "" : " disabled"} aria-label="Enregistrer pour cette carte">${IC.disk}</button><button class="fic ic" data-a="imreset"${es || own ? "" : " disabled"} aria-label="${es ? "Annuler l'essai" : "Comme son style"}">${IC.undo}</button>` : "");
+  }
+  function ficheImgPan(e) {
+    if (!IMO || FED || !hasImg(e)) return ""; const V = imgVu(e), b = (k, v, h, al, on, c) => `<button class="${c || "ri"}${on ? " on" : ""}" data-a="im" data-k="${k}" data-v="${v}" aria-pressed="${!!on}" aria-label="${al}">${h}</button>`;
+    const P = V.bg === "uni" ? palette(e.card.image_url) : null, pas = (v, h, off) => `<button class="rz" data-a="im" data-k="zoom" data-v="${v}"${off ? " disabled" : ""} aria-label="${v < 0 ? "Réduire" : "Agrandir"}">${h}</button>`;
+    return `<div class="fri"><div>${[["auto", "L'image remplit la place libre"], ["half", "Demi-carte"], ["full", "Full art"]].map(([k, l]) => b("img", k, FMI[k], l, V.img === k)).join("")}</div>
+      <div>${[["auto", "Cadrage auto"], ["cover", "Remplit"], ["contain", "S'adapte"]].map(([k, l]) => b("fit", k, FTI[k] + (k !== "auto" && V.fit === k && ANI[V.anc] ? `<b>${ANI[V.anc]}</b>` : ""), l + (k !== "auto" && V.fit === k ? { top: ", calé en haut", center: ", centré", bottom: ", calé en bas" }[V.anc] : ""), V.fit === k)).join("")}</div>
+      <div>${pas(-.1, "−", V.zoom <= .7)}<span>${Math.round(V.zoom * 100)} %</span>${pas(.1, "+", V.zoom >= 1.5)}</div>
+      <div>${Object.entries(BGN).map(([k, l]) => b("bg", k, `<i class="bg-${k}"${k === "uni" && (V.bgc || bordDe(e.card.image_url)) ? ` style="background:${V.bgc || bordDe(e.card.image_url)}"` : ""}></i>`, l, V.bg === k)).join("")}</div>
+      ${P ? `<div class="rc">${b("bgc", "", `<i style="background:${P.b}"></i>Auto`, "Couleur des bords", !V.bgc, "ra")}${[...new Set([...P.l, ...(V.bgc ? [V.bgc] : [])])].map(c => b("bgc", c, `<i style="background:${c}"></i>`, "Fond " + c, V.bgc === c, "rp")).join("")}</div>` : ""}</div>`;
   }
   function sampleFor(r) {
     const b = sampleBase(r); if (SAMPLE === "real") return b;
@@ -2132,7 +2181,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   const feAddHTML = () => { const k = FED.add, f = fl(); return addSheet(FLK[k], Object.entries(FLB[k]).filter(([b]) => !f[k].includes(b) && (k !== "acts" || feDispo(b))), "feput", "feaddx"); };
   /* les barres d'une carte, dans l'agencement du joueur : fiche du site (13-site.js) et file de prix */
   function ficheBars(e) {
-    const c = e.card, r = rarOf(e), cs = CS[c.id] || {}, fin = finOf(e), auto = finAuto(e), f = fl(), ed = !!FED;
+    imgQuitte(e.card.id); const c = e.card, r = rarOf(e), fin = finOf(e), auto = finAuto(e), f = fl(), ed = !!FED;
     // en édition, chaque bloc devient une case à toucher ; son contenu est inactif (pas de recyclage par erreur)
     const at = (k, b, cl) => { const on = FED.sel === k + "|" + b; return `class="${cl ? cl + " " : ""}eb${on ? " sel" : ""}" data-a="fesel" data-k="${k}" data-b="${b}" role="button" aria-pressed="${on}" aria-label="${FLB[k][b]}"`; };
     const pst = (k, b, stack) => ed && FED.sel === k + "|" + b ? feBlk(f, k, b, stack) : "";
@@ -2142,9 +2191,9 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       return `<div class="facts ${v ? "fv" : "fb"}">${l.map(b => ed && f.acts.includes(b) ? `<div ${at("acts", b, feNa(b, e) ? "na" : "")}><div class="ebi" inert>${A[b]}</div>${pst("acts", b, v)}</div>` : feNa(b, e) ? feOff(A[b], b) : A[b]).join("")}</div>`; };
     const tags = v => v ? `<div class="fcol${f.n > 1 ? " c2" : ""}">${okb}<div class="ftags">${ficheTags(e, prop, f.n > 1, alt)}</div></div>` : `<div class="ftags trow fb" style="--tn:${f.n}">${okb}${ficheTags(e, prop, false, alt)}</div>`;
     const style = v => `<section class="fstyle${v ? " fv" : ""}">
-        ${hasImg(e) ? ficheImgCtl(e, cs) : ""}
+        ${hasImg(e) ? ficheImgCtl(e) : ""}
         <div class="strip">${[e.is_shiny ? [SHY, "Shiny"] : ["", "Par défaut"]].concat(finsV().map(f => [f.id, f.nom])).map(([v, l]) => { const au = v && v === auto, k = v ? finFace(finBy(v)) : { c: " fp", h: "Par défaut · " + (fondNom(r) || r) }; return `<button class="chip fro${k.c}${fin === v ? " on" : ""}" data-a="csfin" data-v="${v}"${au ? ` title="Appliquée d'office (${v === SHY ? "carte shiny" : "étiquette ou thème"})"` : ""}>${k.h}${au ? " <small>auto</small>" : ""}</button>`; }).join("")}</div>
-      </section>`;
+      </section>${v ? "" : ficheImgPan(e)}`;
     const mkt = v => {
       const M = ficheMkt(e), top = v ? [] : f.mkt.slice(0, 3), rest = f.mkt.slice(top.length), open = ed || !!UI.info;
       const tiles = rest.map(b => { const B = M.b[b]; if (!ed && B.no) return ""; const T = ed && B.t.length !== 1 ? [[B.s[0], B.s[1]]] : B.t; // en édition : une seule tuile par bloc, même vide
@@ -2174,8 +2223,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     const L = ficheList(), i = L.findIndex(x => x.id === ficheId);
     const { f, ed, show, vs, bar, off } = ficheBars(e);
     const pen = `<div class="fpen">${penHTML(ed, "fe", "la fiche")}</div>`;
-    const main = `<div class="fmain"><div class="fcard"><div class="fcw">${card(e, false)}</div>${ed ? pen : ""}</div>${vs.map(k => bar(k, true)).join("")}</div>` + (ed ? f.order.filter(k => !vs.includes(k)).map(k => f.hide.includes(k) ? off(k) : bar(k)) : show.filter(k => !vs.includes(k)).map(k => bar(k))).join("");
-    return `<div class="fiche qm${ed ? " ed" : ""}">
+    const main = `<div class="fmain"><div class="fcard"><div class="fcw">${card(e, false)}</div>${ed ? pen : ""}</div>${vs.map(k => bar(k, true)).join("")}</div>${vs.includes("style") ? ficheImgPan(e) : ""}` + (ed ? f.order.filter(k => !vs.includes(k)).map(k => f.hide.includes(k) ? off(k) : bar(k)) : show.filter(k => !vs.includes(k)).map(k => bar(k))).join("");
+    return `<div class="fiche qm${ed ? " ed" : ""}${!ed && IMO && hasImg(e) ? " ri" : ""}">
       ${(L => L.length ? `<div class="lkb">Souhaitée par ${L.map(esc).join(", ")}</div>` : "")(wishBy(e.card))}
       ${ASIDE[e.id] && ASIDE[e.id].part ? `<div class="lkb">🔒 Un de tes ${e.count} exemplaires est en vente. ${saleTime(ASIDE[e.id])}.</div>` : ""}
       ${ed ? `<div class="fscr">${main}<p class="sm fhelp"><b>${FEN[fePre()]}</b> : ce réglage ne vaut que pour cet écran.<br>Touche un bouton ou une info pour le déplacer ou le retirer.</p></div>` : main + pen}
@@ -2409,6 +2458,8 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     if (dTab === "img") { const ft = z.fit || "auto", fm = ["auto", "half", "full"].includes(z.img) ? z.img : "auto", sc = String(z.scrim || "1");
       body = `<div class="cf"><div><h4>Cadrage</h4><div class="row">${[["auto", "Auto"], ["cover", "Remplit"], ["contain", "S'adapte"]].map(([k, l]) => dimg("fit", k, k, l, ft === k)).join("")}</div></div><div><h4>Format</h4><div class="row">${[["auto", "L'image remplit la place libre"], ["half", "Demi-carte"], ["full", "Full art"]].map(([k, al]) => dimg("img", k, FMI[k], "", fm === k, al)).join("")}</div></div></div>
       ${ft === "auto" ? `<p class="sm">L'image remplit le cadre, calée vers le haut. Un logo ou un blason à fond transparent reste entier.</p>` : brow("Calage", [["top", "Haut"], ["center", "Centre"], ["bottom", "Bas"]].map(([k, l]) => dimg("anc", k, "", l, (z.anc || "center") === k)).join(""))}
+      ${brow("Fond", [["", "Auto"], ["flou", "Floue"], ["uni", "Unie"], ["non", "Transparent"]].map(([k, l]) => dimg("bg", k, "", l, (z.bg || "") === k, BGN[k] || "Auto")).join(""))}
+      <label class="rng"><span>Zoom</span><input type="range" min="0.7" max="1.5" step="0.1" value="${+z.zoom || 1}" data-dp="Z.zoom" data-t="n"><b>${dfmt(+z.zoom || 1, .1, "Z.zoom")}</b></label>
       ${brow("Voile full art", dimg("scrim", "0", EYEOFF, "", sc === "0", "Aucun voile") + dimg("scrim", "1", "v1", "Léger", sc === "1") + dimg("scrim", "2", "v2", "Fort", sc === "2"))}`; }
     if (dTab === "elem") body = elemHTML();
     if (dTab === "cadre") body = cadreHTML();
@@ -3277,13 +3328,13 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
     const e = PKP && PKP.fi && pkCard(), en = !WCSF && ENCH, w = e && (en ? en.w : PKP.fi.parentNode && PKP.fi.parentNode.parentNode); if (!w || !(WCSF || en)) return ficheBarreOff();
     if (!FBAR) FBAR = hote();
     const B = ficheBars(FSTAR == null || FSTAR === !!e.starred ? e : Object.assign({}, e, { starred: FSTAR })), K = PKP.ent && !en ? ["acts"] : B.f.order.filter(k => k !== "tags"), h0 = K.map(k => B.f.hide.includes(k) ? B.ed ? B.off(k) : "" : B.bar(k)).join("").replace(/ data-long="sellsite"/g, "").replace(/data-a="sellsite"/g, `data-a="siteno" data-v="sell"${FSTAR ? ' data-no="1"' : ""}`).replace(/<button class="ib rcy"[^>]*>.*?<\/button>/g, `<button class="ib rcy" data-a="siteno" data-v="disc"${FSTAR ? ' data-no="1"' : ""} title="Défausser" aria-label="Défausser">${IC.recy}${FGAIN ? `<small>${esc(FGAIN)}</small>` : ""}</button>`).replace(/data-a="tagsheet"/g, 'data-a="pkall"').replace(/data-a="thsheet"/g, 'data-a="pkth"'), S = WCSF || en.P, pied = (FCR || S.querySelector("[data-wcs-f=sig]") ? `<div class="fcr">${S.querySelector("[data-wcs-f=sig]") ? `<span class="fsg">${IC.flag}Signaler l'image</span>` : ""}${FCR ? `<span class="fcc">Texte : Wikipédia, <a href="${esc(FCR)}" target="_blank" rel="noopener license">CC BY-SA 4.0</a></span>` : ""}</div>` : ""), h = h0 + (en ? "" : pied); // bouton impossible ici : grisé par ficheBars
-    FBAR.className = "wcx-in wcx-fi" + (lefty() ? " lefty" : "");
     if (FBAR._h !== h) { const s = FBAR.querySelector(".strip"), x = s ? s.scrollLeft : 0; FBAR._h = h; FBAR.innerHTML = h; const n = FBAR.querySelector(".strip"); if (n) n.scrollLeft = x; }
+    FBAR.className = "wcx-in wcx-fi" + (lefty() ? " lefty" : "") + (!FED && FBAR.querySelector(".fri") ? " ri" : "");
     if (FBAR.parentNode !== w) w.appendChild(FBAR); if (en) { document.documentElement.toggleAttribute("data-wcs-vt", !!FBAR.querySelector(".fvt")); venteTps(); }
     if (en) { const X = siteHost("wcx-ep"); if (X._h !== pied) { X._h = pied; X.className = "wcx-in wcx-ep"; X.innerHTML = pied; } if (X.parentNode !== S || S.lastElementChild !== X) S.appendChild(X); } // page d'une enchère : crédit et signalement tout en bas
     S.toggleAttribute("data-wcs-fm", true); S.toggleAttribute("data-wcs-ed", !!FED); if (WCSF && WCSF.scrollLeft) WCSF.scrollLeft = 0; ficheCale();
   }
-  function ficheBarreOff() { if (FBAR) { FBAR.remove(); FBAR._h = null; } for (const p of document.querySelectorAll("[data-wcs-fm]")) { for (const k of ["fm", "mk", "vb", "ed"]) p.removeAttribute("data-wcs-" + k); } for (const x of document.querySelectorAll("[data-wcs-pose]")) { x.removeAttribute("data-wcs-pose"); x.style.removeProperty("--px"); x.style.removeProperty("--py"); x.style.removeProperty("--pw"); x.style.removeProperty("--ph"); } }
+  function ficheBarreOff() { if (IMR || IMO) setTimeout(() => { if (WCSF || ENCH || UI.open && ficheId) return; IMO = false; imgQuitte(""); }, 700); if (FBAR) { FBAR.remove(); FBAR._h = null; } for (const p of document.querySelectorAll("[data-wcs-fm]")) { for (const k of ["fm", "mk", "vb", "ed"]) p.removeAttribute("data-wcs-" + k); } for (const x of document.querySelectorAll("[data-wcs-pose]")) { x.removeAttribute("data-wcs-pose"); x.style.removeProperty("--px"); x.style.removeProperty("--py"); x.style.removeProperty("--pw"); x.style.removeProperty("--ph"); } }
   /* pose les vrais boutons du site sur les nôtres (position mesurée, rien n'est déplacé dans la page) */
   function ficheCale() {
     const p = WCSF || ENCH && ENCH.P; if (!p || !FBAR) return; const lib = !FED && !p.hasAttribute("data-wcs-mk");
@@ -3884,6 +3935,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       case "qdel": { const n0 = QUEUE.length; QUEUE = QUEUE.filter(id => !SEL.has(id)); saveQ(); toast(`${nCart(n0 - QUEUE.length)} retirée(s) de la file de prix`); actSheet = null; SEL = null; break; }
       case "qclear": if (!confirm("Vider la file de prix ?")) return; QUEUE = []; saveQ(); siteScan(true); break;
       case "qadd": { const n0 = QUEUE.length; for (const id of SEL) if (!QUEUE.includes(id)) QUEUE.push(id); saveQ(); toast(`₩ ${nCart(QUEUE.length - n0)} ajoutée(s) à la file de prix`); actSheet = null; SEL = null; break; }
+      case "im": case "imo": case "imsave": case "imreset": ficheImg(a, el.dataset); break;
       case "csfin": { const e = DB[ficheId], id = e.card.id, o = CS[id] || {}, v = el.dataset.v, au = finAuto(e); if (v === au) delete o.fin; else o.fin = v || "-"; if (Object.keys(o).length) CS[id] = o; else delete CS[id]; saveCS(); break; } // « Par défaut » sur une carte à finition d'office = la refuser
       case "info": { GSEM = null; UI.info = !UI.info; saveUI(); const e = UI.info && carteVue(); if (e) ventesLire(e.card.id, rarOf(e)); break; }
       case "vinfo": if (!VEND) return; GSEM = null; VEND.dep = !VEND.dep; if (VEND.dep && DB[VEND.id]) ventesLire(DB[VEND.id].card.id, rarOf(DB[VEND.id])); return; // dernières ventes : une demande, comme dans la fiche
@@ -3913,7 +3965,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       case "recycle": { if (busy) return; const KP = v.dup ? dupInfo().keep : null, ids = [...SEL].filter(id => DB[id] && !DB[id].starred && !(v.dup && (DB[id].count || 1) > 1) && !(KP && KP.has(id))).slice(0, RMAX); if (!ids.length) { toast("Rien à recycler."); return; } busy = true; render();
         recycle(ids).then(j => { ids.forEach(id => { if (!DB[id]) SEL.delete(id); }); const left = [...SEL].filter(id => DB[id] && !DB[id].starred).length; toast(`${nCart(j.discarded_count ?? ids.length)} recyclée(s)${j.balance != null ? " · solde " + nf(j.balance) : ""}${left ? `\n${left} encore sélectionnée${left > 1 ? "s" : ""}` : ""}`); if (!left) { SEL = new Set(); actSheet = null; } }).catch(err => toast(err.message, 0, err)).finally(() => { busy = false; render(); }); return; }
       case "dtst": edit(L => { L[dSize].tags = true; L[dSize].tstyle = el.dataset.v; }); break;
-      case "dimg": edit(L => { L[dSize][el.dataset.k] = el.dataset.v; }); break;
+      case "dimg": edit(L => { const z = L[dSize], k = el.dataset.k, v = el.dataset.v; if (k === "bg" && !v) delete z[k]; else z[k] = v; }); break;
       case "dfav": SFAV = !SFAV; break;
       case "dsample": SAMPLE = el.dataset.v; break;
       case "sellsite": { // appui long sur ₩ : vendre sur WikiMasters (la vente se fait dans la fenêtre du site)
@@ -4335,7 +4387,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx .rb{padding:.15em .55em;border-radius:var(--w-r-pil);background:var(--ink);color:var(--paper);letter-spacing:.05em}
   #wcx .st{color:#C9921E;font-size:1.3em;line-height:1}
   #wcx .nb{margin-left:auto;color:var(--soft)}
-  #wcx .im{flex:none;aspect-ratio:4/3;border-radius:.4em;background:var(--stat);display:grid;place-items:center;font:700 3em Georgia,serif;color:var(--line,#CFC9BD);overflow:hidden;position:relative}
+  #wcx .im{flex:none;aspect-ratio:4/3;border-radius:.4em;background:var(--imf,var(--stat));display:grid;place-items:center;font:700 3em Georgia,serif;color:var(--line,#CFC9BD);overflow:hidden;position:relative}
   #wcx .im img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   #wcx .nm{flex:none;font:700 1.15em/1.08 'Space Grotesk',Inter,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   #wcx .ca{font-size:.62em;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -4462,9 +4514,9 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   /* style de la carte dans la fiche */
   #wcx .fstyle{flex:none;display:flex;align-items:center;gap:var(--w-ec-bar);padding-top:10px}
   #wcx .fsel{flex:none;max-width:96px;height:34px;padding:0 6px;border-radius:var(--w-r-pil);border:1px solid var(--w-trait);background:var(--w-panneau);color:var(--w-texte);font:600 var(--w-t) Inter,sans-serif}
-  #wcx .fic{position:relative;flex:none;width:38px;height:34px;border-radius:var(--w-r-pil);border:1px solid var(--w-trait);background:var(--w-panneau);color:var(--w-texte);display:flex;align-items:center;justify-content:center;gap:1px}
-  #wcx .fic .fsel{position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0;padding:0;border:0}
-  #wcx .fic b{font:800 var(--w-t) Inter,sans-serif;margin-left:-2px}
+  #wcx .fic{flex:none;width:44px;height:36px;padding:0;border-radius:var(--w-r-pil);border:1px solid var(--w-trait);background:var(--w-panneau);color:var(--w-texte);display:flex;align-items:center;justify-content:center}
+  #wcx .fic.ic{width:36px;border-radius:var(--w-r-rond)}
+  #wcx .fic:disabled{opacity:.4}
   #wcx .cd .im.zo img{z-index:1}
   #wcx .sheet.tsh{display:flex;flex-direction:column;overflow:hidden;max-height:calc(88% - var(--kb,0px))}
   #wcx .tsh .tsl{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:flex-start;padding-bottom:6px}
@@ -4504,6 +4556,12 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx .cd .top .rb.bdg:not(.bk){background:var(--bg);color:var(--fg)}
   #wcx .cd .im{flex:1 1 0;min-height:0;aspect-ratio:auto;max-height:none;margin:0}
   #wcx .cd .im.zo::before,#wcx .cd.fit-contain .im::before{content:"";position:absolute;inset:-20%;background:var(--bg) center/cover;filter:blur(14px) saturate(1.15);opacity:.9}
+  /* fond de l'image (0.79) : fl = image floue, même sous une image à fond transparent ; un = couleur unie ; no = transparent, le papier du style se voit */
+  #wcx .cd .im.fl.tr::before{content:"";position:absolute;inset:-20%;background:var(--bg) center/cover;filter:blur(14px) saturate(1.15);opacity:.9}
+  #wcx .cd .im.fl img{z-index:1}
+  #wcx .cd .im.un{background:var(--ibg,var(--imf,var(--stat)))!important}
+  #wcx .cd .im.no{background:none!important}
+  #wcx .cd .im.un::before,#wcx .cd .im.no::before{content:none!important}
   #wcx .cd.fit-contain .im img{inset:0;width:100%;height:100%;object-fit:contain;z-index:1}
   #wcx .cd.an-top .im img{object-position:50% 0}
   #wcx .cd.fit-auto .im img{object-position:50% 8%}
@@ -4552,6 +4610,11 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx .tedit .btn.dz{flex:none}
   #wcx .fstyle .strip{flex:1;min-width:0;display:flex;gap:var(--w-ec-pil);overflow-x:auto;scrollbar-width:none;padding:3px 2px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
   #wcx .fstyle .strip::-webkit-scrollbar{display:none}
+  /* 0.78.1 : fondu aussi du côté des boutons ; la marge le fait tomber dans l'écart, la première pilule reste nette au repos */
+  #wcx .fstyle:not(.fv) .strip{margin-left:calc(var(--w-ec-bar)*-1);padding-left:14px;scroll-padding-left:14px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 88%,transparent)}
+  #wcx.lefty .fstyle:not(.fv) .strip{margin-left:-14px}
+  /* PIÈGE SAFARI : touch-action:manipulation (mis par le site sur ses boutons) croisé avec le pan-x ou pan-y d'un parent donne « none » : plus aucun glissement ne part du bouton */
+  #wcx .strip button,#wcx .ftags.trow button,#wcx .fsales *{touch-action:auto}
   #wcx .chip.fp{padding:7px 12px;font-size:var(--w-t);background:var(--w-panneau);color:var(--w-texte)}
   #wcx .chip.fp.on{color:var(--w-texte);border-color:var(--w-or);box-shadow:inset 0 0 0 .5px var(--w-or);background:var(--w-bouton)}
   #wcx .chip.fp.fp-standard{background:rgba(220,216,208,.12)}
@@ -4915,6 +4978,24 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   #wcx .ced .finl{width:100%;max-width:none;height:40px;padding:0 12px}
   #wcx .ced .thpr{margin-top:var(--w-ec);align-items:center}
   #wcx .finn .ic{flex:none}
+  /* réglages de l'image, dépliés sous les styles : le reste s'efface pour garder la carte en vue */
+  #wcx.wcx-fi.ri>:not(.fstyle):not(.fri),#wcx .fiche.ri>:not(.fmain):not(.fstyle):not(.fri):not(.fbar):not(.lkb){display:none}
+  #wcx .fri{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:var(--w-ec-bar) 14px;margin-top:10px;padding:10px;border-radius:var(--w-r-bande);background:var(--w-panneau)}
+  #wcx .fri>div{display:flex;align-items:center;gap:var(--w-ec-pil);min-width:0}
+  #wcx .fri button{box-sizing:border-box;height:36px;padding:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--w-trait);background:none;color:var(--w-texte);border-radius:var(--w-r-pil)}
+  #wcx .fri .ri{flex:1;min-width:0}
+  #wcx .fri button.on{border-color:var(--w-or);color:var(--w-or)}
+  #wcx .fri .ri b{font:800 var(--w-t) Inter,sans-serif}
+  #wcx .fri .rz{flex:none;width:44px;border:0;background:var(--w-bouton);font:600 18px Inter,sans-serif}
+  #wcx .fri button:disabled{opacity:.4}
+  #wcx .fri span{flex:1;text-align:center;font:700 14px ui-monospace,monospace;color:var(--w-or)}
+  #wcx .fri i{flex:none;width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--w-texte) 60%,transparent)}
+  #wcx .fri .bg-flou{background:radial-gradient(circle at 35% 40%,#7CB7E8,#2B3F86 60%,#8A86C9)}
+  #wcx .fri .bg-uni{background:#E9E6DF}
+  #wcx .fri .bg-non{background:repeating-conic-gradient(#8A8D95 0 25%,#3A3D45 0 50%) 0 0/8px 8px}
+  #wcx .fri .rc{grid-column:1/-1}
+  #wcx .fri .rp{flex:1;min-width:0;max-width:48px}
+  #wcx .fri .ra{flex:none;gap:6px;padding:0 12px;font:600 var(--w-t) Inter,sans-serif}
   #wcx .fstyle .chip.fp small{opacity:.7;font-size:var(--w-t)}
   /* titres : jambages (g, y, q) jamais rognés ; titre réduit sur 2 lignes : interligne au pixel, sinon une 3e ligne dépasse */
   #wcx .cd .nm{padding:.18em 0 .14em;margin:-.18em 0 -.14em} /* sans rogner les jambages (g, y) ni les accents des majuscules (À, É) */
@@ -5348,6 +5429,7 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
   .wcx-in>.wam>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   @media (max-width:499px){
     html[data-wcs-fi] [data-wcs-f=panel] [data-wcs-card]{--fw:min(288px,100vw - 116px)} /* place des colonnes de chaque côté */
+    html[data-wcs-fi] [data-wcs-f=panel]:has(.wcx-fi.ri) [data-wcs-card]{--fw:clamp(190px,(100dvh - 450px)*5/7,min(288px,100vw - 116px))} /* réglages de l'image dépliés : carte et pastilles de couleur tiennent ensemble à l'écran */
     html[data-wcs-fi] [data-wcs-f=panel] [data-wcs-f=carte]{padding:0;margin-top:-30px;display:flex;justify-content:center}
     html[data-wcs-fi] [data-wcs-f=panel] :has(>[data-wcs-f=carte]){gap:10px}
     html[data-wcs-fi] [data-wcs-f=panel] :has(>h2){flex-wrap:wrap}
@@ -5958,9 +6040,6 @@ ${sel} .rb{display:${z.rarb === false ? "none!important" : "inline-flex"}}
       if (t.dataset && t.dataset.c === "fcol") { act("set", { dataset: { k: t.dataset.k, v: t.value, col: "1" } }); return; }
       if (t.dataset && t.dataset.c === "tact") { TSRC = TSRCS[t.value] ? t.value : "merge"; const b = t.closest(".tedit"); b.querySelector(".tmerge").innerHTML = tsrcOpts(t.dataset.id); b.querySelector(".tgo").textContent = TSRCS[TSRC][1]; return; } // sur place : garde le nom et la couleur en cours de saisie
       if (t.dataset && t.dataset.c === "tagord") { const v = t.value; if (v === "mine" && !(UI.tagmine || []).length) UI.tagmine = allTagsUse().sort((a, b) => a.name.localeCompare(b.name, "fr")).map(x => x.id); UI.tagord = v; saveUI(); render(); return; }
-      if (t.dataset && (t.dataset.c === "cimg" || t.dataset.c === "cfit" || t.dataset.c === "czoom") && ficheId && DB[ficheId]) { const id = DB[ficheId].card.id, o = CS[id] || {};
-        if (t.dataset.c === "cimg") { if (t.value) o.img = t.value; else delete o.img; } else if (t.dataset.c === "czoom") { if (t.value) o.zoom = +t.value; else delete o.zoom; } else { if (t.value) { const [a, b] = t.value.split("|"); o.fit = a; o.anc = b; } else { delete o.fit; delete o.anc; } }
-        if (Object.keys(o).length) CS[id] = o; else delete CS[id]; saveCS(); render(); return; }
       if (t.dataset && t.dataset.c === "ednum") { const n = parseInt(t.value, 10); if (n > 0) edBouge(t.dataset.k, t.dataset.id, "n" + n); else render(); return; }
       if (t.dataset && t.dataset.c === "tcolp") { const b = t.closest(".tedit"); b.style.setProperty("--c", t.value); TDR = { id: t.dataset.id, emo: b.querySelector(".temo").value, name: b.querySelector(".tname").value, col: t.value }; return; }
       if (t.dataset && t.dataset.c === "vbgc") { const d = draftV(); if (!d.bg) return; d.bg = { k: d.bg.k, c: [...(d.bg.c || VBG[d.bg.k][1])] }; d.bg.c[+t.dataset.i] = t.value; render(); if (sheet) renderSheet(); return; }

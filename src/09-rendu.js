@@ -201,16 +201,34 @@
     }
     if (t) { b.classList.add("tr"); b.classList.toggle("cl", t === 2); }
   }
-  document.addEventListener("load", ev => { if (ev.target.tagName === "IMG") imgLue(ev.target); }, true);
+  /* couleurs d'une image (0.79), pour le fond « Couleur unie » : b = celle de ses bords (image à bords transparents : notre fond clair ou foncé), l = ses couleurs principales.
+     IMGC (wcx:imgc) retient les bords ; les couleurs ne servent qu'aux pastilles sous la carte, gardées le temps de la page */
+  const IMGC = new Map(load("imgc", [])), PALS = new Map(); let IMCs = 0;
+  function imgCoul(im) {
+    try {
+      const n = 48, v = document.createElement("canvas"), x = v.getContext("2d", { willReadFrequently: true }); v.width = v.height = n; x.imageSmoothingEnabled = false; x.drawImage(im, 0, 0, n, n); const p = x.getImageData(0, 0, n, n).data, T = new Map(), B = new Map(); let nb = 0, no = 0, lu = 0, s = 0;
+      const plus = (M, i) => { const k = (p[i] >> 4) << 8 | (p[i + 1] >> 4) << 4 | p[i + 2] >> 4, o = M.get(k) || [0, 0, 0, 0]; o[0] += p[i]; o[1] += p[i + 1]; o[2] += p[i + 2]; o[3]++; M.set(k, o); };
+      for (let y = 0; y < n; y++) for (let c = 0; c < n; c++) { const i = (y * n + c) * 4, bd = y < 2 || c < 2 || y >= n - 2 || c >= n - 2, op = p[i + 3] > 200; if (bd) nb++; if (!op) continue; plus(T, i); lu += p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11; s++; if (bd) { no++; plus(B, i); } }
+      const moy = o => [0, 1, 2].map(j => o[j] / o[3]), hex = c => "#" + c.map(z => Math.round(z).toString(16).padStart(2, "0")).join("").toUpperCase(), tri = M => [...M.values()].sort((a, b) => b[3] - a[3]), L = [];
+      for (const o of tri(T)) { const c = moy(o), q = L.find(z => Math.hypot(z.c[0] - c[0], z.c[1] - c[1], z.c[2] - c[2]) < 56); if (q) q.n += o[3]; else L.push({ c, n: o[3] }); }
+      return { b: no < nb / 2 ? s && lu / s > 215 ? "#2A2D33" : "#E9E6DF" : hex(moy(tri(B)[0])), l: L.filter(z => z.n > s * .015).sort((a, b) => b.n - a.n).slice(0, 5).map(z => hex(z.c)) };
+    } catch (_) { return null; } // image illisible : le fond reste celui du papier
+  }
+  const bordDe = u => IMGC.get(imgCle(imgSrc(u))) || "";
+  function bordMis(k, h) { if (IMGC.get(k) === h) return; IMGC.set(k, h); while (IMGC.size > 3000) IMGC.delete(IMGC.keys().next().value); clearTimeout(IMCs); IMCs = setTimeout(() => store("imgc", [...IMGC]), 1500); }
+  function imgBord(im) { const b = im.parentNode; if (!b || !b.classList || !b.classList.contains("un") || b.style.getPropertyValue("--ibg") || !im.naturalWidth) return; const k = imgCle(imgSrc(im.dataset.raw || im.src)); let h = IMGC.get(k); if (!h) { const c = imgCoul(im); if (!c) return; bordMis(k, h = c.b); } b.style.setProperty("--ibg", h); }
+  let BOT = 0; const bordsBientot = () => { if (!BOT) BOT = setTimeout(() => { BOT = 0; for (const im of document.querySelectorAll(".cd .im.un>img")) imgBord(im); }, 120); }; // image déjà chargée quand le réglage change : pas d'évènement load
+  function palette(u) { const k = imgCle(imgSrc(u)); if (!PALS.has(k)) { PALS.set(k, null); const im = new Image(); im.onload = () => { const c = imgCoul(im); if (!c) return; PALS.set(k, c); bordMis(k, c.b); apresLu(); }; im.src = prox(u); } return PALS.get(k); }
+  document.addEventListener("load", ev => { if (ev.target.tagName === "IMG") { imgLue(ev.target); imgBord(ev.target); } }, true);
   function card(e, mini, ff) {
     const c = e.card, r = rarOf(e), p = priceOf(e);
-    const cs = ff == null ? CS[c.id] : null, fi = ff == null ? finOf(e) : ff, fin = fi || "r-" + r, bon = mini ? D.badges.mini : D.badges.big, lk = mixLook(LK(r), fi && FK(fi));
+    const cs = ff == null ? csOf(c.id) : null, fi = ff == null ? finOf(e) : ff, fin = fi || "r-" + r, bon = mini ? D.badges.mini : D.badges.big, lk = mixLook(LK(r), fi && FK(fi));
     const bl = sensOf(c), z = mini ? lk.mini : lk.big, hi = hasImg(e);
-    let fm = (cs && cs.img) || z.img || "auto"; if (!["auto", "half", "full"].includes(fm)) fm = "auto"; const zc = mini && cs && (cs.zoom || cs.fit || cs.anc) ? lk.big : z, fit = (cs && cs.fit) || zc.fit || "auto", anc = (cs && cs.anc) || zc.anc || "center"; // image réglée dans la fiche : la vignette reprend le cadrage de la grande carte
+    let fm = (cs && cs.img) || z.img || "auto"; if (!["auto", "half", "full"].includes(fm)) fm = "auto"; const zc = mini && cs && (cs.zoom || cs.fit || cs.anc || cs.bg) ? lk.big : z, fit = (cs && cs.fit) || zc.fit || "auto", anc = (cs && cs.anc) || zc.anc || "center", zm = +((cs && cs.zoom) || zc.zoom) || 1, bg = (cs && cs.bg) || zc.bg || "", flou = bg === "flou" || !bg && (fit === "contain" || zm < 1), ibg = bg === "uni" ? cs && cs.bg === "uni" && cs.bgc || bordDe(c.image_url) : ""; if (bg === "uni" && !ibg && hi) bordsBientot(); // image réglée dans la fiche : la vignette reprend le cadrage de la grande carte
     const ic = hi ? ` i-${fm} fit-${fit} an-${anc}${fm === "full" ? " sc-" + (z.scrim || "1") : ""}` : " i-auto";
     const LY = cardLayout(e, z, mini), bq = bmode(z, "bq", bon), bv = bmode(z, "bv", bon), sv = !p && sansVente(e), vr = (!!p || sv) && z.price !== false, fv = k => e.starred && favHas(z, k), sts = z.sts || "all";
     return `<div class="cd${bl ? " bl" : ""} r-${r} f-${fin}${lum(lk.fond.ink) > 0.5 ? " dk" : ""}${mini ? " mini" : ""}${cs && cs.fin && fi ? " cust" : ""}${fv("frame") ? " fvf" : ""}${e.starred ? favCls(lk.big.favc) : ""}${fv("dia") && sts === "off" ? " dlo" : ""}${ic}"><div class="pp">
-      ${hasImg(e) ? `<div class="im${cs && cs.zoom < 1 ? " zo" : ""}${fit === "auto" ? imgAuto(c.image_url) : ""}"${fit === "contain" || (cs && cs.zoom) ? ` style="${fit === "contain" || cs.zoom < 1 ? `--bg:url('${esc(prox(c.image_url))}');` : ""}${cs && cs.zoom ? `--zm:${cs.zoom};--zo:${fit === "auto" ? "8%" : anc === "top" ? "0%" : anc === "bottom" ? "100%" : "50%"}` : ""}"` : ""}><img loading="lazy" decoding="async" alt="" src="${esc(prox(c.image_url))}" data-raw="${esc(c.image_url)}"></div>` : (T => `<div class="im ta" style="--tc:${T[1]}" title="${T[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${T[3]}</svg></div>`)(typeOf(c))}
+      ${hasImg(e) ? `<div class="im${zm < 1 ? " zo" : ""}${bg ? { flou: " fl", uni: " un", non: " no" }[bg] || "" : ""}${fit === "auto" ? imgAuto(c.image_url) : ""}"${(S => S ? ` style="${S}"` : "")((flou ? `--bg:url('${esc(prox(c.image_url))}');` : "") + (ibg ? `--ibg:${ibg};` : "") + (zm !== 1 ? `--zm:${zm};--zo:${fit === "auto" ? "8%" : anc === "top" ? "0%" : anc === "bottom" ? "100%" : "50%"}` : ""))}><img loading="lazy" decoding="async" alt="" src="${esc(prox(c.image_url))}" data-raw="${esc(c.image_url)}"></div>` : (T => `<div class="im ta" style="--tc:${T[1]}" title="${T[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${T[3]}</svg></div>`)(typeOf(c))}
       ${hi && fm === "full" && String(z.scrim || "1") !== "0" ? `<i class="scr s${z.scrim || "1"}"></i>` : ""}<div class="nm${LY.ns !== 1 ? " ns" : ""}"${LY.ns !== 1 ? ` style="font-size:${(z.nsz * LY.ns).toFixed(3)}em"` : ""}>${esc(c.wikipedia_title)}</div>
       ${LY.dl ? `<div class="ca" style="-webkit-line-clamp:${LY.dl}">${esc(c._tx || c.category || "")}</div>` : ""}
       ${tagLine(e.tags || [], mini, z.tstyle)}
@@ -306,7 +324,7 @@
   }
   const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées)." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.78.0";
+  const APPV = "0.79.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */

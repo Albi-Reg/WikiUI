@@ -147,6 +147,8 @@
     if (dTab === "img") { const ft = z.fit || "auto", fm = ["auto", "half", "full"].includes(z.img) ? z.img : "auto", sc = String(z.scrim || "1");
       body = `<div class="cf"><div><h4>Cadrage</h4><div class="row">${[["auto", "Auto"], ["cover", "Remplit"], ["contain", "S'adapte"]].map(([k, l]) => dimg("fit", k, k, l, ft === k)).join("")}</div></div><div><h4>Format</h4><div class="row">${[["auto", "L'image remplit la place libre"], ["half", "Demi-carte"], ["full", "Full art"]].map(([k, al]) => dimg("img", k, FMI[k], "", fm === k, al)).join("")}</div></div></div>
       ${ft === "auto" ? `<p class="sm">L'image remplit le cadre, calée vers le haut. Un logo ou un blason à fond transparent reste entier.</p>` : brow("Calage", [["top", "Haut"], ["center", "Centre"], ["bottom", "Bas"]].map(([k, l]) => dimg("anc", k, "", l, (z.anc || "center") === k)).join(""))}
+      ${brow("Fond", [["", "Auto"], ["flou", "Floue"], ["uni", "Unie"], ["non", "Transparent"]].map(([k, l]) => dimg("bg", k, "", l, (z.bg || "") === k, BGN[k] || "Auto")).join(""))}
+      <label class="rng"><span>Zoom</span><input type="range" min="0.7" max="1.5" step="0.1" value="${+z.zoom || 1}" data-dp="Z.zoom" data-t="n"><b>${dfmt(+z.zoom || 1, .1, "Z.zoom")}</b></label>
       ${brow("Voile full art", dimg("scrim", "0", EYEOFF, "", sc === "0", "Aucun voile") + dimg("scrim", "1", "v1", "Léger", sc === "1") + dimg("scrim", "2", "v2", "Fort", sc === "2"))}`; }
     if (dTab === "elem") body = elemHTML();
     if (dTab === "cadre") body = cadreHTML();

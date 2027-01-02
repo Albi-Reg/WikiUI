@@ -20,7 +20,7 @@
   function dset(p, v, t) {
     if (t === "n") v = +v; else if (t === "b") v = v === true || v === "true";
     const [a, b] = p.split(".");
-    if (b && "RFTZ".includes(a)) { edit(L => { lkPart(L, a)[b] = v; if (a === "T") L.typo.preset = ""; }); return; }
+    if (b && "RFTZ".includes(a)) { edit(L => { lkPart(L, a)[b] = v; if (p === "Z.zoom" && v === 1) delete lkPart(L, a)[b]; if (a === "T") L.typo.preset = ""; }); return; }
     if (b && D[a] && typeof D[a] === "object") D[a][b] = v; else D[a] = v;
     saveDesign(); applyDesignSoon();
   }
@@ -49,7 +49,7 @@
   }
   /* 💾 : appui long = l'onglet affiché, copié dans toutes les raretés (jamais toute l'apparence : les cadres resteraient les mêmes partout) */
   const TABN = { img: "Images", elem: "Éléments et texte", cadre: "Cadre", fond: "Fond" }, FTAB = "fin"; // Options : seulement quand on règle un style
-  const ZTAB = { img: ["img", "fit", "anc", "scrim"], elem: ["title", "desc", "nsz", "stat", "tag", "dlh", "fav", "favc", "tags", "tstyle", "price", "rarb", "rbk", "bq", "qbk", "bv", "vbk", "sts"] };
+  const ZTAB = { img: ["img", "fit", "anc", "zoom", "bg", "scrim"], elem: ["title", "desc", "nsz", "stat", "tag", "dlh", "fav", "favc", "tags", "tstyle", "price", "rarb", "rbk", "bq", "qbk", "bv", "vbk", "sts"] };
   function copyTab(tab, from, to) {
     for (const z of ["big", "mini"]) for (const k of ZTAB[tab] || []) if (from[z][k] === undefined) delete to[z][k]; else to[z][k] = from[z][k];
     if (tab === "elem") { to.typo = clone(from.typo); to.fond.paper = from.fond.paper; to.fond.ink = from.fond.ink; }
@@ -86,7 +86,7 @@
   /* nouvelle finition : copie complète de ce qui est affiché (tous les onglets sauf le cadre), à renommer et à lier dans l'onglet Finition */
   function finNew() {
     const L = clone(EL()), look = { fond: L.fond, typo: L.typo };
-    const def = { img: "auto", fit: "auto", anc: "center", scrim: "1", favc: "", tstyle: "line", rbk: false, qbk: false, vbk: false, sts: "all" };
+    const def = { img: "auto", fit: "auto", anc: "center", zoom: 1, bg: "", scrim: "1", favc: "", tstyle: "line", rbk: false, qbk: false, vbk: false, sts: "all" };
     for (const s of ["big", "mini"]) { const z = look[s] = {}, on = s === "mini" ? D.badges.mini : D.badges.big; for (const k of Object.values(ZTAB).flat()) { const v = L[s][k] !== undefined ? L[s][k] : k === "bq" || k === "bv" ? bmode(L[s], k, on) : def[k]; if (v !== undefined) z[k] = v; } }
     let n = 1; const nom = () => "Ma finition" + (n > 1 ? " " + n : ""); while (D.fins.some(f => f.nom === nom())) n++;
     const f = { id: "x" + Date.now().toString(36), nom: nom(), look: finLook(look), tags: [], themes: [] };
@@ -107,7 +107,7 @@
   function fontLooks(to) { for (const L of [...Object.values(D.look), ...Object.values(DR), ...D.fins.map(f => f.look), ...Object.values(FDR)]) if (L.typo && L.typo.preset === "Ma police") L.typo = Object.assign({ preset: to }, TPRE[to]); saveDesign(); saveDR(); saveFDR(); applyDesign(); }
   let dRaf = 0;
   const applyDesignSoon = () => { if (dRaf) return; dRaf = requestAnimationFrame(() => { dRaf = 0; applyDesign(); }); };
-  const dfmt = (v, st, p) => p === "Z.desc" && +v >= TXTMAX ? "Tout" : (+v).toFixed(st < 0.1 ? 2 : st < 1 ? 1 : 0);
+  const dfmt = (v, st, p) => p === "Z.zoom" ? Math.round(v * 100) + " %" : p === "Z.desc" && +v >= TXTMAX ? "Tout" : (+v).toFixed(st < 0.1 ? 2 : st < 1 ? 1 : 0);
   const drng = (p, l, min, max, st, u) => `<label class="rng"><span>${l}</span><input type="range" min="${min}" max="${max}" step="${st}" value="${getD(p)}" data-dp="${p}" data-t="n"><b>${dfmt(getD(p), st, p)}${u || ""}</b></label>`;
   const dchip = (p, v, l, t, on) => `<button class="chip${(on != null ? on : String(getD(p)) === String(v)) ? " on" : ""}" data-a="dset" data-p="${p}" data-v="${v}" data-t="${t || ""}">${l}</button>`;
   const QUICK = ["#FFFFFF", "#FBFAF7", "#F2EDE2", "#E9C46A", "#D98C5C", "#B8BEC6", "#7CC8FF", "#8CF0B4", "#FF7EB6", "#1D2B4A", "#14121C", "#000000"];
@@ -118,18 +118,45 @@
   let SFAV = true; // aperçu avec ou sans favori (non enregistré)
   let SAMPLE = "real"; // carte d'exemple de l'aperçu (Développeur > Outils)
   const SAMPLES = [["real", "Vraie carte"], ["long", "Textes longs"], ["max", "Stats et prix max"], ["noimg", "Sans image"], ["short", "Minimale"]];
-  /* fiche : Format, Cadrage et Zoom en boutons icônes (liste native au toucher) */
   const SVGI = p => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
   const FMI = { auto: SVGI('<rect x="5" y="3" width="14" height="18" rx="2"/><rect x="7.5" y="5.5" width="9" height="8" rx="1" fill="currentColor" stroke="none"/><path d="M8 16.5h8M8 18.5h5"/>'), half: SVGI('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 12h14V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z" fill="currentColor" stroke="none"/><path d="M8 15.5h8M8 18h5"/>'), full: SVGI('<rect x="5" y="3" width="14" height="18" rx="2" fill="currentColor"/><path d="M8 16.5h8M8 18.5h5" stroke="#111316"/>') };
   const FTI = { auto: SVGI('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8.5 15.5l3.5-8 3.5 8M9.8 12.8h4.4"/>'), cover: SVGI('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6" /><circle cx="16" cy="9" r="1.5" fill="currentColor"/>'), contain: SVGI('<rect x="3" y="5" width="18" height="14" rx="2" stroke-dasharray="2 2.2"/><rect x="7" y="7.5" width="10" height="9" rx="1"/><path d="M7 14l3-3 2.5 2.5L17 9"/>') };
   const ANI = { top: "↑", center: "", bottom: "↓" };
-  const ZMI = SVGI('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5"/>');
-  function ficheImgCtl(e, cs) {
-    const z = LKE(e).big, fm = ["auto", "half", "full"].includes(cs.img) ? cs.img : ["auto", "half", "full"].includes(z.img) ? z.img : "auto", fit = cs.fit || z.fit || "auto", anc = fit === "auto" ? "center" : cs.anc || z.anc || "center", zm = cs.zoom || 1;
-    const sel = (c, lbl, opts, cur) => `<select class="fsel" data-c="${c}" aria-label="${lbl}">${opts.map(([k, l]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${l}</option>`).join("")}</select>`;
-    return `<label class="fic${cs.img ? " own" : ""}" title="Format de l'image">${FMI[fm]}${sel("cimg", "Format de l'image de cette carte", [["", "Format : réglage général"], ["auto", "Remplit"], ["half", "Demi-carte"], ["full", "Full art"]], cs.img || "")}</label>`
-      + `<label class="fic${cs.fit ? " own" : ""}" title="Cadrage de l'image">${FTI[fit] || FTI.cover}${ANI[anc] ? `<b>${ANI[anc]}</b>` : ""}${sel("cfit", "Cadrage de l'image de cette carte", [["", "Cadrage : réglage général"], ["auto|center", "Auto"], ["cover|center", "Remplit"], ["cover|top", "Remplit ↑"], ["cover|bottom", "Remplit ↓"], ["contain|center", "S'adapte"], ["contain|top", "S'adapte ↑"], ["contain|bottom", "S'adapte ↓"]], cs.fit ? cs.fit + "|" + (cs.anc || "center") : "")}</label>`
-      + `<label class="fic${cs.zoom ? " own" : ""}" title="Zoom de l'image">${ZMI}${zm !== 1 ? `<b>${Math.round(zm * 100)}</b>` : ""}${sel("czoom", "Zoom de l'image de cette carte", [["", "Zoom : 100 %"], ["0.7", "70 %"], ["0.8", "80 %"], ["0.9", "90 %"], ["1.1", "110 %"], ["1.2", "120 %"], ["1.3", "130 %"], ["1.4", "140 %"], ["1.5", "150 %"]], cs.zoom ? String(cs.zoom) : "")}</label>`;
+  /* réglages de l'image sous une carte (0.79) : ⋯ déplie le panneau ; on essaie sur la carte, 💾 garde pour CETTE carte seulement, ↺ annule l'essai, sinon rend la carte à son style.
+     Pour toute une rareté ou un style : l'écran des cartes > Images */
+  const BGN = { flou: "Image floue", uni: "Couleur unie", non: "Transparent" };
+  const imgVu = e => { const z = LKE(e).big, c = csOf(e.card.id) || {}, fit = c.fit || z.fit || "auto", bg = c.bg || z.bg || ""; return { img: [c.img, z.img].find(x => FMI[x]) || "auto", fit, anc: c.anc || z.anc || "center", zoom: +(c.zoom || z.zoom) || 1, bg: bg || (fit === "auto" && (+(c.zoom || z.zoom) || 1) >= 1 && imgAuto(e.card.image_url) ? "uni" : "flou"), bgc: bg === "uni" && c.bg === "uni" && c.bgc || "" }; };
+  function imgMet(e, fn) { const id = e.card.id, z = LKE(e).big, o = IMR && IMR.id === id ? { ...IMR.o } : csImg(id); fn(o);
+    if (o.img === (z.img || "auto")) delete o.img; if (o.fit === "auto") delete o.anc; if (o.fit && o.fit === (z.fit || "auto") && (o.fit === "auto" || o.anc === (z.anc || "center"))) { delete o.fit; delete o.anc; }
+    if (o.zoom && o.zoom === (+z.zoom || 1)) delete o.zoom; if (o.bg && o.bg !== "uni" || !o.bg) delete o.bgc; if (o.bg && o.bg === z.bg && !o.bgc) delete o.bg;
+    IMR = same(o, csImg(id)) ? null : { id, o }; }
+  function imgGarde(id, o) { const c = { ...CS[id] }; for (const k of IMK) delete c[k]; Object.assign(c, o); if (Object.keys(c).length) CS[id] = c; else delete CS[id]; IMR = null; saveCS(); }
+  function imgQuitte(id) { if (IMR && IMR.id !== id) { IMR = null; toast("Réglages de l'image pas enregistrés"); } } // carte quittée : l'essai est abandonné
+  function ficheImg(a, d) {
+    const e = ficheId ? DB[ficheId] || carteVue() : carteVue(); if (!e) return; const id = e.card.id, V = imgVu(e);
+    if (a === "imo") IMO = !IMO;
+    else if (a === "imsave") { if (!IMR) return; imgGarde(id, IMR.o); toast(`Image réglée : ${mCard(e)}`); }
+    else if (a === "imreset") { if (IMR) IMR = null; else { imgGarde(id, {}); toast(`Comme son style : ${mCard(e)}`); } }
+    else imgMet(e, o => {
+      if (d.k === "img") o.img = d.v;
+      if (d.k === "fit") { const A = ["center", "top", "bottom"]; o.anc = d.v !== "auto" && V.fit === d.v ? A[(A.indexOf(V.anc) + 1) % 3] : "center"; o.fit = d.v; } // retoucher le cadrage choisi : centre, haut, bas
+      if (d.k === "zoom") o.zoom = Math.round(Math.min(1.5, Math.max(.7, V.zoom + +d.v)) * 10) / 10;
+      if (d.k === "bg") o.bg = d.v;
+      if (d.k === "bgc") { o.bg = "uni"; if (d.v) o.bgc = d.v; else delete o.bgc; } });
+  }
+  function ficheImgCtl(e) {
+    const own = Object.keys(csImg(e.card.id)).length > 0, es = !!IMR;
+    return `<button class="fic${own || es ? " own" : ""}" data-a="imo" aria-expanded="${IMO}" aria-label="Réglages de l'image">${SVGI('<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>')}</button>`
+      + (IMO || es ? `<button class="fic ic${es ? " own" : ""}" data-a="imsave"${es ? "" : " disabled"} aria-label="Enregistrer pour cette carte">${IC.disk}</button><button class="fic ic" data-a="imreset"${es || own ? "" : " disabled"} aria-label="${es ? "Annuler l'essai" : "Comme son style"}">${IC.undo}</button>` : "");
+  }
+  function ficheImgPan(e) {
+    if (!IMO || FED || !hasImg(e)) return ""; const V = imgVu(e), b = (k, v, h, al, on, c) => `<button class="${c || "ri"}${on ? " on" : ""}" data-a="im" data-k="${k}" data-v="${v}" aria-pressed="${!!on}" aria-label="${al}">${h}</button>`;
+    const P = V.bg === "uni" ? palette(e.card.image_url) : null, pas = (v, h, off) => `<button class="rz" data-a="im" data-k="zoom" data-v="${v}"${off ? " disabled" : ""} aria-label="${v < 0 ? "Réduire" : "Agrandir"}">${h}</button>`;
+    return `<div class="fri"><div>${[["auto", "L'image remplit la place libre"], ["half", "Demi-carte"], ["full", "Full art"]].map(([k, l]) => b("img", k, FMI[k], l, V.img === k)).join("")}</div>
+      <div>${[["auto", "Cadrage auto"], ["cover", "Remplit"], ["contain", "S'adapte"]].map(([k, l]) => b("fit", k, FTI[k] + (k !== "auto" && V.fit === k && ANI[V.anc] ? `<b>${ANI[V.anc]}</b>` : ""), l + (k !== "auto" && V.fit === k ? { top: ", calé en haut", center: ", centré", bottom: ", calé en bas" }[V.anc] : ""), V.fit === k)).join("")}</div>
+      <div>${pas(-.1, "−", V.zoom <= .7)}<span>${Math.round(V.zoom * 100)} %</span>${pas(.1, "+", V.zoom >= 1.5)}</div>
+      <div>${Object.entries(BGN).map(([k, l]) => b("bg", k, `<i class="bg-${k}"${k === "uni" && (V.bgc || bordDe(e.card.image_url)) ? ` style="background:${V.bgc || bordDe(e.card.image_url)}"` : ""}></i>`, l, V.bg === k)).join("")}</div>
+      ${P ? `<div class="rc">${b("bgc", "", `<i style="background:${P.b}"></i>Auto`, "Couleur des bords", !V.bgc, "ra")}${[...new Set([...P.l, ...(V.bgc ? [V.bgc] : [])])].map(c => b("bgc", c, `<i style="background:${c}"></i>`, "Fond " + c, V.bgc === c, "rp")).join("")}</div>` : ""}</div>`;
   }
   function sampleFor(r) {
     const b = sampleBase(r); if (SAMPLE === "real") return b;
