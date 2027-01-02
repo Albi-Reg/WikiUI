@@ -1,3 +1,4 @@
+// Depuis la 0.78, les scènes demandent la porte d'essai (essai.mjs) : le script comparé doit être une 0.78 ou après.
 // Banc de test WikiUI : ouvre la maquette, joue une série d'écrans et enregistre pour chacun
 // une capture (PNG) et les styles calculés de tous les éléments de la surcouche (JSON).
 // Usage : node tests/banc.mjs <dossier de sortie> [chemin du script, par défaut wikiui.user.js]
@@ -6,12 +7,13 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"); // NODE_PATH ou installation locale
 import fs from "node:fs";
 import path from "node:path";
-import { installMaquette, NOW, TAGS } from "./maquette.mjs";
+import { installMaquette, reglages, NOW, TAGS, COLLECTION } from "./maquette.mjs";
+import { script } from "./essai.mjs";
 
 const OUT = process.argv[2] || "tests/out/courant";
-const SCRIPT = fs.readFileSync(process.argv[3] || "wikiui.user.js", "utf8");
+const SCRIPT = script(process.argv[3] || "wikiui.user.js");
 const BASE = "https://www.wiki-masters.com";
-const SANS_ANIM = "#wcx *,#wcx *::before,#wcx *::after{animation:none!important;transition:none!important;caret-color:transparent!important}#wcx .toast{display:none!important}";
+const SANS_ANIM = ":is(#wcx,.wcx-in) *,:is(#wcx,.wcx-in) *::before,:is(#wcx,.wcx-in) *::after{animation:none!important;transition:none!important;caret-color:transparent!important}#wcx .toast{display:none!important}";
 
 // toucher un élément de la surcouche (même hors écran : on teste le rendu, pas le geste)
 const clic = (p, sel) => p.locator(sel).first().evaluate(el => el.click());
@@ -19,48 +21,42 @@ const voir = (p, sel) => p.locator(sel).first().evaluate(el => el.scrollIntoView
 const pause = (p, ms = 350) => p.waitForTimeout(ms);
 const appuiLong = (p, sel) => p.locator(sel).first().evaluate(el => new Promise(ok => { const o = { bubbles: true, pointerId: 1, isPrimary: true }; el.dispatchEvent(new PointerEvent("pointerdown", o)); setTimeout(() => { el.dispatchEvent(new PointerEvent("pointerup", o)); ok(); }, 800); }));
 const choisir = (p, sel, val) => p.locator(sel).first().evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); }, val);
-const ouvrirProfil = async p => { await p.evaluate(() => { const b = document.createElement("button"); b.dataset.a = "openprof"; document.querySelector("#wcx .fabs").appendChild(b); b.click(); b.remove(); }); await p.waitForSelector("#wcx .prof", { timeout: 8000 }); await pause(p, 700); };
-const ouvrirFiche = async (p, n = 0) => { await ouvrirCollection(p); await p.locator('#wcx [data-a="fiche"]').nth(n).evaluate(el => el.click()); await pause(p, 600); };
-async function ouvrirCollection(p) { await p.locator('nav a[href="/collection"]').evaluate(async e => { e.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); await new Promise(r => setTimeout(r, 700)); e.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); e.click(); }); await p.waitForSelector("#wcx .tile", { timeout: 8000 }); await pause(p, 900); }
+const lue = async p => { await p.evaluate(() => fetch("/api/my-collection?page=0")); await pause(p, 900); };
+const ouvrirReglages = async p => { await lue(p); await p.route(BASE + "/settings", r => r.fulfill({ contentType: "text/html", body: `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="background:#0b0d10;color:#ddd"><main>${reglages}</main></body></html>` })); await p.goto(BASE + "/settings"); await p.waitForSelector(".wcx-set", { timeout: 8000 }); await p.addStyleTag({ content: SANS_ANIM }); await pause(p, 700); };
+const ouvrirFiche = async (p, n = 0) => { await lue(p); await p.evaluate(id => WX.carte(id), COLLECTION[n].id); await pause(p, 600); }; // écran de la file de prix, toutes barres visibles
+const panneau = async p => { await lue(p); await p.evaluate(() => WX.panneau()); await pause(p); }, liste = async (p, v) => { await clic(p, `[data-a="pfl"][data-v="${v}"]`); await pause(p); };
+const AMIS = { Zoe: { at: 1, c: { "Pic vert": ["espèce d'oiseaux piciformes", ["Oiseaux"]], Pigeon: ["espèce d'oiseaux columbiformes", ["Oiseaux"]], Attila: ["roi des Huns", ["Culture"]] }, t: { Oiseaux: "#4ade80", Culture: "#f472b6" } } };
 
 // chaque écran : réglages enregistrés au départ (localStorage wcx:…), page de départ, puis gestes dans la surcouche
 const SCENES = {
-  "collection": { go: ouvrirCollection },
-  "collection-gaucher": { ui: { hand: "left" }, go: ouvrirCollection },
-  "panneau": { go: async p => { await ouvrirCollection(p); await clic(p, '[data-a="sheet"]'); await pause(p); } },
-  "panneau-filtres": { ui: { themes: [{ id: "tha", name: "Imprimerie", emo: "🖨", color: "#38bdf8", kw: ["imprimerie", "gravure"] }, { id: "thb", name: "Lieux", emo: "📍", color: "#a3e635", kw: ["commune"] }] }, go: async p => { await ouvrirCollection(p); await clic(p, '[data-a="sheet"]'); await pause(p); await p.locator('[data-c="fcol"][data-k="price"]').selectOption("noprice"); await pause(p); await voir(p, ".hrow"); await pause(p); } },
-  "elements-favori": { go: async p => { await clic(p, ".fcar"); await pause(p); await clic(p, '[data-a="dtab"][data-v="elem"]'); await clic(p, '[data-a="favk"][data-v="frame"]'); await clic(p, '[data-k="sts"][data-v="num"]'); await pause(p); await voir(p, ".ced"); await pause(p, 500); } },
+  "panneau": { go: async p => { await panneau(p); } },
+  "panneau-filtres": { ui: { themes: [{ id: "tha", name: "Imprimerie", emo: "🖨", color: "#38bdf8", kw: ["imprimerie", "gravure"] }, { id: "thb", name: "Lieux", emo: "📍", color: "#a3e635", kw: ["commune"] }] }, go: async p => { await panneau(p); await liste(p, "plus"); await p.locator('[data-c="fcol"][data-k="price"]').selectOption("noprice"); await pause(p); } },
+  "elements-favori": { go: async p => { await clic(p, ".fcar"); await pause(p); await clic(p, '[data-a="dtab"][data-v="elem"]'); await clic(p, '[data-a="favk"][data-v="frame"]'); await pause(p); await voir(p, ".ced"); await pause(p, 500); } },
   "editeur-cadre": { go: async p => { await clic(p, ".fcar"); await pause(p); await clic(p, '[data-a="dtab"][data-v="cadre"]'); await clic(p, '[data-a="dpref"][data-v="L"]'); await pause(p); await voir(p, ".ced"); await pause(p, 500); } },
   "editeur-fond-gaucher": { ui: { hand: "left" }, go: async p => { await clic(p, ".fcar"); await pause(p); await clic(p, '[data-a="dtab"][data-v="fond"]'); await clic(p, '[data-a="dmat"][data-v="verre"]'); await pause(p); await voir(p, ".ced"); await pause(p, 500); } },
-  "selection": { go: async p => { await ouvrirCollection(p); await clic(p, '[data-a="selmode"]'); await p.locator("#wcx .tile").nth(1).click(); await p.locator("#wcx .tile").nth(2).click(); await pause(p); } },
-  "fiche": { go: async p => { await ouvrirCollection(p); await clic(p, '[data-a="fiche"]'); await pause(p, 600); } },
-  "fiche-infos": { go: async p => { await ouvrirCollection(p); await clic(p, '[data-a="fiche"]'); await pause(p); await clic(p, '[data-a="info"]'); await pause(p); } },
-  "fiche-etiquettes": { go: async p => { await ouvrirCollection(p); await clic(p, '[data-a="fiche"]'); await pause(p); await clic(p, '[data-a="tagsheet"]'); await pause(p, 600); } },
-  "fiche-themes": { ui: { fbtn: "themes" }, go: async p => { await ouvrirCollection(p); await clic(p, '[data-a="fiche"]'); await pause(p); await clic(p, '[data-a="thsheet"]'); await pause(p); } },
-  "profil": { go: async p => { await p.evaluate(() => { const b = document.createElement("button"); b.dataset.a = "openprof"; document.querySelector("#wcx .fabs").appendChild(b); b.click(); b.remove(); }); await p.waitForSelector("#wcx .prof", { timeout: 8000 }); await pause(p, 900); } },
-  "profil-bas": { go: async p => { await p.evaluate(() => { const b = document.createElement("button"); b.dataset.a = "openprof"; document.querySelector("#wcx .fabs").appendChild(b); b.click(); b.remove(); }); await p.waitForSelector("#wcx .prof", { timeout: 8000 }); await pause(p, 900); await voir(p, '[data-a="rsec"][data-v="themes"]'); await pause(p); } },
+  "fiche": { go: async p => { await ouvrirFiche(p); await pause(p, 600); } },
+  "fiche-infos": { go: async p => { await ouvrirFiche(p); await pause(p); await clic(p, '[data-a="info"]'); await pause(p); } },
+  "fiche-etiquettes": { go: async p => { await ouvrirFiche(p); await pause(p); await clic(p, '[data-a="tagsheet"]'); await pause(p, 600); } },
   "affichage-cartes": { go: async p => { await clic(p, ".fcar"); await pause(p, 600); } },
-  "interface": { go: async p => { await p.evaluate(() => { const b = document.createElement("button"); b.dataset.a = "openprof"; document.querySelector("#wcx .fabs").appendChild(b); b.click(); b.remove(); }); await p.waitForSelector("#wcx .prof", { timeout: 8000 }); await pause(p, 600); await voir(p, '[data-a="rsec"][data-v="ui"]'); await pause(p, 600); } },
-  "fond-raye": { go: async p => { await ouvrirCollection(p); await clic(p, '[data-a="sheet"]'); await pause(p); await clic(p, '[data-a="vbg"][data-v="rayures"]'); await pause(p); await clic(p, '[data-a="sheetx"]'); await pause(p, 600); } },
+  "panneau-perso": { ui: { view: "vp" }, vues: true, go: async p => { await panneau(p); await liste(p, "perso"); await clic(p, '[data-a="vbg"][data-v="rayures"]'); await pause(p, 600); } },
   "paquet": { start: "/pulls", go: async p => { await pause(p, 1800); } },
   "paquet-auto": { start: "/pulls", ui: { themes: [{ id: "thp", name: "Paquets", emo: "📦", color: "#38bdf8", kw: ["paquet"], auto: "00000000-0000-4000-8000-0000000000a2" }, { id: "thq", name: "Autre", emo: "🧪", color: "#a3e635", kw: ["paquet"], auto: "00000000-0000-4000-8000-0000000000a3" }] }, go: async p => { await pause(p, 2500); } },
   "paquet-edition": { start: "/pulls", go: async p => { await pause(p, 1800); await clic(p, '[data-a="pkdit"]'); await clic(p, '[data-a="pksel"][data-k="lu"]'); await pause(p); } },
   "paquet-deux-colonnes": { start: "/pulls", ui: { hand: "left", pkl: { cols: ["l", "r"], lo: "price", ri: "tags", ro: "themes", up: "art" } }, go: async p => { await pause(p, 1800); } },
-  "panneau-exclure": { ui: { themes: [{ id: "tha", name: "Imprimerie", emo: "🖨", color: "#38bdf8", kw: ["imprimerie", "gravure"] }] }, go: async p => { await ouvrirCollection(p); await clic(p, '[data-a="sheet"]'); await pause(p); for (const n of [0, 1, 2]) await p.locator("#wcx .row.tags .chip").nth(n).evaluate(e => e.click()); await clic(p, '[data-k="tagx"]'); await clic(p, '[data-k="th"]'); await pause(p); await voir(p, ".hrow"); await pause(p); } },
-  "fiche-etiquettes-dessous": { ui: { fbv: [] }, go: async p => { await ouvrirFiche(p, 0); } },
+  "panneau-exclure": { go: async p => { await panneau(p); await liste(p, "tags"); for (const n of [0, 1, 2]) await p.locator("#wcx .tagc").nth(n).evaluate(e => e.click()); await clic(p, '[data-k="tagx"][data-v="1"]'); await pause(p); } },
   "paquet-gaucher": { start: "/pulls", ui: { hand: "left" }, go: async p => { await pause(p, 1800); } },
-  "collection-groupee": { go: async p => { await ouvrirCollection(p); await clic(p, '[data-a="sheet"]'); await pause(p); await clic(p, '[data-k="group"][data-v="rarity"]'); await pause(p); await clic(p, '[data-a="sheetx"]'); await pause(p); await clic(p, '[data-a="fold"]'); await pause(p, 600); } },
   "fiche-fullart": { go: async p => { await ouvrirFiche(p, 1); await choisir(p, 'select[data-c="cimg"]', "full"); await pause(p, 500); } },
   "fiche-demi-adapte": { go: async p => { await ouvrirFiche(p, 2); await choisir(p, 'select[data-c="cimg"]', "half"); await pause(p); await choisir(p, 'select[data-c="cfit"]', "contain|top"); await pause(p); await choisir(p, 'select[data-c="czoom"]', "0.8"); await pause(p, 500); } },
   "fiche-sans-image": { go: async p => { await ouvrirFiche(p, 3); } },
-  "fiche-edition": { go: async p => { await ouvrirFiche(p, 0); await clic(p, '[data-a="fedit"]'); await clic(p, '.facts [data-b="price"]'); await pause(p); } },
-  "fiche-edition-commerce": { ui: { hand: "left" }, go: async p => { await ouvrirFiche(p, 0); await clic(p, '[data-a="fedit"]'); await clic(p, '[data-a="fecol"][data-k="mkt"]'); await clic(p, '.fmk [data-b="copies"]'); await pause(p); } },
-  "fiche-commerce-colonne": { ui: { fl: { order: ["mkt", "acts", "tags", "style"], hide: ["style"], col: ["mkt"], n: 1, acts: ["star", "price", "themes", "tags"], mkt: ["avg", "got", "copies", "q", "views"] } }, go: async p => { await ouvrirFiche(p, 0); } },
-  "fiche-colonnes": { ui: { fbv: ["tags", "acts"], ftn: 2, hand: "left" }, go: async p => { await ouvrirFiche(p, 4); } },
-  "profil-details": { go: async p => { await ouvrirProfil(p); await appuiLong(p, '[data-long="pstat"]'); await pause(p, 500); } },
-  "reglages-etiquette": { go: async p => { await ouvrirProfil(p); await clic(p, '[data-a="tedit"][data-id]'); await pause(p, 500); } },
-  "reglages-etiquette-editeur": { ui: { tagord: "mine", themes: [{ id: "tha", name: "Imprimerie", emo: "🖨", color: "#38bdf8", kw: ["imprimerie", "gravure", "papier"] }] }, go: async p => { await ouvrirProfil(p); await clic(p, '[data-a="tedit"][data-id]'); await voir(p, '[data-a="rsec"][data-v="tags"]'); await pause(p, 500); } },
-  "reglages-theme": { ui: { themes: [{ id: "tha", name: "Imprimerie", emo: "🖨", color: "#38bdf8", kw: ["imprimerie", "gravure", "papier"] }, { id: "thb", name: "Lieux", emo: "📍", color: "#a3e635", kw: ["commune"] }] }, go: async p => { await ouvrirProfil(p); await voir(p, '[data-a="rsec"][data-v="themes"]'); await clic(p, '[data-a="thedit"][data-id="tha"]'); await pause(p, 500); } },
+  "fiche-edition": { go: async p => { await ouvrirFiche(p, 0); await clic(p, '[data-a="fedit"]'); await clic(p, '.facts [data-b="star"]'); await pause(p); } },
+  "reglages-etiquette": { ui: { rset: { tags: true, themes: true } }, go: async p => { await ouvrirReglages(p); await clic(p, '[data-a="tedit"][data-id]'); await pause(p, 500); } },
+  "reglages-etiquette-editeur": { ui: { rset: { tags: true, themes: true }, tagord: "mine", themes: [{ id: "tha", name: "Imprimerie", emo: "🖨", color: "#38bdf8", kw: ["imprimerie", "gravure", "papier"] }] }, go: async p => { await ouvrirReglages(p); await clic(p, '[data-a="tedit"][data-id]'); await voir(p, '[data-a="rsec"][data-v="tags"]'); await pause(p, 500); } },
+  "reglages-theme": { ui: { rset: { tags: true, themes: true }, themes: [{ id: "tha", name: "Imprimerie", emo: "🖨", color: "#38bdf8", kw: ["imprimerie", "gravure", "papier"] }, { id: "thb", name: "Lieux", emo: "📍", color: "#a3e635", kw: ["commune"] }] }, go: async p => { await ouvrirReglages(p); await voir(p, '[data-a="rsec"][data-v="themes"]'); await clic(p, '[data-a="thedit"][data-id="tha"]'); await pause(p, 500); } },
+  "file-gaucher": { ui: { hand: "left" }, go: async p => { await ouvrirFiche(p, 4); } },
+  "toute-la-vue": { go: async p => { await lue(p); await p.evaluate(() => WX.toute()); await pause(p); } },
+  "toute-la-vue-recycler": { go: async p => { await lue(p); await p.evaluate(() => WX.toute("recycle")); await pause(p); } },
+  "ami-theme": { amis: AMIS, go: async p => { await lue(p); await p.evaluate(() => WX.act("amiopen", { v: "Zoe" })); await pause(p); await clic(p, '[data-a="amitag"][data-v="Oiseaux"]'); await pause(p); } },
+  "ami-theme-gaucher": { ui: { hand: "left" }, amis: AMIS, go: async p => { await lue(p); await p.evaluate(() => WX.act("amiopen", { v: "Zoe" })); await pause(p); } },
 };
 
 // DESIGN=fichier.json : design enregistré sur l'appareil au départ (ex. ancien format, pour vérifier la conversion) ; STYLES='{"id de carte":{"fin":"poly"}}'
@@ -73,7 +69,7 @@ for (const [nom, sc] of Object.entries(SCENES)) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "fr-FR", timezoneId: "Europe/Paris" });
   await installMaquette(ctx);
   const ui = Object.assign({ view: "tous", open: false }, sc.ui || {});
-  await ctx.addInitScript(u => { if (!sessionStorage.getItem("__init")) { localStorage.setItem("wcx:ui", JSON.stringify(u.ui)); if (u.tags) localStorage.setItem("wcx:tags", JSON.stringify(u.tags)); sessionStorage.setItem("__init", "1"); } }, { ui, tags: nom.startsWith("paquet") ? TAGS : null });
+  await ctx.addInitScript(u => { if (!sessionStorage.getItem("__init")) { localStorage.setItem("wcx:ui", JSON.stringify(u.ui)); for (const k of ["tags", "amis", "views"]) if (u[k]) localStorage.setItem("wcx:" + k, JSON.stringify(u[k])); sessionStorage.setItem("__init", "1"); } }, { ui, tags: nom.startsWith("paquet") ? TAGS : null, amis: sc.amis, views: sc.vues ? [{ id: "tous", name: "Toutes", group: "none", sort: "recent", rar: [], tags: [], cols: 3, q: "", img: "all", per: 100 }, { id: "vp", name: "Favorites", group: "none", sort: "name", rar: [], tags: [], fav: true, cols: 3, q: "", img: "all", per: 100 }] : null });
   if (DESIGN || STYLES) await ctx.addInitScript(([d, c]) => { if (!localStorage.getItem("wcx:dreset09")) { localStorage.setItem("wcx:dreset09", "true"); if (d) localStorage.setItem("wcx:design", d); if (c) localStorage.setItem("wcx:cardstyle", c); } }, [DESIGN, STYLES]);
   await ctx.addInitScript(() => { let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; }); // carte d'exemple tirée au hasard : toujours la même au banc
   await ctx.addInitScript(SCRIPT);

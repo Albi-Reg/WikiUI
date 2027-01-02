@@ -172,7 +172,6 @@
     return `<div class="tg">${out.join("")}</div>`;
   }
   /* place disponible sur la carte (unités em de la carte, 15 × 21) : titre ≤ 2 lignes, résumé seulement s'il tient */
-  const selTxt = () => `<b>${nf(SEL.size)}</b><small>sélection</small>`;
   const LOGO = "◈"; // bouton flottant ; le losange des favoris, lui, est dessiné (.fvd) : même taille et même centre sur tous les appareils
   function cardLayout(e, z, mini) {
     const W = 15 - 2 * (mini ? z.frame : D.frame) - (mini ? 1.1 : 1.2);
@@ -269,10 +268,6 @@
       ${sel ? themeEditHTML(sel, `<div class="row thmc"><span class="sm">De cette carte</span>${W.map(w => { const has = (sel.kw || []).some(k => normT(k) === w); return `<button class="chip bw${has ? " on" : ""}" data-a="thsword" data-id="${sel.id}" data-w="${esc(w)}" aria-pressed="${has}">${esc(w)}</button>`; }).join("")}</div>`) : `<p class="sm">Touche un thème pour le modifier et lui ajouter un mot de cette carte.</p>`}
       <div class="tsb"><input class="q thq" placeholder="Nom d'un nouveau thème…" value="${esc(thSheet.q || "")}" data-c="thq"><button class="btn ghost" data-a="thsnew">Créer</button><button class="ic" data-a="thx" aria-label="Fermer">${IC.x}</button></div></div>`;
   }
-  function pagerHTML(PI, total) {
-    if (PI.pages < 2) return "";
-    return `<nav class="pager"><button class="ic" data-a="pg" data-d="-1" ${PI.page ? "" : "disabled"} aria-label="Page précédente">‹</button><span>Page ${PI.page + 1} / ${PI.pages}</span><button class="ic" data-a="pg" data-d="1" ${PI.page < PI.pages - 1 ? "" : "disabled"} aria-label="Page suivante">›</button></nav>`;
-  }
   function actSheetHTML() {
     const ids = [...SEL], sel = ids.map(id => DB[id]).filter(Boolean);
     if (actSheet.mode === "untag") {
@@ -298,7 +293,7 @@
         <div class="row end"><button class="btn ghost" data-a="actback">Annuler</button><button class="btn danger" data-a="recycle" aria-label="Recycler ${nCart(ok.length)}" title="Recycler ${nCart(ok.length)}" ${ok.length && !busy ? "" : "disabled"}>${IC.recy}${ok.length}${all0 > ok.length ? ` (sur ${all0})` : ""}</button></div></div>`;
     }
     const anyOff = sel.some(e => !e.starred), anyOn = sel.some(e => e.starred);
-    return `<div class="scrim" data-a="actx"></div><div class="sheet float"><div class="grab"></div><h4>${WBACK ? `Toute la vue · ${nCart(ids.length)}` : `${ids.length} carte${ids.length > 1 ? "s" : ""} sélectionnée${ids.length > 1 ? "s" : ""}`}</h4>
+    return `<div class="scrim" data-a="actx"></div><div class="sheet float"><div class="grab"></div><h4>Toute la vue · ${nCart(ids.length)}</h4>
       <div class="agrid">
         <button data-a="tagsheet"><b>${IC.tag}</b>Ajouter une étiquette</button>
         <button data-a="actmode" data-m="untag"><b>${IC.tagx}</b>Retirer une étiquette</button>
@@ -306,33 +301,17 @@
         <button data-a="bstar" data-on="0" ${anyOn ? "" : "disabled"}><b>${IC.staro}</b>Retirer des favoris</button>
         <button data-a="qadd"><b>${IC.price}</b>Ajouter à la file de prix</button>
         <button data-a="qdel" ${ids.some(id => QUEUE.includes(id)) ? "" : "disabled"}><b>${IC.qx}</b>Retirer de la file de prix</button>
-        <button class="dz${WBACK ? " wide" : ""}" data-a="actmode" data-m="recycle"><b>${IC.recy}</b>Recycler…</button>
-        ${WBACK ? "" : `<button class="wide" data-a="selnone"><b>${IC.unsel}</b>Tout désélectionner</button>`}
+        <button class="dz wide" data-a="actmode" data-m="recycle"><b>${IC.recy}</b>Recycler…</button>
       </div><div class="row end"><button class="ic" data-a="actx" aria-label="Fermer">${IC.x}</button></div></div>`;
   }
-  const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées).", selmode: "☑ Sélection : touche les cartes à choisir, puis ⋯.", sheet: "☰ Tri, regroupement, filtres et réglages de la vue.", saveview: "Crée une nouvelle vue avec les réglages actuels." };
+  const HINTS = { sync: "⟳ Synchro rapide : nouvelles cartes, favoris, étiquettes. Appui long : synchro complète (retire aussi les cartes vendues ou recyclées)." };
   function hintOnce(k) { const H = UI.hints || (UI.hints = {}); if (!HINTS[k] || H[k]) return false; H[k] = 1; saveUI(); setTimeout(() => toast(HINTS[k], 4200), 60); return true; }
-  const APPV = "0.77.0";
+  const APPV = "0.78.0";
   setTimeout(() => { try { const t = sessionStorage.getItem("wcx:sell"); if (t && location.pathname.startsWith("/collection")) { sessionStorage.removeItem("wcx:sell"); const cp = sessionStorage.getItem("wcx:sellcp"); sessionStorage.removeItem("wcx:sellcp"); toast(cp ? `Titre ${mB(t)} copié : colle-le dans la recherche du site, puis ouvre sa vente.` : `Vente : ouvre ${mB(t)} dans la collection du site, puis son bouton de vente.`, 7000); } } catch (_) {} }, 2500);
   try { const vv = window.visualViewport; if (vv) { const kb = () => { const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); if (root) root.style.setProperty("--kb", (h > 60 ? h : 0) + "px"); }; vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); } } catch (_) {} // clavier iOS : la barre de recherche des étiquettes reste au-dessus
   /* message en haut de l'écran, un seul à la fois ; o.wm = texte renvoyé tel quel par le serveur WikiMasters (marqué « W ») */
   function toast(m, ms, o) { if (!root) return; const t = root.querySelector(".toast"); if (!t) return; t.innerHTML = mHTML(m); t.classList.toggle("wm", !!(o && o.wm)); if (o && o.wm) t.insertAdjacentHTML("afterbegin", '<b class="twm" title="Message de WikiMasters">W</b>'); const q = UI.open && root.querySelector(".qbar"); t.style.top = q ? Math.round(q.getBoundingClientRect().bottom + 8) + "px" : ""; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), ms || 2200); }
 
-  const GP = {}; // page affichée dans chaque groupe déplié
-  function pageInfo(v, L) {
-    const per = v.per || 100;
-    if (v.group !== "none") {
-      // regroupé : tous les groupes de la collection, pagination seulement à l'intérieur d'un groupe déplié
-      const slice = [], groups = [];
-      for (const [t, arr, k] of groupsFor(v, L)) {
-        const open = (v.open || []).includes(k), pages = Math.max(1, Math.ceil(arr.length / per)), page = Math.min(GP[v.id + "\u0001" + k] || 0, pages - 1), shown = open ? arr.slice(page * per, page * per + per) : [];
-        slice.push(...shown); groups.push([t, arr, k, shown, page, pages]);
-      }
-      return { per, page: 0, pages: 1, slice, groups };
-    }
-    const pages = Math.max(1, Math.ceil(L.length / per)), page = Math.min(PAGE[v.id] || 0, pages - 1);
-    return { per, page, pages, slice: L.slice(page * per, page * per + per), more: false };
-  }
   let TAGN = null; // nom des étiquettes par id (pour les icônes de vue)
   function viewIcon(v) {
     if (v.icon) return v.icon;
@@ -345,26 +324,6 @@
   function viewChip(x, on, mod) {
     const ic = viewIcon(x), mode = x.disp || UI.vdisp || "both", showName = !ic || mode !== "icon", showIc = ic && mode !== "name";
     return `<button class="chip vchip${on ? " on" : ""}${showIc && !showName ? " ico" : ""}${mod ? " mod" : ""}" data-a="view" data-id="${x.id}" title="${esc(x.name)}" aria-label="${esc(x.name)}${mod ? ", modifiée" : ""}">${showIc ? `<i>${esc(ic)}</i>` : ""}${showName ? esc(x.name) : ""}</button>`;
-  }
-  const tileHTML = (e, v) => `<button class="tile${SEL && SEL.has(e.id) ? " sel" : ""}" data-a="${SEL ? "pick" : "fiche"}" data-id="${e.id}">${card(e, v.cols > 1)}${wishPill(e, (v.wi || [])[0])}${v.dup && LASTDUP && LASTDUP.members.has(e.id) ? `<i class="kp${LASTDUP.keep.has(e.id) ? " k" : ""}">${LASTDUP.keep.has(e.id) ? "Gardé" : "En trop"} · ${esc(dshort(e.obtained_at))}</i>` : ""}</button>`;
-  // en vue regroupée, la sélection « tout » ne prend que les cartes des groupes dépliés
-  function openOnly(v, arr) { if (v.group === "none") return arr; const ids = new Set(), out = []; for (const [t, a, k] of groupsFor(v, arr)) if (!t || (v.open || []).includes(k)) for (const e of a) if (!ids.has(e.id)) { ids.add(e.id); out.push(e); } return out; }
-  function selPatch(id) {
-    const on = SEL.has(id); root.querySelectorAll(".body .tile").forEach(t => { if (t.dataset.id === id) t.classList.toggle("sel", on); });
-    const c = root.querySelector(".selc"); if (c) c.innerHTML = selTxt();
-    const a = root.querySelector('.dock [data-a="selacts"]'); if (a) a.disabled = !SEL.size;
-    // bandeau « toute la page » : recalculé seulement quand il peut changer
-    const allOn = SHOWN.length && SHOWN.every(e => SEL.has(e.id)), old = root.querySelector(".selban");
-    if (!allOn && !old) return;
-    const v = cur(), L = listFor(v), html = selBannerHTML(L, pageInfo(v, L)), t = document.createElement("div"); t.innerHTML = html;
-    if (old) old.replaceWith(...t.childNodes); else { const b = root.querySelector(".dock"); if (b && t.firstChild) b.before(t.firstChild); }
-  }
-  function selBannerHTML(L, PI) {
-    const v = cur(), A = openOnly(v, L), P = openOnly(v, PI.slice), gr = v.group !== "none" ? " des groupes dépliés" : "";
-    if (SELALL && A.length && A.every(e => SEL.has(e.id))) return `<div class="selban">Les <b>${nf(A.length)}</b> cartes${gr} qui correspondent aux critères actuels sont sélectionnées.<button data-a="selpage">Annuler</button></div>`;
-    if (P.length && P.every(e => SEL.has(e.id)) && SEL.size < A.length) return `<div class="selban">${PI.pages > 1 ? "Toute la page est sélectionnée." : "Sélection faite."}<button data-a="selfilter">Sélectionner les ${nf(A.length)} cartes${gr} des critères actuels</button></div>`;
-    if (gr && !P.length && PI.slice.length) return `<div class="selban">Déplie un groupe pour pouvoir sélectionner ses cartes.</div>`;
-    return "";
   }
   let lastFiche = null;
   const layHTML = () => `${ficheId ? ficheHTML() : ""}${tagSheet ? tagSheetHTML() : ""}${thSheet ? thSheetHTML() : ""}${actSheet ? actSheetHTML() : ""}${ficheId && FED && FED.add ? feAddHTML() : ""}`;
@@ -389,8 +348,9 @@
     root.classList.toggle("open", !!UI.open); root.classList.toggle("lefty", lefty()); root.classList.toggle("off", !!UI.off); root.classList.toggle("edc", edCartes()); { const fb = root.querySelector(".fabs>.fab"); if (fb) fb.setAttribute("aria-pressed", String(!UI.off)); }
     fabX(); pkRender(); if (PKP && PKP.fi && !UI.open) { siteDirty(); try { siteDress(PKP.fi, true, { big: true, other: false }); } catch (e) {} }
     lockPage(!!UI.open); if (!UI.open) themeColor(false);
-    if (!UI.open) { setRender(); return; }
-    { const a = root.querySelector(".app"), st = designOpen || WBACK ? "" : vbgStyle(cur().bg); if (a) a.classList.toggle("solo", !!WBACK && !ficheId && !designOpen); if (a && a.dataset.bg !== st) { a.dataset.bg = st; a.setAttribute("style", st); a.classList.toggle("vbg", !!st); } themeColor(true); }
+    if (!UI.open) { const a = root.querySelector(".app"); if (a && !a.querySelector(".design")) a.replaceChildren(); setRender(); return; } // fermé : rien ne reste en mémoire, sauf l'écran des cartes (il se rouvre au même endroit)
+    if (!designOpen && !WBACK && !AMIP) { UI.open = false; return render(); } // WikiUI n'a plus d'écran à elle par défaut (0.78) : seulement l'écran des cartes, la file de prix et des panneaux
+    root.querySelector(".app").classList.toggle("solo", !designOpen && (AMIP || !!WBACK && !ficheId)); themeColor(true);
     if (designOpen) {
       const old = root.querySelector(".app > .design"), key = String(designOpen), t = document.createElement("div"); t.innerHTML = designHTML();
       const nw = t.firstElementChild; nw.dataset.m = key;
@@ -404,27 +364,12 @@
     }
     const keepId = root.querySelector(".fiche") ? lastFiche : null;
     const restore = () => { restoreScroll(SNAP, keepId !== ficheId); lastFiche = ficheId; };
-    const lay = root.querySelector(".app > .lay");
-    // fiche ouverte : seule la couche du dessus est redessinée, la collection derrière ne bouge pas
-    if (ficheId && !sheet && lay && root.querySelector(".app .body")) { lay.innerHTML = layHTML(); restore(); return; }
-    if (WBACK) { root.querySelector(".app").innerHTML = `${sheet ? sheetHTML(cur()) : ""}<div class="lay">${layHTML()}</div>`; restore(); return; } // par-dessus la Collection du site : seulement la fenêtre demandée
-    const v = cur(), L = listFor(v), PI = pageInfo(v, L), G = PI.groups || [[null, PI.slice, null, PI.slice, 0, 1]], n = all().length;
-    if (SEL && SEL.size) { const ok = new Set(L.map(e => e.id)); for (const id of [...SEL]) if (!ok.has(id)) SEL.delete(id); } // la sélection suit les filtres
-    const scroller = root.querySelector(".body"), y = scroller ? scroller.scrollTop : 0;
-    SHOWN = G.flatMap(g => g[3]); const virt = SHOWN.length > VMIN; // beaucoup de cartes : seules les vignettes proches de l'écran sont dans la page (09-liste.js)
-    root.querySelector(".app").innerHTML = `
-      <div class="ctop"><header class="hd"><button class="ic pfb" data-a="design" aria-label="Profil et réglages">${avatarHTML()}</button>
-        <div class="tt"><b>Ma collection</b><small>${n ? `${L.length} / ${n} cartes` : "pas encore synchronisée"}${META.syncedAt ? " · synchro " + ago(META.syncedAt) : ""}</small></div>
-        <button class="ic xr" data-a="close" aria-label="Revenir à WikiMasters">${IC.x}</button></header>
-      ${syncing ? `<div class="bar sbar">${syncing.full ? "Synchro complète" : "Synchro rapide"}… page ${syncing.page} · ${syncing.n} cartes lues</div>` : !dbReady ? `<div class="bar">Chargement de ta collection…</div>` : ""}
-      <div class="views"><button class="chip bst" data-a="gopulls" aria-label="Ouvrir des paquets sur WikiMasters" title="Paquets">${IC.booster}</button>${QUEUE.length ? `<button class="chip qchip" data-a="qopen">₩ File de prix · ${QUEUE.length}</button><button class="chip" data-a="qclear" aria-label="Vider la file de prix">✕</button>` : ""}${prepPill()}${VIEWS.map(x => viewChip(x, x.id === v.id, x.id === v.id && dirty()) + (x.id === v.id && dirty() ? revBtn("vrevert", "Revenir", "Revenir aux réglages enregistrés") : "")).join("")}</div></div>
-      <div class="body">${!n ? `<div class="empty"><p>Ta collection n'est pas encore chargée ici.</p><button class="btn" data-a="sync">Synchroniser maintenant</button><p class="sm">La synchro lit tes pages de collection une par une, comme si tu les faisais défiler.</p></div>` :
-        !L.length ? `<div class="empty"><p>Aucune carte ne correspond.</p><p class="sm">Change la recherche ou les filtres de cette vue.</p></div>` :
-        G.map(([t, arr, k, shown, gp, gps], gi) => { const f = t && !(v.open || []).includes(k); return `${t ? `<button class="gh${f ? " f" : ""}" data-a="fold" data-k="${esc(k)}"><span>▾</span>${esc(t)} <small>${arr.length}</small></button>` : ""}${f ? "" : `${virt ? vGrid(gi, v) : `<div class="grid c${v.cols}">${shown.map(e => tileHTML(e, v)).join("")}</div>`}${gps > 1 ? `<nav class="pager gp"><button class="ic" data-a="gpg" data-k="${esc(k)}" data-d="-1" ${gp ? "" : "disabled"} aria-label="Cartes précédentes du groupe">‹</button><span>${nf(gp * PI.per + 1)}–${nf(Math.min(arr.length, gp * PI.per + PI.per))} sur ${nf(arr.length)}</span><button class="ic" data-a="gpg" data-k="${esc(k)}" data-d="1" ${gp < gps - 1 ? "" : "disabled"} aria-label="Cartes suivantes du groupe">›</button></nav>` : ""}`}`; }).join("")}
-      ${n && !PI.groups ? pagerHTML(PI, L.length) : ""}</div>${SEL ? selBannerHTML(L, PI) : ""}<div class="dock${SEL ? " sel" : ""}"><div class="tools">${SEL ? `<span class="selc">${selTxt()}</span><button class="btn ghost" data-a="selall" aria-label="Sélectionner toute la page" title="Toute la page">${IC.tpage}</button><button class="btn" data-a="selacts" aria-label="Actions" title="Actions" ${SEL.size ? "" : "disabled"}>${IC.acts}</button><button class="ic" data-a="selmode" aria-label="Quitter la sélection">${IC.x}</button>` : `<input class="q" type="search" placeholder="Chercher un titre, une catégorie…" value="${esc(v.q)}" data-c="q">
-        <button class="ic" data-a="selmode" data-hint="selmode" aria-label="Sélectionner plusieurs cartes">${IC.sel}</button>`}<button class="ic" data-a="sheet" data-hint="sheet" aria-label="Affichage, tri et filtres">${IC.menu}</button></div></div>${sheet ? sheetHTML(v) : ""}<div class="lay">${layHTML()}</div>`;
-    vMount(G.map(g => g[3]), v, y);
-    restore(); vFill();
+    const a = root.querySelector(".app");
+    if (AMIP) { // par-dessus un échange : la liste garde sa position
+      const t = document.createElement("div"); t.innerHTML = `<div class="lay">${amiPanHTML()}</div>`; const o = a.querySelector(".amip");
+      if (o) morph(o, t.querySelector(".amip")); else a.replaceChildren(t.firstChild); return;
+    }
+    a.innerHTML = `${sheet ? sheetHTML(cur()) : ""}<div class="lay">${layHTML()}</div>`; restore(); // par-dessus la Collection du site : seulement la fenêtre ou la carte demandée
   }
   /* donne à l'élément a le contenu et les attributs de b, sans recréer ce qui ne change pas */
   function renderSheet() {
@@ -442,54 +387,34 @@
   const persoHTML = (v, vi) => `<h4><i>${IC.smile}</i>Icône de la vue</h4><div class="row emo">${VEMO.map(x => `<button class="chip em${v.icon === x ? " on" : ""}" data-a="vicon" data-v="${x}">${x}</button>`).join("")}<button class="chip" data-a="vicon" data-v="?">Autre…</button><button class="chip${!v.icon ? " on" : ""}" data-a="vicon" data-v="">${!v.icon && vi ? `Auto (${esc(vi)})` : "Aucune"}</button></div>
       <p class="sm">Sans icône choisie, une vue filtrée sur une étiquette à emoji reprend cet emoji.</p>
       ${vbgHTML(v)}
-      <h4><i>${IC.name}</i>Cette vue dans la barre</h4><div class="row">${[["both", "Icône + nom"], ["icon", "Icône seule"], ["name", "Nom seul"]].map(([k, l]) => `<button class="chip${(v.disp || UI.vdisp || "both") === k ? " on" : ""}" data-a="vdisp" data-v="${k}">${l}</button>`).join("")}</div>${WBACK ? `<div class="row"><button class="btn ghost" data-a="renview">Renommer</button><button class="btn ghost dg" data-a="delview">Supprimer la vue</button></div>` : ""}`;
+      <h4><i>${IC.name}</i>Cette vue dans la barre</h4><div class="row">${[["both", "Icône + nom"], ["icon", "Icône seule"], ["name", "Nom seul"]].map(([k, l]) => `<button class="chip${(v.disp || UI.vdisp || "both") === k ? " on" : ""}" data-a="vdisp" data-v="${k}">${l}</button>`).join("")}</div><div class="row"><button class="btn ghost" data-a="renview">Renommer</button><button class="btn ghost dg" data-a="delview">Supprimer la vue</button></div>`;
   function sheetHTML(v) {
     const tags = allTags();
     const chip = (k, val, label, on, ic, cls, sty) => `<button class="chip${ic ? " wi" : ""}${cls ? " " + cls : ""}${on ? " on" : ""}" ${sty ? `style="${sty}"` : ""} data-a="set" data-k="${k}" data-v="${esc(val)}">${ic || ""}${label}</button>`;
     const rchip = (k, r, label, on) => chip(k, r, label, on, "", "rc", `--rc:${rarLine(r)};--rg:${frameGrad(LK(r).cadre)};--rt:${rarInk(r)}`);
     const n = listFor(v).length, vi = viewIcon(v);
-    const incx = k => `<button class="incx${v[k] ? " ex" : ""}" data-a="set" data-k="${k}" aria-pressed="${!!v[k]}" title="${v[k] ? "Cache les cartes de la sélection" : "Montre les cartes de la sélection"}">${v[k] ? "Exclure" : "Inclure"}</button>`; // vaut pour toute la sélection du bloc
     const GI = { none: "", rarity: IC.rarity, type: ico(TYPES[3][3]), theme: IC.book, tag: IC.tag, scat: IC.tree, category: IC.tree, qtier: IC.q, vtier: IC.v, price: IC.price };
     const SI = { recent: IC.recent, rarity: IC.rarity, atk: IC.atk, def: IC.def, q: IC.q, views: IC.v, price: IC.price, pdate: IC.recent, name: IC.name };
-    const SEC = UI.sec || {}, sec = (k, title, html, now) => { const op = SEC[k] !== false; return `<button class="sec${op ? " op" : ""}" data-a="sec" data-v="${k}" aria-expanded="${op}"><span>${title}${now && !op ? `<small>${now}</small>` : ""}</span>${IC.group}</button>${op ? `<div class="secb">${html}</div>` : ""}`; };
-    if (WBACK) { // Collection du site : panneau flottant au-dessus de la barre du bas ; une liste ouverte prend sa place (PFL), rien ne change avant Appliquer
-      const RL = [...RAR].reverse(), sg = k => `<span class="sg">${[["0", "Inclure"], ["1", "Exclure"]].map(([x, l]) => `<button class="${(x === "1") === !!v[k] ? x === "1" ? "non" : "on" : ""}" data-a="set" data-k="${k}" data-v="${x}" aria-pressed="${(x === "1") === !!v[k]}">${l}</button>`).join("")}</span>`;
-      const li = (k, l, on, non) => `<button class="chip li${non ? " non" : on ? " on" : ""}" data-a="pfl" data-v="${k}"><span>${l}</span>${IC.group}</button>`, cnt = (l, k, sans, x) => { const n = (v[k] || []).length + (v[sans] ? 1 : 0); return [l + (n ? (v[x] ? " · sauf " : " · ") + n : ""), !!n, !!(n && v[x])]; };
-      const nplus = (v.qt || []).length + (v.vt || []).length + (v.wi || []).length + FCOLS.filter(([k, l, o]) => fcolVal(v, k, o) !== o[0][0]).length, cols = v.id === "tous" ? siteCols("collection") : v.cols;
-      const tiers = `<div class="tiers"><div role="group" aria-label="Palier de qualité"><i title="Qualité">${IC.q}</i>${RL.map(r => rchip("qt", r, r, (v.qt || []).includes(r))).join("")}</div><div role="group" aria-label="Palier de popularité"><i title="Popularité">${IC.v}</i>${RL.map(r => rchip("vt", r, r, (v.vt || []).includes(r))).join("")}</div></div>`;
-      const LS = {
-        tags: () => ["Étiquettes", sg("tagx"), `<div class="row${v.tagx ? " ex" : ""}">${chip("notag", "1", "Sans étiquette", v.notag, "", "sans")}${tags.map(t => `<button class="chip tagc${v.tags.includes(t.id) ? " on" : ""}" style="${tcol(t.color)}" data-a="set" data-k="tags" data-v="${t.id}">${esc(t.name)} <small>${t.n}</small></button>`).join("")}</div>`],
-        th: () => ["Thèmes", sg("thex"), `<div class="row${v.thex ? " ex" : ""}">${chip("noth", "1", "Sans thème", v.noth, "", "sans")}${(UI.themes || []).map(t => `<button class="chip tagc${(v.th || []).includes(t.id) ? " on" : ""}" style="${tcol(t.color)}" data-a="set" data-k="th" data-v="${t.id}">${t.emo ? esc(t.emo) + " " : ""}${esc(t.name)}</button>`).join("")}</div>`],
-        sort: () => ["Trier par", "", `<div class="row">${Object.entries(SORTS).map(([k, l]) => chip("sort", k, l, v.sort === k, SI[k])).join("")}</div>`],
-        group: () => ["Regrouper", "", `<div class="row">${Object.entries(GROUPS).map(([k, l]) => chip("group", k, l, v.group === k, GI[k])).join("")}</div>`],
-        plus: () => ["Plus de filtres", "", `${tiers}${wishRow(v)}${fcolsHTML(v)}`],
-        perso: () => ["Personnaliser", "", persoHTML(v, vi)]
-      }, S = PFL && LS[PFL] && LS[PFL]();
-      return `<div class="sheetwrap"><div class="scrim" data-a="wvx"></div><div class="sheet vs pflo"><div class="shead">${S ? `<button class="ic" data-a="pfl" data-v="" aria-label="Retour aux réglages">‹</button><b>${S[0]}</b>${S[1]}` : `<b>${v.id === "tous" ? "Tri et filtres" : (vi ? esc(vi) + " " : "") + esc(v.name)}</b>`}</div><div class="sbody">${S ? S[2] : `
-        <div class="hrow"><h4>Rareté</h4>${sg("rarx")}</div><div class="row rl${v.rarx ? " ex" : ""}" role="group" aria-label="Rareté">${RL.map(r => rchip("rar", r, `<span title="${RN[r]}">${r}</span>`, v.rar.includes(r))).join("")}</div>
-        <div class="row">${li("tags", ...cnt("Étiquettes", "tags", "notag", "tagx"))}${(UI.themes || []).length ? li("th", ...cnt("Thèmes", "th", "noth", "thex")) : ""}</div>
-        <h4>Trier et regrouper</h4><div class="row">${li("sort", SORTS[v.sort] || SORTS.recent)}${li("group", v.group && v.group !== "none" ? "Par " + GROUPS[v.group].toLowerCase() : "Sans groupe", v.group && v.group !== "none")}</div>
-        ${wvLarge() ? "" : `<h4>Cartes par ligne</h4><div class="dens">${[1, 2, 3, 4].map(c => `<button class="${cols === c ? "on" : ""}" data-a="set" data-k="cols" data-v="${c}" aria-label="${c} par ligne" aria-pressed="${cols === c}">${IC.dens(c)}</button>`).join("")}</div>`}
-        ${v.id !== "tous" ? `<div class="hrow"><h4>Cartes par page</h4><span class="sg">${[50, 100].map(c => `<button class="${wvPer() === c ? "on" : ""}" data-a="wvper" data-v="${c}" aria-pressed="${wvPer() === c}">${c}</button>`).join("")}</span></div>` : ""}<div class="row">${li("plus", "Plus de filtres" + (nplus ? " · " + nplus : ""), !!nplus)}${v.id !== "tous" ? li("perso", "Personnaliser") : ""}</div>`}</div>
-        <div class="sfoot">${v.id !== "tous" ? `<button class="ic vsv" data-a="vsave" ${dirty() ? "" : "disabled"} aria-label="Enregistrer sur ${esc(v.name)}" title="Enregistrer sur cette vue">${IC.disk}</button>` : ""}<button class="ic" data-a="saveview" aria-label="Nouvelle vue" title="Nouvelle vue">＋</button><button class="btn" data-a="sheetx">Appliquer · ${nCart(n)}</button><button class="ic pfx" data-a="wvx" aria-label="Fermer sans appliquer" title="Fermer sans appliquer">${IC.x}</button></div></div></div>`;
-    }
-    return `<div class="sheetwrap"><div class="scrim" data-a="sheetx"></div><div class="sheet vs"><div class="shead"><div><b>Affichage · ${vi ? esc(vi) + " " : ""}${esc(v.name)}</b><small>${n} carte${n > 1 ? "s" : ""} correspondent</small></div></div><div class="sbody">
-      ${sec("tri", "Tri", `<div class="sg"><div><h4><i>${IC.sort}</i>Trier par</h4><div class="colb">${Object.entries(SORTS).map(([k, l]) => chip("sort", k, l, v.sort === k, SI[k])).join("")}</div></div>
-        <div><h4><i>${IC.group}</i>Regrouper</h4><div class="colb">${Object.entries(GROUPS).map(([k, l]) => chip("group", k, l, v.group === k, GI[k])).join("")}</div></div></div>`, [SORTS[v.sort], v.group === "none" ? "" : GROUPS[v.group]].filter(Boolean).join(" · "))}
-      ${sec("filt", "Filtres", `
-      ${v.rarx ? `<div class="hrow"><h4>Rareté</h4>${incx("rarx")}</div>` : ""}<div class="row rl${v.rarx ? " ex" : ""}" role="group" aria-label="Rareté">${[...RAR].reverse().map(r => rchip("rar", r, `<span title="${RN[r]}">${r}</span>`, v.rar.includes(r))).join("")}</div>
-      <div class="tiers"><div role="group" aria-label="Palier de qualité"><i title="Qualité">${IC.q}</i>${[...RAR].reverse().map(r => rchip("qt", r, r, (v.qt || []).includes(r))).join("")}</div><div role="group" aria-label="Palier de popularité"><i title="Popularité">${IC.v}</i>${[...RAR].reverse().map(r => rchip("vt", r, r, (v.vt || []).includes(r))).join("")}</div></div>
-      <div class="hrow"><h4><i>${IC.tag}</i>Étiquettes</h4>${incx("tagx")}</div><div class="row tags${v.tagx ? " ex" : ""}">${chip("notag", "1", "Sans étiquette", v.notag, "", "sans")}${tags.map(t => `<button class="chip tagc${v.tags.includes(t.id) ? " on" : ""}" style="${tcol(t.color)}" data-a="set" data-k="tags" data-v="${t.id}">${esc(t.name)} <small>${t.n}</small></button>`).join("")}</div>
-      ${(UI.themes || []).length ? `<div class="hrow"><h4><i>${IC.book}</i>Thèmes</h4>${incx("thex")}</div><div class="row ths${v.thex ? " ex" : ""}">${chip("noth", "1", "Sans thème", v.noth, "", "sans")}${UI.themes.map(t => `<button class="chip tagc${(v.th || []).includes(t.id) ? " on" : ""}" style="${tcol(t.color)}" data-a="set" data-k="th" data-v="${t.id}">${t.emo ? esc(t.emo) + " " : ""}${esc(t.name)}</button>`).join("")}</div>` : ""}
-      ${wishRow(v)}
-      ${fcolsHTML(v)}`)}
-      ${sec("aff", "Affichage", `
-      <h4><i>${IC.dens(3)}</i>Densité</h4><div class="dens">${[1, 2, 3, 4].map(c => `<button class="${v.cols === c ? "on" : ""}" data-a="set" data-k="cols" data-v="${c}" aria-label="${c} par ligne" title="${c} par ligne">${IC.dens(c)}</button>`).join("")}</div>
-      ${`<h4><i>${IC.pages}</i>Cartes par page</h4><div class="row">${[50, 100, 500, 1000, 2500].map(c => chip("per", c, nf(c), (v.per || 100) === c)).join("")}</div>`}`)}
-      ${sec("perso", "Personnalisation de la vue", `
-      ${persoHTML(v, vi)}`)}
-      </div><div class="sfoot">${v.id !== "tous" ? `<button class="ic" data-a="renview" aria-label="Renommer la vue" title="Renommer">${IC.edit}</button><button class="ic" data-a="delview" aria-label="Supprimer la vue" title="Supprimer">${IC.trash}</button>` : ""}${v.id !== "tous" ? `<button class="ic vsv" data-a="vsave" ${dirty() ? "" : "disabled"} aria-label="Enregistrer sur ${esc(v.name)}" title="Enregistrer sur cette vue">${IC.disk}</button>` : WBACK ? "" : `<button class="ic vsv" data-a="vsave" ${dispDirty() ? "" : "disabled"} aria-label="Enregistrer l'affichage de Toutes" title="Enregistrer l'affichage (pas les filtres)">${IC.disk}</button>`}<button class="ic" data-a="saveview" aria-label="Nouvelle vue" title="Nouvelle vue">＋</button><span class="sp"></span><button class="ic" data-a="sheetx" aria-label="Fermer" title="Fermer">${IC.x}</button>
-        ${dirty() ? `<p class="sm svn">${v.id !== "tous" ? `Non enregistré : <i>${IC.disk}</i> cette vue · ＋ nouvelle vue` : WBACK ? `Réglages temporaires : ＋ nouvelle vue pour les garder` : dispDirty() ? `Non enregistré : <i>${IC.disk}</i> affichage · ＋ nouvelle vue` : `Filtres temporaires : ＋ nouvelle vue pour les garder`}</p>` : ""}</div></div></div>`;
+    // panneau flottant au-dessus de la barre du bas ; une liste ouverte prend sa place (PFL), rien ne change avant Appliquer
+    const RL = [...RAR].reverse(), sg = k => `<span class="sg">${[["0", "Inclure"], ["1", "Exclure"]].map(([x, l]) => `<button class="${(x === "1") === !!v[k] ? x === "1" ? "non" : "on" : ""}" data-a="set" data-k="${k}" data-v="${x}" aria-pressed="${(x === "1") === !!v[k]}">${l}</button>`).join("")}</span>`;
+    const li = (k, l, on, non) => `<button class="chip li${non ? " non" : on ? " on" : ""}" data-a="pfl" data-v="${k}"><span>${l}</span>${IC.group}</button>`, cnt = (l, k, sans, x) => { const n = (v[k] || []).length + (v[sans] ? 1 : 0); return [l + (n ? (v[x] ? " · sauf " : " · ") + n : ""), !!n, !!(n && v[x])]; };
+    const nplus = (v.qt || []).length + (v.vt || []).length + (v.wi || []).length + FCOLS.filter(([k, l, o]) => fcolVal(v, k, o) !== o[0][0]).length, cols = v.id === "tous" ? siteCols("collection") : v.cols;
+    const tiers = `<div class="tiers"><div role="group" aria-label="Palier de qualité"><i title="Qualité">${IC.q}</i>${RL.map(r => rchip("qt", r, r, (v.qt || []).includes(r))).join("")}</div><div role="group" aria-label="Palier de popularité"><i title="Popularité">${IC.v}</i>${RL.map(r => rchip("vt", r, r, (v.vt || []).includes(r))).join("")}</div></div>`;
+    const LS = {
+      tags: () => ["Étiquettes", sg("tagx"), `<div class="row${v.tagx ? " ex" : ""}">${chip("notag", "1", "Sans étiquette", v.notag, "", "sans")}${tags.map(t => `<button class="chip tagc${v.tags.includes(t.id) ? " on" : ""}" style="${tcol(t.color)}" data-a="set" data-k="tags" data-v="${t.id}">${esc(t.name)} <small>${t.n}</small></button>`).join("")}</div>`],
+      th: () => ["Thèmes", sg("thex"), `<div class="row${v.thex ? " ex" : ""}">${chip("noth", "1", "Sans thème", v.noth, "", "sans")}${(UI.themes || []).map(t => `<button class="chip tagc${(v.th || []).includes(t.id) ? " on" : ""}" style="${tcol(t.color)}" data-a="set" data-k="th" data-v="${t.id}">${t.emo ? esc(t.emo) + " " : ""}${esc(t.name)}</button>`).join("")}</div>`],
+      sort: () => ["Trier par", "", `<div class="row">${Object.entries(SORTS).map(([k, l]) => chip("sort", k, l, v.sort === k, SI[k])).join("")}</div>`],
+      group: () => ["Regrouper", "", `<div class="row">${Object.entries(GROUPS).map(([k, l]) => chip("group", k, l, v.group === k, GI[k])).join("")}</div>`],
+      plus: () => ["Plus de filtres", "", `${tiers}${wishRow(v)}${fcolsHTML(v)}`],
+      perso: () => ["Personnaliser", "", persoHTML(v, vi)]
+    }, S = PFL && LS[PFL] && LS[PFL]();
+    return `<div class="sheetwrap"><div class="scrim" data-a="wvx"></div><div class="sheet vs pflo"><div class="shead">${S ? `<button class="ic" data-a="pfl" data-v="" aria-label="Retour aux réglages">‹</button><b>${S[0]}</b>${S[1]}` : `<b>${v.id === "tous" ? "Tri et filtres" : (vi ? esc(vi) + " " : "") + esc(v.name)}</b>`}</div><div class="sbody">${S ? S[2] : `
+      <div class="hrow"><h4>Rareté</h4>${sg("rarx")}</div><div class="row rl${v.rarx ? " ex" : ""}" role="group" aria-label="Rareté">${RL.map(r => rchip("rar", r, `<span title="${RN[r]}">${r}</span>`, v.rar.includes(r))).join("")}</div>
+      <div class="row">${li("tags", ...cnt("Étiquettes", "tags", "notag", "tagx"))}${(UI.themes || []).length ? li("th", ...cnt("Thèmes", "th", "noth", "thex")) : ""}</div>
+      <h4>Trier et regrouper</h4><div class="row">${li("sort", SORTS[v.sort] || SORTS.recent)}${li("group", v.group && v.group !== "none" ? "Par " + GROUPS[v.group].toLowerCase() : "Sans groupe", v.group && v.group !== "none")}</div>
+      ${wvLarge() ? "" : `<h4>Cartes par ligne</h4><div class="dens">${[1, 2, 3, 4].map(c => `<button class="${cols === c ? "on" : ""}" data-a="set" data-k="cols" data-v="${c}" aria-label="${c} par ligne" aria-pressed="${cols === c}">${IC.dens(c)}</button>`).join("")}</div>`}
+      ${v.id !== "tous" ? `<div class="hrow"><h4>Cartes par page</h4><span class="sg">${WVPERS.map(c => `<button class="${wvPer() === c ? "on" : ""}" data-a="wvper" data-v="${c}" aria-pressed="${wvPer() === c}">${c}</button>`).join("")}</span></div>` : ""}<div class="row">${li("plus", "Plus de filtres" + (nplus ? " · " + nplus : ""), !!nplus)}${v.id !== "tous" ? li("perso", "Personnaliser") : ""}</div>`}</div>
+      <div class="sfoot">${v.id !== "tous" ? `<button class="ic vsv" data-a="vsave" ${dirty() ? "" : "disabled"} aria-label="Enregistrer sur ${esc(v.name)}" title="Enregistrer sur cette vue">${IC.disk}</button>` : ""}<button class="ic" data-a="saveview" aria-label="Nouvelle vue" title="Nouvelle vue">＋</button><button class="btn" data-a="sheetx">Appliquer · ${nCart(n)}</button><button class="ic pfx" data-a="wvx" aria-label="Fermer sans appliquer" title="Fermer sans appliquer">${IC.x}</button></div></div></div>`;
   }
   /* ordre des étiquettes dans la colonne de la fiche (réglage joueurs) */
   const TORDS = [["alpha", "Alphabétique"], ["mine", "Personnalisé"], ["recent", "Dernière utilisation"], ["count", "Nombre d'utilisations"]];
@@ -533,10 +458,4 @@
   }
   function trendOf(H) { const v = H.filter(x => x != null); if (v.length < 2) return ""; const a = v[v.length - 2], b = v[v.length - 1]; return b > a ? '<i class="tr up">↗</i>' : b < a ? '<i class="tr dn">↘</i>' : '<i class="tr">→</i>'; }
   const dshort = t => t ? new Date(t).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }) : "—";
-  function viewOrder() { // ordre de la vue affichée : tri, filtres, recherche ; en vue regroupée, les cartes des groupes dépliés dans l'ordre des groupes
-    const v = cur(), L = listFor(v); if (v.group === "none") return L;
-    const out = [], once = new Set();
-    for (const [, arr, k] of groupsFor(v, L)) if ((v.open || []).includes(k)) for (const e of arr) if (!once.has(e.id)) { once.add(e.id); out.push(e); }
-    return out.some(e => e.id === ficheId) ? out : L; // carte ouverte hors des groupes dépliés : liste complète
-  }
-  const ficheList = () => PACK && PACK.ids.includes(ficheId) ? PACK.ids.map(id => DB[id]).filter(Boolean) : qMode ? QUEUE.map(id => DB[id]).filter(Boolean) : viewOrder();
+  const ficheList = () => QUEUE.map(id => DB[id]).filter(Boolean); // file de prix

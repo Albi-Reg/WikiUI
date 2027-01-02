@@ -26,15 +26,12 @@
   const vcore = v => { const o = {}; for (const k of Object.keys(v).sort()) if (!VMETA.includes(k)) o[k] = v[k]; return JSON.stringify(o); };
   const dirty = () => !!(DRAFT && DRAFT.id === saved().id && vcore(DRAFT.v) !== vcore(saved()));
   /* « Toutes » contient toujours toute la collection : on y enregistre l'affichage, jamais les filtres */
-  const FILTK = ["rar", "rarx", "tags", "fav", "nofav", "notag", "tagx", "priced", "noprice", "nosale", "pmin", "dup", "th", "noth", "thex", "wi", "img", "qt", "vt", "q"];
   /* filtres en colonnes du panneau Affichage : [clé, titre, choix [valeur, texte de la case fermée, texte de la liste]] ; hors « img », la valeur est la clé du filtre dans la vue */
   const FCOLS = [["img", "Image", [["all", "Toutes", "Toutes"], ["with", "Avec", "Avec image"], ["without", "Sans", "Sans image"]]],
     ["price", "Prix", [["", "Tous", "Tous"], ["priced", "Connu", "Avec prix connu"], ["pmin", "Plus de", "Au-dessus d'une valeur…"], ["noprice", "Sans", "Sans prix connu"], ["nosale", "0 vente", "Vérifié, aucune vente"]]],
     ["star", "Favoris", [["", "Toutes", "Toutes"], ["fav", "Favoris", "Favoris"], ["nofav", "Non fav.", "Non favoris"]]],
     ["dups", "X", [["", "Toutes", "Toutes"], ["dup", "Doubles", "Doublons"]]]];
   const fcolVal = (v, k, o) => k === "img" ? v.img || "all" : (o.find(x => x[0] && v[x[0]]) || o[0])[0];
-  const vdisp0 = v => { const o = {}; for (const k of Object.keys(v).sort()) if (!VMETA.includes(k) && !FILTK.includes(k)) o[k] = v[k]; return JSON.stringify(o); };
-  const dispDirty = () => !!(DRAFT && DRAFT.id === saved().id && vdisp0(DRAFT.v) !== vdisp0(saved()));
   function draftV() { const s0 = saved(); if (!DRAFT || DRAFT.id !== s0.id) DRAFT = { id: s0.id, v: clone(s0) }; return DRAFT.v; }
   function vmeta(k, val) { saved()[k] = val; if (DRAFT && DRAFT.id === saved().id) DRAFT.v[k] = val; saveViews(); }
   /* étiquettes et thèmes : au moins un des choix (« Sans… » compris) ; tagx / thex : aucun des choix. Rien de choisi = pas de filtre */

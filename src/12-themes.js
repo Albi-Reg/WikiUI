@@ -158,7 +158,3 @@
       <div class="dprev">${rarCol()}<div class="dbox"><div class="dcard${dSize === "mini" ? " small" : ""}">${card(e, dSize === "mini", dFin)}</div></div>${sideHTML()}</div>${finRow()}
       <div class="csecs">${[...PT, ...DEV_TABS].map(([v, l]) => `<div class="csec"><button class="sec${dTab === v ? " op" : ""}${v === "dev" ? " dv" : ""}" data-a="dtab" data-v="${v}" aria-expanded="${dTab === v}"><span><i class="si">${SVGP(SECI[v], 19)}</i>${l}</span>${IC.group}</button><div class="ctab"${dTab === v ? "" : " hidden"}>${dTab === v ? body : ""}</div></div>`).join("")}</div></div>`;
   }
-  function playerDesignHTML() {
-    return `<div class="design rg"><header class="hd"><button class="ic" data-a="dclose" aria-label="Fermer">${IC.x}</button><div class="tt"><b>Réglages</b><small>WikiUI</small></div></header>
-      <div class="dbody">${rsec("tags", "Étiquettes", tagsMgmtHTML)}${rsec("themes", "Thèmes", themesHTML)}</div></div>`;
-  }

@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 import fs from "node:fs";
 import { installMaquette, NOW, COLLECTION, ME } from "./maquette.mjs";
+import { script } from "./essai.mjs";
 const OUT = process.argv[2] || "tests/out/vente"; fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch(); let ko = 0; const ok = (t, c, x = "") => { if (!c) ko++; console.log((c ? "✓ " : "✕ ") + t, x); };
 const J = (r, b, s = 200) => r.fulfill({ status: s, contentType: "application/json", body: JSON.stringify(b) });
@@ -15,14 +16,13 @@ async function ouvrir(ls = {}, cap = 1000) {
   await ctx.route(/price-history/, r => J(r, { by_rarity: Object.fromEntries(["C", "PC", "R", "SR", "UR", "L"].map(k => [k, { weekly: [{ avg: 9, count: 2 }] }])) }));
   await ctx.route(/\/api\/marketplace(\?|$)/, r => J(r, { auction_id: "x" }, 201));
   await ctx.addInitScript(o => { for (const [k, v] of Object.entries(o)) if (!localStorage.getItem("wcx:" + k)) localStorage.setItem("wcx:" + k, JSON.stringify(v)); }, ls);
-  await ctx.addInitScript(fs.readFileSync("wikiui.user.js", "utf8"));
+  await ctx.addInitScript(script());
   const p = await ctx.newPage(); p.S = S; p.err = []; p.on("pageerror", e => p.err.push(String(e))); p.on("dialog", d => d.accept()); await p.clock.setFixedTime(NOW);
-  await p.goto("https://www.wiki-masters.com/"); await p.waitForTimeout(500); await coll(p); await p.waitForTimeout(1200); return p;
+  await p.goto("https://www.wiki-masters.com/"); await p.waitForTimeout(500); await synchro(p); await p.waitForTimeout(700); return p;
 }
-const coll = async p => { await p.locator('nav a[href="/collection"]').evaluate(async e => { e.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); await new Promise(r => setTimeout(r, 700)); e.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); e.click(); }); await p.waitForSelector("#wcx .tile"); await p.waitForTimeout(400); };
-const clic = async (p, s, t = 300) => { await p.locator("#wcx " + s).first().evaluate(e => e.click()); await p.waitForTimeout(t); };
+const clic = async (p, s, t = 300) => { await p.locator("#wcx " + s).first().evaluate(e => e.click()); await p.waitForTimeout(t); }, ouvre = async (p, id) => { await p.evaluate(id => WX.carte(id), id); await p.waitForTimeout(400); };
 const synchro = async (p, full) => { await p.evaluate(f => { const b = document.createElement("button"); b.dataset.a = f ? "fullsync" : "sync"; document.querySelector("#wcx .toast").after(b); b.click(); b.remove(); }, full); await p.waitForTimeout(1600); return p.locator("#wcx .toast").innerText(); };
-const la = (p, id) => p.locator(`#wcx .body .tile[data-id="${id}"]`).count(), total = async p => +(await p.locator("#wcx .tt small").textContent()).split("/")[1].replace(/\D.*$/, "").trim() || +(/\/ (\d+)/.exec(await p.locator("#wcx .tt small").textContent())[1]);
+const la = (p, id) => p.evaluate(id => WX.ids().includes(id), id), total = p => p.evaluate(() => WX.nb());
 const pastille = p => p.evaluate(() => { const n = Object.values(JSON.parse(localStorage.getItem("wcx:aside") || "{}")).filter(x => x.k === "sale").length; return n ? String(n) : ""; }); // cartes rangées à part (plus de pastille ni de fenêtre depuis la 0.61)
 const vendre = async (p, id, min) => { await p.evaluate(([id, m]) => fetch("/api/marketplace", { method: "POST", body: JSON.stringify({ card_id: id, base_amount: 5, duration_minutes: m }) }), [id, min]); await p.waitForTimeout(300); };
 const heure = (p, min) => p.clock.setFixedTime(NOW + min * 6e4);
@@ -38,8 +38,8 @@ const [A, B, C] = [1, 2, 3].map(i => COLLECTION[i].id), DBL = COLLECTION[0].id;
   p.S.hid.delete(B); await heure(p, 760); t = await synchro(p); ok("invendue : revient avec ses étiquettes", (await la(p, B)) && !(await pastille(p)), t.replace("\n", " / "));
   p.S.ids.delete(C); t = await synchro(p); ok("vente faite ailleurs : partie à la synchro rapide", !(await la(p, C)) && t.includes("1 partie"), t.replace("\n", " / "));
   p.S.ids.add(C); p.S.hid.add(C); t = await synchro(p); ok("revenue plus tard : de retour", (await la(p, C)) && t.includes("1 de retour")); p.S.hid.delete(C);
-  await vendre(p, DBL, 180); ok("un exemplaire sur deux : la carte reste, pastille", (await la(p, DBL)) && (await pastille(p)).endsWith("1")); await clic(p, `.tile[data-id="${DBL}"]`); ok("fiche : l'indique", (await p.locator("#wcx .lkb").textContent()).includes("exemplaires est en vente")); await clic(p, '[data-a="fichex"]');
-  p.S.refus.add(B); await clic(p, `.tile[data-id="${B}"]`); await clic(p, '[data-a="star"]', 500); ok("refus 403 : rangée à part, fiche fermée proprement", !(await p.locator("#wcx .fiche").count()) && !(await la(p, B)) && (await pastille(p)).endsWith("2")); await heure(p, 1500); p.S.refus.delete(B); await synchro(p); ok("rangée à tort : revient toute seule à la synchro suivante", (await la(p, B)) && !(await pastille(p)), await pastille(p));
+  await vendre(p, DBL, 180); ok("un exemplaire sur deux : la carte reste, pastille", (await la(p, DBL)) && (await pastille(p)).endsWith("1")); await ouvre(p, DBL); ok("fiche : l'indique", (await p.locator("#wcx .lkb").textContent()).includes("exemplaires est en vente")); await clic(p, '[data-a="qquit"]');
+  p.S.refus.add(B); await ouvre(p, B); await clic(p, '[data-a="star"]', 500); ok("refus 403 : rangée à part, fiche fermée proprement", !(await p.locator("#wcx .fiche").count()) && !(await la(p, B)) && (await pastille(p)).endsWith("2")); await heure(p, 1500); p.S.refus.delete(B); await synchro(p); ok("rangée à tort : revient toute seule à la synchro suivante", (await la(p, B)) && !(await pastille(p)), await pastille(p));
   p.S.casse = true; p.S.ids.delete(A); t = await synchro(p); ok("vérification impossible : message clair", t.includes("pas vérifiées"), t.replace("\n", " / ")); ok("rien n'est retiré", await la(p, B)); await p.screenshot({ path: OUT + "/2-message.png" });
   ok("aucune erreur", !p.err.length, p.err.join()); await p.context().close();
 }
@@ -49,9 +49,9 @@ const [A, B, C] = [1, 2, 3].map(i => COLLECTION[i].id), DBL = COLLECTION[0].id;
   ok("anciens cadenas effacés, carte vendue partie", !(await la(p, A)) && await p.evaluate(() => !localStorage.getItem("wcx:locked"))); await p.context().close();
 }
 { // même chose avec une collection déjà gardée sur l'appareil, puis file de prix
-  const p = await ouvrir({ pq: [A, B, C, COLLECTION[4].id] }); await p.evaluate(([a, b, n]) => localStorage.setItem("wcx:locked", JSON.stringify({ [a]: n - 3 * 864e5, [b]: n - 36e5 })), [A, B, NOW]); p.S.ids.delete(A); p.S.hid.add(B); await p.reload(); await p.waitForTimeout(3500);
-  ok("mise à jour depuis la 0.37 : tri fait tout seul", !(await la(p, A)) && !(await la(p, B)) && (await pastille(p)).endsWith("1"), await pastille(p));
-  ok("file de prix : parties retirées, compteur juste", (await p.locator("#wcx .qchip").first().textContent()).endsWith("2")); await clic(p, '[data-a="qopen"]'); const a = await p.locator("#wcx .fiche .nm").first().textContent(); await clic(p, '.fiche [data-a="price"]', 2200); ok("₩ : carte suivante", (await p.locator("#wcx .fbar .back").textContent()).startsWith("Quitter la file") && (await p.locator("#wcx .fprec").textContent()).includes(a) && (await p.locator("#wcx .fiche .nm").first().textContent()) !== a);
-  await clic(p, '.fiche [data-a="price"]', 2200); ok("file terminée", !(await p.locator("#wcx .qchip", { hasText: "File" }).count())); ok("aucune erreur", !p.err.length, p.err.join()); await p.context().close();
+  const p = await ouvrir({ pq: [A, B, C, COLLECTION[4].id] }); await p.evaluate(([a, b, n]) => localStorage.setItem("wcx:locked", JSON.stringify({ [a]: n - 3 * 864e5, [b]: n - 36e5 })), [A, B, NOW]); p.S.ids.delete(A); p.S.hid.add(B); await p.reload(); await p.waitForTimeout(1200); await synchro(p);
+  ok("mise à jour depuis la 0.37 : tri fait à la première synchro", !(await la(p, A)) && !(await la(p, B)) && (await pastille(p)).endsWith("1"), await pastille(p));
+  ok("file de prix : parties retirées, compteur juste", await p.evaluate(() => WX.file()) === 2); await p.evaluate(() => WX.act("wvqo")); await p.waitForTimeout(400); const a = await p.locator("#wcx .fiche .nm").first().textContent(); await clic(p, '.fiche [data-a="price"]', 2200); ok("₩ : carte suivante", (await p.locator("#wcx .fbar .back").textContent()).startsWith("Quitter la file") && (await p.locator("#wcx .fprec").textContent()).includes(a) && (await p.locator("#wcx .fiche .nm").first().textContent()) !== a);
+  await clic(p, '.fiche [data-a="price"]', 2200); ok("file terminée", await p.evaluate(() => WX.file()) === 0 && !(await p.locator("#wcx.open").count())); ok("aucune erreur", !p.err.length, p.err.join()); await p.context().close();
 }
 await browser.close(); console.log(ko ? ko + " ÉCHEC(S)" : "TOUT EST BON"); process.exit(ko ? 1 : 0);

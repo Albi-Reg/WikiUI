@@ -3,10 +3,6 @@
   /* pendant la synchro, seul le bandeau d'état est mis à jour : on ne recrée pas les zones qui défilent (sinon Safari iPhone les fige) */
   function syncUI() {
     if (setOn() && syncing) { const b = $R(".psync .sm"); if (b) b.textContent = `${syncing.full ? "Synchro complète" : "Synchro"}… page ${syncing.page} · ${syncing.n} cartes`; }
-    if (!root || !UI.open) return;
-    const b = root.querySelector(".app .sbar");
-    if (b && syncing) { b.textContent = `${syncing.full ? "Synchro complète" : "Synchro rapide"}… page ${syncing.page} · ${syncing.n} cartes lues`; return; }
-    if (!designOpen && !ficheId) render();
   }
   /* synchro rapide : s'arrête dès que deux pages d'affilée ne contiennent rien de nouveau.
      synchro complète : relit tout, et retire les cartes vendues ou recyclées. */

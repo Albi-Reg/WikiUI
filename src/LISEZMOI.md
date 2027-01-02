@@ -19,14 +19,13 @@ Les morceaux sont recollés tels quels, dans l'ordre de leur numéro, dans une s
 | 06-vente.js | cartes en vente ou parties : réserve, tri après synchro, fenêtre « En vente », ventes préparées (« À lancer ») |
 | 07-synchro.js | synchronisation, prix ₩ |
 | 08-donnees.js | vues, filtres, tris, thèmes, doublons |
-| 09-liste.js | liste virtuelle : vignettes proches de l'écran seulement |
-| 09-rendu.js | card(), render(), collection, fenêtres |
+| 09-rendu.js | card(), render(), panneau ☰, Toute la vue, fenêtres |
 | 10-editeur-cartes.js | écran « Cartes » (bouton à côté de ◈) |
-| 10-fiche.js | fiche d'une carte : agencement UI.fl, blocs, édition sur place |
+| 10-fiche.js | barres d'une carte (fiche du site, enchère) et écran de la file de prix : agencement UI.fl, blocs, édition sur place |
 | 11-reglages.js | rubriques des réglages |
 | 12-themes.js | Réglages > Thèmes |
-| 13-profil.js | page Profil |
-| 13-amis.js | thèmes d'après les étiquettes d'un ami (retenues au passage dans un échange) |
+| 13-profil.js | chiffres du joueur, synchro et rubriques, pour le Profil du site et Paramètres |
+| 13-amis.js | thèmes d'après les étiquettes d'un ami (retenues au passage dans un échange), panneau par-dessus l'échange (0.78) |
 | 13-site.js | habillage des pages de WikiMasters : Collection, Échanges, Marché, fenêtres d'échange |
 | 13-vendre.js | fenêtre « Mettre aux enchères » du site à notre style (0.63) |
 | 13-vues.js | vues de WikiUI servies dans la Collection du site (0.50) |

@@ -1,6 +1,6 @@
   /* ---------- rubriques de WikiUI dans la page Paramètres de WikiMasters (0.51) ----------
      SETH : notre bloc, en tête de la page (Étiquettes, Thèmes par mots-clés, synchro ; les cartes se règlent dans leur écran, 0.75). Une rubrique se déplie sur place (UI.rset, repliées au départ).
-     Mêmes rubriques que le Profil de WikiUI, mêmes actions : $R(sélecteur) cherche dans ce bloc quand il est affiché, sinon dans #wcx.
+     Seul endroit où ces rubriques s'affichent depuis la 0.78 : $R(sélecteur) cherche dans ce bloc quand il est affiché, sinon dans #wcx.
      Sections du site : reconnues à leur aria-labelledby ; seul leur ordre change (CSS). Rien n'est déplacé dans la page. */
   let SETH = null; const SETS = { "preferences-heading": "pref", "sensitive-heading": "sens", "account-heading": "compte", "help-heading": "aide", "billing-heading": "boutique" };
   const setOn = () => !!(SETH && SETH.isConnected && !UI.open), $R = s => (setOn() && SETH.querySelector(s)) || root.querySelector(s);
@@ -31,6 +31,6 @@
   function setOff() { if (!SETH || !SETH.isConnected) return; wmOff(); SETH.remove(); SETH.innerHTML = ""; TEDIT = THEDIT = null; edSync(); }
   function setRender() {
     if (!setOn() || !dbReady) return; edSync(); SETH.className = "wcx-in wcx-set" + (lefty() ? " lefty" : "");
-    const t = document.createElement("div"); t.innerHTML = `<div class="design prof rg"><div class="dbody">${psyncHTML("", "WikiUI")}${rubsHTML()}</div></div>`;
+    const t = document.createElement("div"); t.innerHTML = `<div class="design prof rg"><div class="dbody">${psyncHTML("WikiUI")}${rubsHTML()}</div></div>`;
     const o = SETH.firstElementChild; if (o) designPut(o, t.firstElementChild); else SETH.appendChild(t.firstElementChild);
   }

@@ -1,9 +1,7 @@
   /* ---------- ouverture de boosters : le site ouvre le pack, la surcouche affiche les cartes reçues ---------- */
-  let PACK = null;
   // n'importe quel élément touché sur le site (le paquet s'ouvre en touchant son image, pas un bouton)
   /* état du compte : lu au passage dans le profil que le site charge lui-même (aucune requête en plus) */
   let ACC = load("acct", null);
-  let PROFX = false; // profil ouvert depuis la pilule : le fermer ramène sur WikiMasters
   function absorbProfile(j) {
     const x = Array.isArray(j) ? j[0] : j; if (!x || typeof x !== "object" || !("cheat_strikes" in x || "wikibidous_balance" in x)) return;
     const prev = ACC || {}, now = { strikes: x.cheat_strikes ?? null, sanctionAt: x.last_sanction_at || null, sanctionType: x.last_sanction_type || null, blockedUntil: x.activity_blocked_until || null, humanAt: x.pack_human_verified_at || null, balance: x.wikibidous_balance ?? null, packs: x.packs_remaining ?? null, at: Date.now() };
@@ -16,7 +14,6 @@
     if (now.balance != null) { const H = load("balh", []); const l = H[H.length - 1]; if (!l || l.b !== now.balance || now.at - l.t > 3600e3) { H.push({ t: now.at, b: now.balance }); store("balh", H.slice(-1000)); } }
     if (prev.strikes != null && now.strikes != null && now.strikes > prev.strikes) toast(`⚠ Compteur anti-triche WikiMasters : ${now.strikes} (avant : ${prev.strikes}). Ralentis les actions.`, 8000);
     else if (now.blockedUntil && new Date(now.blockedUntil) > new Date() && now.blockedUntil !== prev.blockedUntil) toast(`⚠ Activité bloquée par WikiMasters jusqu'au ${new Date(now.blockedUntil).toLocaleString("fr-FR")}.`, 8000);
-    if (designOpen === "profile") render();
   }
   function accHTML() {
     const a = ACC; if (!a) return `<div class="grp"><span>État du compte</span><p class="sm">Pas encore relevé : il s'affiche dès que WikiMasters recharge ton profil (ouvre une page du site).</p></div>`;
@@ -43,7 +40,6 @@
       ids.push(id);
     }
     saveCards(); store("packo", PACKO);
-    PACK = null; // le mode Pack intégré à WikiUI est supprimé : le panneau sur la page du site le remplace
     store("packsOpened", load("packsOpened", 0) + 1);
     if (ACC && j.packs_remaining != null) { ACC.packs = j.packs_remaining; store("acct", ACC); }
     pkEnd(); PKP = { ids, i: 0, seen: 0, miss: 0, all: false, t0: Date.now(), ex: {}, sent: {}, C: Object.fromEntries(ids.map(id => [id, DB[id]])) }; pkGarde(); pkWatch();
@@ -62,7 +58,7 @@
   let PKP0 = null;
   function pkFiche(id, el, ent) {
     if (!id) { if (PKP && PKP.fi) { PKP = PKP0; PKP0 = null; PKED = null; if (!UI.open) { ficheId = null; tagSheet = thSheet = FED = null; } pkRender(); } return; }
-    if (!UI.open) ficheId = id; // nos barres agissent sur cette carte, comme dans la fiche de WikiUI
+    if (!UI.open) ficheId = id; // nos barres agissent sur cette carte, comme dans la file de prix
     if (PKP && PKP.fi && PKP.ids[0] === id && !ent === !PKP.ent && (!ent || PKP.ent.k === ent.k)) { PKP.fi = el; ficheBarre(); pkGeom(); return; }
     if (PKP && !PKP.fi) PKP0 = PKP;
     PKP = { fi: el, ent, ids: [id], i: 0, seen: 1, ex: {}, sent: {} }; if (!TAGS.length) loadTags().then(() => pkRender()).catch(() => {}); pkRender();

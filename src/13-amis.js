@@ -2,7 +2,7 @@
      Dans un échange, l'onglet de l'ami montre SES cartes avec SES étiquettes : WikiUI retient au passage ce qui est affiché (titre, catégorie, étiquettes), sans aucune requête.
      AMIS (wcx:amis, sur cet appareil seulement) = { nom : { at, c : { titre : [catégorie, [étiquettes]] }, t : { étiquette : couleur } } }
      AMI = ce qui est choisi dans Réglages > Thèmes : { n : ami, tags : [étiquettes], kw : [mots choisis] }. Le thème créé est un thème ordinaire. */
-  let AMIS = load("amis", {}), AMI = null, amiT = 0;
+  let AMIS = load("amis", {}), AMI = null, amiT = 0, AMIP = false; // AMIP : panneau ouvert par-dessus l'échange (0.78)
   const AMIMAX = 3000, AMIN = 8; // cartes retenues par ami, amis retenus
   /* fenêtre d'échange : nom de l'ami si son onglet est ouvert, sinon "" */
   function amiTab(z) {
@@ -74,20 +74,30 @@
   }
   let AMIW = null; // mots de la sélection en cours (calculés une fois)
   function amiPick() { AMIW = AMI && AMI.tags.length ? amiWords(AMI.n, AMI.tags) : null; const M = all().length; if (AMI) AMI.kw = (AMIW || []).filter(x => x.n > 1 && x.my <= M * .15).slice(0, 8).map(x => x.w); }
+  const amiNb = () => AMI && AMI.kw.length ? themeCount({ kw: AMI.kw }) : 0;
+  /* ses étiquettes, puis les mots-clés proposés : communs à Paramètres et au panneau */
+  function amiChoix(n) {
+    const T = amiTags(n), k = AMI.kw;
+    return `${T.length ? `<div class="row ths amt">${T.map(([t, c]) => { const on = AMI.tags.includes(t); return `<button class="chip tagc${on ? " on" : ""}" style="${tcol(AMIS[n].t[t] || "#888888")}" data-a="amitag" data-v="${esc(t)}" aria-pressed="${on}">${esc(t)}<small>${c}</small></button>`; }).join("")}</div>` : `<p class="sm">Aucune étiquette sur les cartes vues.</p>`}
+      ${AMIW ? `<h5>Mots-clés proposés</h5>${AMIW.length ? `<div class="row amw">${AMIW.map(x => `<button class="chip${k.includes(x.w) ? " on" : ""}" data-a="amikw" data-v="${esc(x.w)}" aria-pressed="${k.includes(x.w)}">${esc(x.w)}<small>${nf(x.my)}</small></button>`).join("")}</div><p class="sm">Le nombre est celui de tes cartes trouvées par ce mot.</p>` : `<p class="sm">Pas de mot commun à ces cartes : choisis une autre étiquette, ou crée le thème et ajoute les mots toi-même.</p>`}` : ""}`;
+  }
+  /* panneau qui monte du bas, ouvert par le livre à côté de ◈ : l'échange reste ouvert dessous */
+  const amiPanHTML = () => `<div class="scrim" data-a="amix"></div><div class="sheet tsh amip"><div class="grab"></div><h4>Thème d'après <b>${esc(AMI.n)}</b></h4>
+      <div class="amb tsl"><p class="sm">${nCart(Object.keys(AMIS[AMI.n].c).length)} vues. Fais défiler ses pages pour en ajouter.</p>${amiChoix(AMI.n)}</div>
+      <div class="tsb"><button class="btn" data-a="amimk" ${AMIW ? "" : "disabled"}>${AMIW ? `Créer le thème · ${nCart(amiNb())}` : "Choisis une étiquette"}</button><button class="ic" data-a="amix" aria-label="Fermer">${IC.x}</button></div></div>`;
   function amisHTML() {
     const S = Object.keys(SOUH).sort((x, y) => SOUH[y].at - SOUH[x].at), L = Object.keys(AMIS).sort((x, y) => AMIS[y].at - AMIS[x].at), n = AMI && AMIS[AMI.n] ? AMI.n : "";
     const head = `<h5>Souhaits de tes amis</h5><p class="sm">Dans un échange, onglet Mes cartes, touche Filtre puis Souhaits de ton ami : WikiUI retient lesquelles de tes cartes il souhaite et les marque partout. Ensuite, Relire suffit pour mettre sa liste à jour.</p>${S.length ? `<div class="wrl">${S.map(x => `<div><span><b>${esc(x)}</b><small>${nCart(Object.keys(SOUH[x].c).length)} · lu le ${esc(dshort(SOUH[x].at))}</small></span><button class="btn ghost" data-a="wishre" data-v="${esc(x)}" ${WRB ? "disabled" : ""}>${wishNext(x) ? "Lire la suite" : "Relire"}</button></div>`).join("")}</div>` : ""}<h5>D'après les étiquettes d'un ami</h5>`;
     if (!L.length) return head + `<p class="sm">Ouvre un échange avec un ami, puis son onglet : WikiUI retient ses étiquettes et t'aide à en faire un thème, pour trouver chez toi les cartes qui lui plairaient.</p>`;
-    const T = n ? amiTags(n) : [], k = AMI ? AMI.kw : [];
     return head + `<div class="row">${L.map(x => `<button class="chip${x === n ? " on" : ""}" data-a="amisel" data-v="${esc(x)}" aria-pressed="${x === n}">${esc(x)}</button>`).join("")}</div>` + (!n ? "" : `<div class="amb">
       <p class="sm">${Object.keys(AMIS[n].c).length} cartes vues. Fais défiler ses pages dans un échange pour en ajouter.</p>
-      ${T.length ? `<div class="row ths amt">${T.map(([t, c]) => { const on = AMI.tags.includes(t); return `<button class="chip tagc${on ? " on" : ""}" style="${tcol(AMIS[n].t[t] || "#888888")}" data-a="amitag" data-v="${esc(t)}" aria-pressed="${on}">${esc(t)}<small>${c}</small></button>`; }).join("")}</div>` : `<p class="sm">Aucune étiquette sur les cartes vues.</p>`}
-      ${AMIW ? `<h5>Mots-clés proposés</h5>${AMIW.length ? `<div class="row amw">${AMIW.map(x => `<button class="chip${k.includes(x.w) ? " on" : ""}" data-a="amikw" data-v="${esc(x.w)}" aria-pressed="${k.includes(x.w)}">${esc(x.w)}<small>${nf(x.my)}</small></button>`).join("")}</div><p class="sm">Le nombre est celui de tes cartes trouvées par ce mot.</p>` : `<p class="sm">Pas de mot commun à ces cartes : choisis une autre étiquette, ou crée le thème et ajoute les mots toi-même.</p>`}
-      <button class="btn" data-a="amimk">Créer le thème · ${nf(k.length ? themeCount({ kw: k }) : 0)} cartes</button>` : ""}
+      ${amiChoix(n)}
+      ${AMIW ? `<button class="btn" data-a="amimk">Créer le thème · ${nCart(amiNb())}</button>` : ""}
       <button class="btn ghost" data-a="amidel">Oublier cet ami</button></div>`);
   }
   function amiAct(a, v) {
-    if (a === "amiopen") { AMI = { n: v, tags: [], kw: [] }; AMIW = null; UI.rsec = Object.assign({}, UI.rsec, { themes: true }); setTimeout(() => { const t = root.querySelector(".amb"); if (t) t.scrollIntoView({ block: "center" }); }, 80); return; }
+    if (a === "amiopen") { AMI = { n: v, tags: [], kw: [] }; AMIW = null; AMIP = UI.open = true; ficheId = null; return; }
+    if (a === "amix") { AMIP = UI.open = false; AMI = AMIW = null; return; }
     if (a === "amisel") { AMI = AMI && AMI.n === v ? null : { n: v, tags: [], kw: [] }; AMIW = null; return; }
     if (!AMI || !AMIS[AMI.n]) return;
     const flip = (L, x) => L.includes(x) ? L.filter(y => y !== x) : [...L, x];
@@ -97,6 +107,6 @@
     if (a === "amimk") {
       const one = AMI.tags.length === 1 ? AMI.tags[0] : "", e = (one.match(EMO) || ["🎁"])[0], nm = one.replace(EMO, "").trim();
       const t = { id: "th" + Date.now().toString(36), name: (nm ? nm + " · " + AMI.n : "Pour " + AMI.n).slice(0, 40), emo: e, color: one ? AMIS[AMI.n].t[one] : TCOLS[(UI.themes || []).length % TCOLS.length], kw: [...AMI.kw] };
-      UI.themes = [...(UI.themes || []), t]; saveUI(); THK = null; AMI = null; AMIW = null; THEDIT = t.id; toast("Thème créé : " + mTheme(t) + "\n" + nf(themeCount(t)) + " de tes cartes");
+      UI.themes = [...(UI.themes || []), t]; saveUI(); THK = null; AMI = null; AMIW = null; if (AMIP) AMIP = UI.open = false; else THEDIT = t.id; toast("Thème créé : " + mTheme(t) + "\n" + nf(themeCount(t)) + " de tes cartes");
     }
   }

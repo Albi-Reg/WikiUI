@@ -1,6 +1,6 @@
   /* ---------- la Navbar : barre du bas des pages de WikiMasters (0.49, réunie en 0.57) ----------
      Une seule barre, ✕ toujours au bout côté pouce. data-wcs-ov sur <html> = panneau ouvert (☰ ou « Aller à ») : loupe et sélection s'effacent, › glisse à leur place, ☰ devient ✕. Transitions en CSS seul. Celle d'une carte : 13-fiche-nav.js, même forme.
-     Recherche, ☑ et ☰ en bas, comme dans Ma collection, sur toute page du site qui a un champ de recherche : Collection, Collection Globale, Marché (Parcourir), choix des cartes d'un échange. Téléphone seulement.
+     Recherche, ☑ et ☰ en bas, sur toute page du site qui a un champ de recherche : Collection, Collection Globale, Marché (Parcourir), choix des cartes d'un échange. Téléphone seulement.
      C'est le VRAI bloc de recherche et de filtres du site : rien n'est déplacé dans la page, le CSS le range en dernier (order) et le colle en bas (sticky). ☰ (à nous, BARH) montre ou cache ses filtres.
      data-wcs-dk sur <html> = barre posée, data-wcs-bo = filtres ouverts ; data-wcs-d = rôle de chaque élément :
        page (conteneur), dock (le bloc), row (rangée intermédiaire, effacée : display contents), q (le champ), go (Rechercher), opt (filtres), wb (wikibidous offerts, toujours visibles), sel (Sélectionner), menu (liste ouverte, vers le haut).

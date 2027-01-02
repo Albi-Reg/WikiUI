@@ -1,9 +1,5 @@
-  /* ---------- mini page Profil ---------- */
-  const avatarHTML = () => { const a = ACC || {}; return a.avatar ? `<img alt="" src="${esc(prox(a.avatar))}" data-raw="${esc(a.avatar)}" style="object-position:${+a.ax || 50}% ${+a.ay || 50}%">` : `<span>${esc(((a.user) || "?").slice(0, 1).toUpperCase())}</span>`; };
+  /* ---------- chiffres du joueur, synchro et rubriques : communs au Profil du site (13-profil-site.js) et à Paramètres (13-parametres.js) ---------- */
   const SYNCI = () => syncing ? `<i class="los"></i>` : `<svg class="sy" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M18 2.5v4h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  let PSTAT = null; // bloc de stats déplié (appui long)
-  const PBLK_DEF = ["w", "c", "p", "d"];
-  const pblkSlots = () => { const v = UI.pblk; return Array.isArray(v) && v.length === 4 ? v : PBLK_DEF.slice(); };
   /* stats proposées pour les 4 blocs du profil (choix dans les détails d'un bloc) */
   function pstatDefs(L, H, o) {
     const pct = n => o.tot ? Math.round(n / o.tot * 100) + " % de la collection" : "";
@@ -24,22 +20,7 @@
     for (const r of ["L", "UR", "SR", "R"]) D0["r" + r] = { n: "Cartes " + r, ic: IC.rarity, big: nf(by[r] || 0), lbl: `cartes ${RN[r].toLowerCase()}`, sub: pct(by[r] || 0) };
     return D0;
   }
-  function pstatHTML(k, L, H, ST, SL) {
-    const i = +String(k).slice(1), id = SL[i] || "w", body = pstatBody("k-" + id, L, H);
-    const pick = `<div class="pchoose"><small>Afficher dans ce bloc</small><div class="row">${Object.keys(ST).map(x => `<button class="chip${x === id ? " on" : ""}" data-a="pblk" data-i="${i}" data-v="${x}">${esc(ST[x].n)}</button>`).join("")}</div></div>`;
-    return `<div class="psd">${body}${pick}</div>`;
-  }
-  function pstatBody(k, L, H) {
-    const a = ACC || {};
-    if (k === "k-c") { const by = {}; for (const e of L) { const r = rarOf(e); by[r] = (by[r] || 0) + (e.count || 1); } return `<div class="pdx">${RAR.slice().reverse().map(r => `<span><b class="bt-${r}">${r}</b>${nf(by[r] || 0)}</span>`).join("")}</div>`; }
-    if (k === "k-w") { const h = load("balh", []); if (!h.length) return `<div class="pdx"><span>Pas encore de relevé.</span></div>`; const mn = Math.min(...h.map(x => x.b)); return `<div class="pdx"><span>min ${nf(mn)}</span><span>max ${nf(Math.max(...h.map(x => x.b)))}</span><span>${h.length} relevés depuis le ${new Date(h[0].t).toLocaleDateString("fr-FR")}</span>${h.length > 1 ? sparkSVG(h.slice(-40).map(x => x.b)) : ""}</div>`; }
-    if (k === "k-p") return `<div class="pdx"><span>${a.packs != null ? nf(a.packs) + " paquet(s) disponible(s)" : "Paquets disponibles : inconnu"}</span>${a.humanAt ? `<span>Vérification anti-robot : ${ago(Date.parse(a.humanAt) || a.humanAt)}</span>` : ""}</div>`;
-    if (k === "k-d") { const d = {}; for (const e of L) { const t = (e.obtained_at || "").slice(0, 10); if (t) d[t] = (d[t] || 0) + 1; } const keys = Object.keys(d).sort().slice(-7); if (!keys.length) return `<div class="pdx"><span>—</span></div>`; const mx = Math.max(...keys.map(x => d[x])); return `<div class="pbars">${keys.map(x => `<div><b>${d[x]}</b><i style="height:${Math.max(4, Math.round(d[x] / mx * 72))}%"></i><small>${x.slice(8, 10)}/${x.slice(5, 7)}</small></div>`).join("")}</div>`; }
-    if (k === "k-v") { const top = L.map(e => [e, priceOf(e)]).filter(x => x[1] && x[1].avg).sort((x, y) => y[1].avg - x[1].avg).slice(0, 5); return top.length ? `<div class="pdx">${top.map(([e, p]) => `<span>${esc(e.card.wikipedia_title)} · <b>${nf(p.avg)} W</b></span>`).join("")}</div>` : `<div class="pdx"><span>Aucun prix connu : touche ₩ dans une fiche.</span></div>`; }
-    return "";
-  }
-  /* synchro et rubriques : communes au Profil de WikiUI et à la page Paramètres du site (13-parametres.js) */
-  const psyncHTML = (h, t) => `<div class="psync">${t ? `<div class="seth"><h2>${t}</h2>` : ""}<span class="sm">${h || ""}${syncing ? `${syncing.full ? "Synchro complète" : "Synchro"}… page ${syncing.page} · ${syncing.n} cartes` : META.syncedAt ? "Collection synchronisée " + ago(META.syncedAt) : "Collection pas encore synchronisée"}</span>${t ? "</div>" : ""}<button class="ic psy" data-a="sync" data-long="fullsync" aria-label="Synchroniser (appui long : synchro complète)">${SYNCI()}</button></div>`;
+  const psyncHTML = t => `<div class="psync">${t ? `<div class="seth"><h2>${t}</h2>` : ""}<span class="sm">${syncing ? `${syncing.full ? "Synchro complète" : "Synchro"}… page ${syncing.page} · ${syncing.n} cartes` : META.syncedAt ? "Collection synchronisée " + ago(META.syncedAt) : "Collection pas encore synchronisée"}</span>${t ? "</div>" : ""}<button class="ic psy" data-a="sync" data-long="fullsync" aria-label="Synchroniser (appui long : synchro complète)">${SYNCI()}</button></div>`;
   const rubsHTML = () => rsec("tags", "Étiquettes", tagsMgmtHTML) + rsec("themes", "Thèmes par mots-clés", themesHTML);
   function profChiffres() {
     const L = all(), tot = L.reduce((a, e) => a + (e.count || 1), 0), uniq = new Set(L.map(e => e.card.id)).size;
@@ -48,24 +29,7 @@
     const packs = a.packsTotal ?? load("packsOpened", 0);
     return { L, H, tot, uniq, days, mx, avg, packs, a };
   }
-  function profileHTML() {
-    const { L, H, tot, uniq, days, mx, avg, packs, a } = profChiffres();
-    const SL = pblkSlots(), ST = pstatDefs(L, H, { tot, uniq, days, mx, avg, packs, a });
-    const blk = (i) => { const d = ST[SL[i]] || ST.w, cls = "k-" + "wcpd"[i], k = "s" + i; return `<div class="pb ${cls}${PSTAT === k ? " open" : ""}" data-long="pstat" data-k="${k}"><b>${d.big}</b><span>${d.lbl}</span>${d.sub ? `<small>${d.sub}</small>` : ""}<i>${d.ic}</i></div>`; };
-    return `<div class="design prof rg"><header class="hd"><i class="hav">${avatarHTML()}</i><div class="tt"><b>Profil</b><small>WikiUI${a.at ? " · relevé " + ago(a.at) : ""}</small></div></header>
-      <div class="dbody">
-        <div class="pban">${a.banner ? `<img alt="" src="${esc(prox(a.banner))}" data-raw="${esc(a.banner)}" style="object-position:${+a.bx || 50}% ${+a.by || 50}%${(+a.bz || 1) > 1 ? `;transform:scale(${+a.bz});transform-origin:${+a.bx || 50}% ${+a.by || 50}%` : ""}">` : ""}</div>
-        <div class="phead"><i>${a.avatar ? `<img alt="" src="${esc(prox(a.avatar))}" data-raw="${esc(a.avatar)}" style="object-position:${+a.ax || 50}% ${+a.ay || 50}%">` : esc(((a.user) || "?").slice(0, 1).toUpperCase())}</i><div><b>${esc(a.user || "Joueur")}</b>${a.title ? `<em>${esc(a.title.ic)} ${esc(a.title.t)}</em>` : ""}</div></div>
-        <div class="pstats">${blk(0)}${blk(1)}${blk(2)}${blk(3)}
-        </div>${PSTAT ? pstatHTML(PSTAT, L, H, ST, SL) : ""}
-        ${psyncHTML(PSTAT ? "" : "Appui long sur un bloc : détails.<br>")}
-        ${rubsHTML()}
-      </div><button class="ic xb" data-a="dclose" aria-label="Fermer">${IC.x}</button></div>`;
-  }
-  function designHTML() {
-    if (designOpen === "profile") return profileHTML(); if (designOpen === "cartes") return `<div class="design rg edc">${cardsHTML()}</div>`;
-    return playerDesignHTML();
-  }
+  const designHTML = () => `<div class="design rg edc">${cardsHTML()}</div>`; // écran des cartes
   /* ===== onglets développeur de l'éditeur « Affichage des cartes » (retirés quand DEV = false) ===== */
   const DEV_TABS = DEV ? [["dev", "Outils"]] : [];
   function devTabBody() {

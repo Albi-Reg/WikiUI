@@ -34,6 +34,8 @@ const svg = n => { const [a, b] = PALS[n % 8]; return `<svg xmlns="http://www.w3
 
 // Feuille de base proche de celle du site (Tailwind « preflight ») : c'est contre elle que servent une partie des !important de WikiUI.
 const PREFLIGHT = "*,::before,::after{box-sizing:border-box;border:0 solid #e5e7eb}html{line-height:1.5;-webkit-text-size-adjust:100%;font-family:ui-sans-serif,system-ui,sans-serif}body{margin:0;line-height:inherit}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}button,input,optgroup,select,textarea{font-family:inherit;font-size:100%;font-weight:inherit;line-height:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,[type=button],[type=reset],[type=submit]{-webkit-appearance:button;background-color:transparent;background-image:none}blockquote,dl,dd,h1,h2,h3,h4,h5,h6,hr,figure,p,pre{margin:0}ol,ul{list-style:none;margin:0;padding:0}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}button,[role=button]{cursor:pointer}img,svg,video,canvas,audio,iframe,embed,object{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]{display:none}";
+const SECT = (id, t) => `<section aria-labelledby="${id}"><h2 id="${id}">${t}</h2><p>Contenu du site</p></section>`;
+export const reglages = `<div class="esp"><div class="tete"><h1>Paramètres</h1><p>Gérez votre compte</p></div>${[["account", "Compte"], ["billing", "Abonnement et boutique"], ["preferences", "Préférences"], ["sensitive", "Contenu sensible"], ["help", "Aide"]].map(([i, x]) => SECT(i + "-heading", x)).join("")}</div>`;
 const PAGE = (path) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0d10"><title>WikiMasters (maquette)</title>
 <style>${PREFLIGHT}</style><style>body{margin:0;background:#0b0d10;color:#ddd;font:15px system-ui}body>nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;padding:12px;background:#15181c}body>nav a{color:#ccc;text-decoration:none}
 .pk{padding:70px 20px;text-align:center}.pk .cd{width:270px;height:420px;margin:20px auto;border-radius:14px;background:#222;position:relative}.pk .ig{height:150px;position:relative}.pk .st{position:absolute;right:8px;top:8px;padding:4px}.pk .tx{height:270px;background:#2b3440;border-radius:0 0 14px 14px}.pk .nv{display:flex;justify-content:center;gap:20px;margin:-8px 0 12px}.pk .nv button{width:44px;height:44px;padding:0;background:#2a2f36;border-radius:50%}
@@ -59,7 +61,6 @@ const PACK = {
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 export async function installMaquette(ctx) {
-  await ctx.addInitScript(() => { try { if (!sessionStorage.getItem("wcx:essai")) { sessionStorage.setItem("wcx:essai", "1"); sessionStorage.setItem("wcx:coll", "1"); } } catch (_) {} }); // les essais ouvrent Ma collection d'office (0.51.1)
   await ctx.route(/^https:\/\/img\.test\//, r => r.fulfill({ contentType: "image/svg+xml", body: svg(+(/c(\d+)/.exec(r.request().url()) || [0, 0])[1]) }));
   await ctx.route(/supabase\.co\//, r => {
     const u = r.request().url();
